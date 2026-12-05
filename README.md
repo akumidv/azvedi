@@ -11,18 +11,19 @@
 track on one topic or several.
 
 You describe the *topic* in your project: a small contract file `study.toml` plus your agent-instructions file
-(`AGENTS.md`). The *method* comes from the package: authoring stages, evidence norms, a claim register, independent
-review by a second model family, a `draft` / `verified` status bound to a content fingerprint, source keys with local
-copies, automatic checks, charts, and a reader with spaced revision.
+(`AGENTS.md`). All subject matter stays in your project. The package supplies the article rubric, evidence rules,
+independent review, a `draft` / `verified` status bound to a content fingerprint, source keys with local copies,
+automatic checks, charts, and a reader with spaced revision.
 
 ## What you get
 
-- **A method, not content.** The package contains no topic: not one formula or interview question. Its rules:
-  nothing is accepted until verified against the content of an authoritative source; every computed number in a text
-  is printed by the module that reproduces it; blogs, forum answers and AI text are idea sources, never evidence.
+- **Study articles.** Each unit has a learning outcome, an explanation with conditions, an example, and a self-check
+  with an answer. Key claims link to evidence the reviewer can inspect or reproduce. An economical author drafts
+  from a short brief. A separate unit has an outcome worth studying and revisiting independently.
+  [Article rubric](docs/design/initial-design.md#what-a-study-article-must-deliver) · [File boundaries](docs/design/initial-design.md#article-and-file-boundaries)
 - **A status you can't lie to.** A document is a draft until an independent review has been triaged; only the tool
-  stamps `verified`, storing date, engine, report and a fingerprint of the normalised content. Any later edit changes
-  the fingerprint, so "changed after review" is derived by the tool, never remembered by a human.
+  stamps `verified`, storing date, engine, report and a content fingerprint. A fingerprint mismatch is displayed as
+  "changed after review".
 - **Three reader plans plus an author plan.**
   - *study* — what to read in which order (topological by prerequisites), cut by your hours per week;
   - *revision* — what to repeat now, from the reader's state and an interval ladder;
@@ -95,8 +96,8 @@ theme list lives only in the rules map, not in `study.toml`.
 
 | Skill | Covers |
 |---|---|
-| `author` | write one subtopic by the method: skeleton, claim register, sources, text |
-| `verify` | open the original per source key, check each load-bearing claim, record outcomes |
+| `author` | write or update one study unit from the brief and article rubric |
+| `verify` | run relevant checks and record evidence and gaps for independent review |
 | `review` | run the external second opinion, triage findings, stamp |
 | `plan` | build a study / revision / preparation / author plan from the tree and your state |
 | `draft` | capture an idea into a holding pen, without starting a subtopic |
@@ -120,9 +121,9 @@ theme list lives only in the rules map, not in `study.toml`.
 
 M0 baseline snapshot of the reference project → M1 contract-as-data → M2 core (status/review/sources/checks, old
 paths keep shims) → M3 charts + reader as extras → M4 harness wrappers → M5 `AGENTS.md` split → M6 version pin in a
-release → M7 shim removal. Exit criterion for the core: the fingerprint of every already-stamped reference document is
-unchanged (otherwise all verified material would become "changed after review"). The claim register and the stage
-pipeline wait for the pilot in the reference project — the package will not freeze a process that is still changing.
+release → M7 shim removal. The core preserves every already-stamped reference document's fingerprint. The manual
+pilot compares author cost and review effort before the workflow defaults are finalised.
+[Implementation sequence](docs/design/initial-design.md#implementation-sequence)
 
 ## Developing azvedi
 
@@ -149,18 +150,19 @@ Apache-2.0.
 одной теме или нескольким.
 
 *Тему* вы описываете в своём проекте: небольшой файл-контракт `study.toml` плюс ваш файл правил для агентов
-(`AGENTS.md`). *Методику* даёт пакет: этапы написания, нормы доказательств, реестр утверждений, независимое ревью
-другой семьёй моделей, статус `черновик` / `проверено`, привязанный к отпечатку содержимого, ключи источников с
+(`AGENTS.md`). Учебное содержание остаётся в вашем проекте. Пакет задаёт критерии статьи, правила работы со
+свидетельствами, независимое ревью, статус `черновик` / `проверено` с отпечатком содержимого, ключи источников с
 локальными копиями, автоматические проверки, графики и ридер с интервальным повторением.
 
 ## Что вы получаете
 
-- **Методику, а не содержание.** В пакете нет ни одной темы: ни формулы, ни вопроса для собеседования. Правила:
-  ничего не принимается, пока не сверено с содержанием авторитетного источника; каждое вычисленное число в тексте
-  напечатано модулем, который его воспроизводит; блоги, форумы и ИИ-тексты — источники идей, но не доказательства.
+- **Учебные статьи.** У каждой подтемы есть учебный результат, объяснение с условиями, пример и самопроверка
+  с ответом. У ключевых утверждений есть опора, которую ревьюер может изучить или воспроизвести. Недорогая модель
+  пишет черновик по краткому заданию. Отдельную подтему выделяют, когда её результат стоит изучать и повторять
+  самостоятельно. [Критерии статьи](docs/design/initial-design.md#what-a-study-article-must-deliver) · [Разбивка по файлам](docs/design/initial-design.md#article-and-file-boundaries)
 - **Статус, которым нельзя соврать.** Документ — черновик, пока независимое ревью не разобрано; штамп `проверено`
-  ставит только инструмент, сохраняя дату, движок, отчёт и отпечаток нормализованного содержимого. Любая правка меняет
-  отпечаток, и «изменено после ревью» выводится инструментом, а не запоминается человеком.
+  ставит только инструмент, сохраняя дату, движок, отчёт и отпечаток содержимого. Если отпечаток изменился,
+  инструмент показывает «изменено после ревью».
 - **Три читательских плана плюс план автора.**
   - *изучение* — что и в каком порядке читать (топологически по пререквизитам), нарезка по вашим часам в неделю;
   - *повторение* — что повторять сейчас, по состоянию читателя и лестнице интервалов;
@@ -228,8 +230,8 @@ agents = "AGENTS.md"        # своя тема: пустая карта пра�
 
 | Навык | О чём |
 |---|---|
-| `author` | написать одну подтему по методике: каркас, реестр утверждений, источники, текст |
-| `verify` | открыть оригинал по ключу источника, сверить каждое load-bearing утверждение, записать исход |
+| `author` | написать или обновить одну подтему по краткому заданию и критериям статьи |
+| `verify` | запустить нужные проверки и собрать свидетельства и пробелы для ревью |
 | `review` | прогнать внешнее второе мнение, разобрать находки, поставить штамп |
 | `plan` | собрать план изучения / повторения / подготовки / автора из дерева и состояния читателя |
 | `draft` | поймать идею в приёмник, не начиная подтему |
@@ -253,10 +255,9 @@ agents = "AGENTS.md"        # своя тема: пустая карта пра�
 
 M0 — эталонные выводы текущего проекта → M1 — контракт как данные → M2 — ядро (status/review/sources/checks, старые
 пути работают через шимы) → M3 — графики и ридер как extras → M4 — обёртки харнесса → M5 — разделение `AGENTS.md` →
-M6 — закрепление версии релизом → M7 — удаление шимов. Критерий выхода ядра: отпечаток каждого уже штампованного
-документа эталонного проекта не изменился (иначе весь проверенный материал станет «изменено после ревью»). Реестр
-утверждений и конвейер этапов ждут пилота в эталонном проекте — пакет не будет замораживать процесс, который ещё
-меняется.
+M6 — закрепление версии релизом → M7 — удаление шимов. Ядро сохраняет отпечаток каждого уже штампованного
+документа эталонного проекта. Ручной пилот сравнивает затраты на написание и ревью до выбора процесса по умолчанию.
+[План реализации](docs/design/initial-design.md#implementation-sequence)
 
 ## Разработка azvedi
 

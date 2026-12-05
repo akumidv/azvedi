@@ -3,9 +3,9 @@
 One name — **`azvedi`** — for the repository, the project and the Python package (design §10). azvedi is a
 pluggable component — a Python development dependency — that helps one person build trustworthy study material and
 keep a personal learning track. The topic is described by the consuming project (`study.toml` + its agent-instructions
-file); everything about *how* material is made and verified comes from this package: authoring stages, evidence norms,
-a claim register, independent review, a status bound to a content fingerprint, source keys, checks, charts, a reader
-with spaced revision, and plan building (study / revision / preparation-by-date, plus the author plan).
+file); everything about *how* material is made and verified comes from this package: article and layout criteria,
+authoring and evidence rules, independent review, a status bound to a content fingerprint, source keys, checks,
+charts, a reader with spaced revision, and plan building (study / revision / preparation-by-date, plus the author plan).
 
 Authoritative design: [docs/design/initial-design.md](docs/design/initial-design.md). The reference implementation of
 the method lives in the owner's private interview-preparation repository and is **not** part of this repository; the
@@ -37,12 +37,12 @@ src/azvedi/
   Charts (`plotly`, `numpy`, `kaleido`) and the reader (`fastapi`, `uvicorn`, `markdown`, `pymdown-extensions`,
   `pygments`) live only in extras. Python floor: 3.12 (`tomllib` needs 3.11; the shared manifest's akmon dev pin
   v0.4.0 needs 3.12 and decides — design §3).
-- **No model names in the method.** Rules name kinds of work ("cheap model for mechanical work", "strongest model of
-  another family for the second opinion"); concrete model names appear only in the consumer's contract mapping table.
+- **No model names in the method.** Rules name kinds of work ("economical drafting", "independent review");
+  concrete model names appear only in the consumer's contract mapping table.
 - **Harness neutrality.** Tools are plain scripts with stdout and files; harness folders (`.claude/`, `.qwen/`, …)
   hold only thin generated wrappers. Nothing may require a specific agent harness.
-- **The tool stamps, never a human.** `verified` is written only by `stamp`, bound to a fingerprint of the normalised
-  content; any edit makes "changed after review" *derived*, never remembered.
+- **The tool stamps, never a human.** `stamp` writes `verified` for the accepted revision. The tool derives
+  "changed after review" from a fingerprint mismatch. The design defines explicit handling of changes to evidence.
 - **Plans are produced by code only.** An LLM may help with inputs (a skeleton, prerequisites, weights — reviewed by a
   human) and never chooses the order or the dates.
 
@@ -55,9 +55,9 @@ interface follow it; `i18n/` carries the reader/plan UI strings.
 
 ## Migration principle: parity before removal
 
-Mechanics move from the reference repository in the staged order M0–M7 (source design 0005 §7, mirrored in
-docs/design/initial-design.md §5): baseline outputs first, then contract-as-data, core, charts/reader, wrappers,
-`AGENTS.md` split, version pin, shim removal. Exit criterion for the core: the fingerprint `rev` of every already
+Mechanics move from the reference repository in the staged order M0–M7 (source design 0005 §7 and the
+[implementation sequence](docs/design/initial-design.md#implementation-sequence)): baseline outputs first, then
+contract-as-data, core, charts/reader, wrappers, `AGENTS.md` split, version pin, shim removal. The fingerprint `rev` of every already
 stamped document must not change — otherwise all verified material silently becomes "changed after review". Old paths
 keep working shims until the removal step; each step ends with a working tree for the owner.
 

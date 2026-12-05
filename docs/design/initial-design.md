@@ -22,8 +22,8 @@ code not yet moved into this repository".
 **azvedi is a pluggable component — a Python development dependency — that helps one person build study material and
 keep a personal learning track on one topic or several.** The topic itself is described by the consuming project (a
 small contract file `study.toml` plus the project's agent-instructions file, e.g. `AGENTS.md`). Everything about *how*
-to make material trustworthy and how to plan study comes from the package: authoring stages, evidence norms, a claim
-register, independent review, a status bound to a content fingerprint, source keys and local copies, checks, and a
+to make material trustworthy and how to plan study comes from the package: article criteria, authoring and evidence
+rules, independent review, a status bound to a content fingerprint, source keys and local copies, checks, and a
 reader/plan display. From the topic description and the learner's progress it builds a **plan**: for learning, for
 revision, or for preparation by a date (an interview, an exam).
 
@@ -51,27 +51,24 @@ help of AI agents, or by hand, and wants to be able to trust them.
    replies to the learner and the reader interface follow it. The package's own working documents (review prompts,
    reviewer checklist, agent and skill templates, method texts, tool documentation) are English and live only in
    the package; the project holds a generated, never hand-edited copy.
-4. **Source → code → text chain.** An author may draft from memory, but nothing is accepted until it is verified
-   against the content of an authoritative source (paper, textbook, official document, product documentation,
-   pinned code). Every computed number in the text is printed by a module that reproduces it; every chart comes from
-   the same functions. Blogs, social posts, forum answers, videos and AI-generated text are idea sources, never
-   evidence. (**exists** as rules and tooling.)
-5. **Staged authoring with a claim register and independent verification** (design-only; a draft process under
-   a pilot): skeleton → sources → text → automatic checks → cross-check → review → verified (flow below). Each stage
-   has an owner kind, an entry, an exit criterion and a return path. One *load-bearing claim* — the thing a conclusion
-   or number stands on — is one register record: the claim with its conditions, its type, its source with place and
-   version, and an outcome set only by a checker, never by the author.
-6. **Status `draft` / `verified` bound to a content fingerprint** (**exists**). A document is a draft until a review
-   from an independent engine has been triaged; only the tool stamps `verified`, storing date, engine, report and a
-   fingerprint of the normalised content. Any later edit changes the fingerprint, so "changed after review" is
-   *derived*, never remembered by a human. A purely mechanical edit is re-stamped with a stated reason.
-7. **Independent review** (**exists**): a different model family, with internet access, in a clean context; it may
-   read evidence (files, code, git diffs, sources) but not other people's conclusions before its own verdicts; the
-   report header records network, shell access and contamination, and the stamp refuses reports that fail.
+4. **Evidence matched to the claim.** Definitions, formulas and practice need support for the scope taught in the
+   article. A reviewer can inspect a versioned source, check a derivation, or reproduce a scoped observation. Where
+   code supplies a calculation or chart, examples and published outputs use the same calculation. The reference
+   project's source → code → text rules and tooling **exist**. The evidence alternatives below are **design-only**.
+5. **Prepare → check → stamp** (**design-only**). Write one assessable study unit with a proportional independent
+   review. Start with evidence locators in the article and outcomes in the review report. The reference project's
+   seven-stage proposal remains an option for batch coordination. The pilot will test the value of a second review
+   pass and whether a separate claim register earns its upkeep.
+6. **Status `draft` / `verified` bound to a content fingerprint** (**exists**). Only the tool stamps `verified`
+   after review and triage, storing date, engine, report and a fingerprint of the reviewed content. A fingerprint
+   mismatch derives "changed after review". The proposal below checks the exact reviewed content and handles
+   editorial changes and evidence changes explicitly.
+7. **Independent review** (**exists**): a different model family in a clean context reaches its own verdict from
+   the material and evidence. The reference runner requires networked review for stamping. The proposed workflow
+   also supports offline review when locally available evidence covers the outcome.
 8. **Harness neutrality** (**exists** as a rule). Any agent harness or by hand: tools are plain scripts with stdout
-   and files; harness folders hold only thin generated wrappers. Rules name *kinds of work* ("cheap model for
-   mechanical work", "strongest model of another family for the second opinion"); concrete model names appear only in
-   a mapping table of the contract.
+   and files; harness folders hold only thin generated wrappers. Rules name *kinds of work* ("economical drafting",
+   "independent review"); concrete model names appear only in the consumer's contract mapping.
 
 ```mermaid
 flowchart LR
@@ -84,7 +81,219 @@ flowchart LR
     G -.edit touches a load-bearing claim.-> D
 ```
 
-The flow is a draft of the reference project's design; which steps become tools is decided after its pilot.
+The diagram records the reference proposal for coordinating separate writing and review stages. The section below
+describes the proposed default for azvedi.
+
+### Workflow revision checkpoint (proposal)
+
+**Resume here.** An offline replay on three reference notes informed this proposal for interviews, exams, and entry
+into a new field. The proposed defaults are an economical author, a compact article, and one independent review.
+Start with the article criteria and file boundaries, then run the two controlled experiments in M0. These choices
+and their migration remain proposals for the owner.
+
+#### Prepare, check, stamp
+
+1. **Prepare.** Define the learning outcome and evidence in a short brief. Draft one study unit by hand or with an
+   economical author. Give each key claim a locator or a reproducible check. A claim is key if changing it would
+   change what the learner should understand, answer, calculate, or do. Use the note and a short review report to
+   trace claims. Revisit a separate register if the pilot exposes repeated gaps across notes.
+2. **Check.** Run the available mechanical checks for links, source keys, and reproducible examples. In one
+   independent pass, the reviewer checks the actual supporting material, definitions and their boundaries, formula
+   assumptions, the scope of practical observations, and a representative worked answer. A rerun establishes
+   reproducibility. An independent calculation, derivation, or reference case checks correctness.
+3. **Stamp.** Resolve substantial findings against the learning objective. The tool binds the stamp to the exact
+   revision accepted in the review report. A key claim changed during triage goes through review again, together
+   with the examples and conclusions it affects.
+
+#### What a study article must deliver
+
+A **study unit** gives the learner one observable outcome and can be scheduled, reviewed, and marked for revision
+as a whole. Its **article** is the entry page. The reader should be able to perform the stated task after reading the
+article with its declared prerequisites.
+
+| Required material | Acceptance criterion |
+| --- | --- |
+| Outcome and prerequisites | State what the learner will explain, calculate, diagnose, or decide and name any prerequisite the explanation relies on. A reviewer can tell whether the task was completed. |
+| Explanation and limits | Define the terms needed for the task, explain the reasoning, and keep the assumptions and limits next to the rule. Preserve any condition, sign, unit, or convention that changes the result. |
+| Representative example | Show the input or situation, the reasoning, and the result. Say whether a practical example is synthetic, measured, historical, or a heuristic where that distinction affects the takeaway. Include one boundary or counterexample when it prevents a likely wrong conclusion. |
+| Self-check and expected answer | Ask the learner to apply the idea to a changed input or a nearby case. Give an answer with enough reasoning to diagnose a mistake. The answer may be a separate linked file when seeing it would spoil the attempt. |
+| Evidence for key claims | Link to the support close to the claim. For computed results give inputs and a short derivation or a reproduction command. The reviewer can distinguish reproducibility from independent confirmation. |
+
+Use the same rubric across goals. For an interview, ask for a short spoken explanation and a follow-up that changes
+an assumption. For an exam, require a worked result with the applicable units or convention. For entry into a field,
+ask the learner to distinguish two plausible situations and choose or justify the next action. An expanded glossary,
+multiple exercises, interactive charts, a summary, and deeper reading are optional and earn their place by helping
+the learner do or repeat the task. Use prose or headings that fit the subject. The table is a rubric for review.
+
+The reviewer attempts the self-check before reading the supplied answer, compares the result with the article, and
+checks the key claims against their support. A missing, unsolvable, or misleading self-check, a material error, or
+an unsupported claim required for the outcome blocks the stamp. The stamp covers the reviewed material and its
+stated outcome. The learner records their own study progress separately.
+
+#### Article and file boundaries
+
+Start with one article in the unit's `README.md` under the configured unit root. Keep the explanation, decisive
+conditions, and a minimal example together. Use the following decision rules when the material grows.
+
+| Situation | Layout |
+| --- | --- |
+| The content helps answer the same self-check and belongs on the main reading path | Keep it in the article. Use headings and anchors to improve navigation. |
+| The content supports the same task but is large, runnable, optional to read, or reveals an answer | Link to an appendix, solution, code, data locator, or chart from the article. A companion presented as reviewed material belongs to the unit. |
+| The learner can demonstrate a separate outcome, with its own self-check, and there is a reason to study or repeat it independently | Create a separate unit with its own article and status. Link any prerequisite and keep each explanation and self-check usable in its stated scope. |
+| The page groups units or provides a revision summary | Keep it as a section index or summary. Follow the relevant unit for the full explanation. A summary that repeats a key claim keeps its decisive conditions. Indexes and summaries do not create extra repetitions by default. |
+
+Length is a reason to check readability. Separate learning outcomes and revision needs determine the unit boundary.
+For example, a long derivation of a metric and its worked example can share one unit. Designing a test to decide
+whether an observed metric change exceeds noise may deserve another unit with its own problem. The same rule applies
+to a short addition that introduces an independently useful decision. An index, a linked solution, and source
+citations belong with the unit or section they support.
+
+```text
+notes/<section>/README.md                 # section navigation
+notes/<section>/<unit>/README.md          # article and self-check
+notes/<section>/<unit>/solution.md        # answer to the self-check, same unit
+notes/<section>/<unit>/example.py         # executable companion, same unit
+notes/<section>/<next-unit>/README.md     # independently assessed outcome
+```
+
+The article is the canonical entry for one status, plan item, and reader history. Include the article and reviewed
+text or code companions in the unit digest. Keep exploratory material visibly outside that scope. For external code,
+data, or sources, identify the inputs the result actually uses. Check displayed charts against their generator and
+inputs when they carry a key conclusion. A prerequisite informs the study plan. A cross-unit dependency that
+supports a specific claim also informs review of that claim. Ordinary links are navigation.
+
+Apply the layout rules to new or intentionally reorganized material. Migration captures existing entry paths,
+fingerprints and reader state before any reorganization. A move within a reviewed unit can change its fingerprint.
+Review the move, links and affected meaning against the accepted version. When splitting a unit, assess the two
+outcomes independently. Keep existing links working where practical and transfer study history only where the
+same outcome survives. A split does not confer verification on either changed unit by itself.
+
+#### Economical drafting
+
+Give the author one task with the learning outcome, audience, required conditions, relevant evidence excerpts or
+locators, and any command for checking the example. Use the article rubric as a short shared template. Provide the
+sections and inputs needed for this task. An author can draft the outline in the same pass, mark gaps, and apply
+bounded fixes. For updates, supply the diff and affected passages with their existing support.
+
+Use scripts for deterministic work such as regenerating output, checking links, and preparing a diff. Ask a more
+capable author or specialist for a named hard decision, such as a disputed definition, an unresolved derivation, or
+an unexplained mismatch between the text and a program. The independent reviewer can inspect supporting material
+directly and chooses the effort needed for the claim. A more expensive author does not change the acceptance rubric.
+
+The pilot compares economical drafting with a more capable author using the same brief. A separate strong-model
+outline or a second review may be worth its cost on hard tasks or a coordinated batch. Revisit these options if
+economical drafting repeatedly loses conditions, review turns into rewriting, or the measured total cost rises.
+
+#### Editorial and substantive changes
+
+- **Editorial.** A change limited to excluded tool metadata retains the stamp. For an obvious typo or a formatting
+  change to the reviewed content, check the exact diff and bind the result to the new revision. Reuse the evidence
+  for unchanged claims. A matching legacy `rev` alone does not establish rendering equivalence.
+- **Substantive.** Recheck a change to a definition boundary, assumption, sign, unit, worked answer, or conditions
+  of an observation, plus its dependants. A change to the supporting edition, data, or code can require this path
+  even when the Markdown stays identical. Use substantive review when the editor cannot confidently classify a
+  change. Review the whole unit when the affected claims cannot be bounded.
+
+#### Evidence when the original is unavailable
+
+Match the evidence to the claim. A definition needs support for its essential features and scope. A formula or
+method needs support for its result and assumptions. A practical observation needs the conditions under which it
+was made. A worked answer can be checked by an independent calculation or a short derivation.
+
+1. Use an identifiable local or archive copy of the relevant version, or an excerpt that retains the necessary
+   context. Record the version and the actual locator the reviewer used.
+2. Look for an accessible source that supports the precise claim. A derivation from checked premises or a
+   reproducible observation under stated conditions can also support a claim within that scope.
+3. For a stable explanation or bounded account of practice, use several weaker sources when independently prepared
+   accounts agree on both the idea and the conditions being taught. Multiple copies or retellings of the same
+   underlying evidence count as one line of support. A precise formula, numeric result, or guarantee requires
+   evidence that lets the reviewer check that result. Where important definitions or conditions differ, identify
+   the applicable convention or teach the variants with their contexts.
+4. Narrow or drop unsupported wording. Keep an optional open question visibly outside the material used for
+   preparation or revision. Keep the unit in draft if an unresolved claim is required for the learning objective.
+
+An outage can be resolved with an identifiable copy of the reviewed version. A known change to the supporting
+content calls for checking the affected claim. The independent reviewer needs access to the evidence used for
+the verdict and can work offline when those materials are available locally.
+
+#### What the offline replay changed
+
+The replay used one existing note each from AI, backtesting, and options in the reference repository at `01e8355`.
+All three were written and still held draft status. We ran their existing example programs, independently checked
+representative calculations, and simulated one addition per note in memory. Each addition changed its `rev`.
+The replay covered an overbroad definition, a gross-versus-net conclusion that disagreed with a running example,
+and a missing formula condition in a short interview answer. A change to the setup of a synthetic example,
+a new boundary case in a local model, and a worked example with an explicit discount each had a bounded scope.
+We did not reopen external evidence, change the notes, or stamp them. These results exercise the workflow and its
+review scopes. They do not measure review cost or comparative defect detection.
+
+The reference design split the work to route mechanical tasks to scripts or cheaper models, surface missing
+assumptions before drafting, and make work visible across a batch of notes. It also had two independent reading
+steps. The pilot can test their incremental value. For ordinary work in azvedi, keep skeletons and evidence
+preparation within authoring, pack mechanical results and evidence locators into one independent review, and
+resolve findings before stamping. Add a specialist or second reviewer for a specific unresolved question. Keep
+batch tracking and a separate claim register optional until they solve a demonstrated coordination problem.
+
+#### Adding information to an existing note
+
+1. Choose the base. A draft gets its first review against the full learning objective. For a reviewed note, compare
+   with the last accepted revision and its evidence. Review the whole unit if that base is unavailable or the impact
+   cannot be bounded.
+2. Identify what the addition changes for the learner. Review a new claim or worked example together with the
+   affected definitions, assumptions, code or data, interview answer, exercises, and summaries. A previously
+   reviewed premise can support a new derivation. A new claim about a library, venue, or population needs evidence
+   matching its version and scope. If it cannot be supported, narrow it to a derivation or explicitly scoped
+   example where valid, move an optional question out of the reviewed material, or leave a key finding open.
+3. Record the base revision for diff review, the reviewed revision, what was checked and where, and what remains
+   open. Use a focused independent recheck after a substantive fix. The tool stamps the entire accepted revision
+   only when the review covers the full unit, or the previous acceptance plus the reviewed diff covers it.
+
+The legacy fingerprint also stayed unchanged when a Markdown heading became plain text. Preserve legacy `rev`
+values and their existing interpretations for migration. For new reports and stamps, bind the digest to the covered
+local file paths and contents, preserving Markdown structure and code whitespace. Record identifiers for the external
+code, data, or source versions actually used as evidence. `stamp` matches the report to the current digest and
+evidence identifiers. A change to a known evidence input reopens the linked claim even at the same text digest.
+
+#### Implementation sequence
+
+**M0 baseline and manual pilot.** Pin the reference revision and configuration. Capture status and `rev` across the
+tree, representative review prompts and progress tables, source and chart checks, and the reference test results.
+Record entry paths and representative reader history before any intentional layout change. Run two experiments with
+the article rubric above and record the results in the consuming project.
+
+1. **Compare authors.** Use three short briefs, one each for an interview answer, an exam problem, and a task for a
+   learner entering a field. Give the economical and more capable authors identical scope, evidence, and checks.
+   Review their work in independent contexts without the author identity. Predefine the expected answers and the
+   important conditions, such as a definition boundary, the basis for a reported result, or a formula assumption.
+   Include a bounded addition and a case where a side topic could be either a companion or its own unit. Check that
+   the learner can still reach and solve the exercise without losing an essential condition to another file.
+2. **Compare review passes.** Use the same frozen drafts, evidence, and rubric for one and two independent review
+   passes. Include a prose typo, a rendering change at the same legacy `rev`, a missing key assumption, a new
+   worked example, an identifiable source copy, independent secondary support, and insufficient or contradictory
+   support. Compare missed key defects, time through acceptance, and scope of rework.
+
+For both experiments count input, cached input and output tokens by role, the available cost for all attempts,
+review and rework time, and owner time. Record blocked and rejected attempts alongside accepted units. Prefer the
+less expensive route for the tested task types if the same article criteria pass and the total effort falls.
+Review the paired cases individually before choosing a default. The experiments exercise those cases and do not
+estimate a corpus-wide defect rate or savings percentage.
+
+| Milestone | Deliverable and exit criterion |
+| --- | --- |
+| M0 · Baseline and pilot | Save baseline and manual pilot results separately. Record the chosen article, layout, and drafting defaults for owner review before making them package requirements. |
+| M1 · Contract as data | Read `study.toml` with reference defaults and compare its outputs with M0. Draft plain-text brief, article, and review templates from the pilot. Map models in the consumer contract. |
+| M2 · Core and offline workflow | Port `status`, review, sources, and checks with legacy entry points preserved by shims. Compare legacy `rev`, statuses and command outputs with M0. On one new unit, run `check` → saved independent report → `stamp` → `status` offline. Exercise mismatched revision, an open key finding, a bounded update, same-`rev` rendering changes, and known evidence changes. Check that editing only the solution reopens its unit and that editing a navigation target with its own status leaves that unit's stamp valid. |
+| M3 · Charts and reader | Move the extras and run their parity checks. Show the article and companions under one reader entry and an independent unit under its own entry. Check existing paths, states, and revision history. |
+| M4 · Harness wrappers | Generate thin wrappers from the method and templates. Compare their behavior with existing entry points. Add authoring automation only where the pilot shows enough savings to justify it. |
+| M5 · Method imports | Separate the shared method from topic rules, verify rule links and topic overrides, and keep existing material readable at the same paths. |
+| M6 · Version pin | Verify a clean install from the built wheel in an unrelated synthetic consumer. Exercise authoring, review of an update, and separate units and companions. Exercise deterministic plans against the study and revision contracts before pinning a release. |
+| M7 · Shim removal | Remove old entry points after usage and parity checks, with links and tests green. |
+
+The first working slice is one study unit written, verified, and updated with effort proportionate to the change.
+Keep pedagogical judgments in the report. Let the CLI validate mechanical results, evidence handles where available,
+and the match between the report and the reviewed content. The final report schema, any configurable file discovery
+rules, and the need for a separate register or stage tracker remain open until the pilot. Keep automation limited to
+the parts of the workflow whose failure modes and costs the pilot makes visible.
 
 ## 3. How a project attaches it
 
@@ -103,7 +312,7 @@ azvedi borrows only the **attachment model** from akmon (§7): carrier, mount mo
   | `update [--ref vX.Y.Z]` | moves the pin, prints `Breaking`/`migration` lines from the changelog, then syncs; never commits |
   | `status` · `review` · `stamp` · `restamp` · `ingest` · `migrate` | review and status tooling (**exists** as one script) |
   | `check` · `sources` · `charts` · `reader` | links, terms, rule anchors, source keys; charts; the reader (**exist** in parts) |
-  | `plan` · `claims` · `stage` | the plans, the claim register, the stage mark (design-only) |
+  | `plan` | the study, revision, preparation and author plans (design-only) |
 
 - **Mount modes.** v1 proposes `package` (permanent, git tag), `path` (local, during migration), `vendored` (a copy,
   offline). `submodule` / `subtree` wait for a consumer (open decision D-MODES).
@@ -119,8 +328,8 @@ azvedi borrows only the **attachment model** from akmon (§7): carrier, mount mo
   reader). The engine core needs no more than `tomllib` (Python 3.11), but the project manifest states one floor for
   package and dev tools together, and the akmon dev pin (v0.4.0) needs 3.12 — so the project floor is **3.12**; the
   3.11 engine floor can return only if the dev dependency ever moves to its own environment.
-- **State stays in the project.** Review reports, the claim register, the source-copy cache, working briefs and logs,
-  the reader's state file. The package holds no state of its own.
+- **State stays in the project.** Review reports, an optional claim register, the source-copy cache, working briefs
+  and logs, and the reader's state file. The package holds no state of its own.
 
 ```text
 pyproject.toml, dev group:  azvedi @ git+<repository>@v0.3.0      <- version pin (mode package)
@@ -163,7 +372,7 @@ themes lives only in the rules map, not in `study.toml`.
 
 | Area | Package (azvedi) | Project |
 |---|---|---|
-| Method texts (authoring, evidence, review, status, sources) | English, versioned, materialised by `sync` | the managed import block only |
+| Method texts and templates | English article rubric, author brief, evidence and review method, versioned and materialised by `sync` | the managed import block and topic-specific requirements |
 | Subject matter: themes, questions, formulas, data, charts' content | none | all of it |
 | Contract | parser, validation, defaults | `study.toml`, the rules map and per-theme rules |
 | Status and stamp | fingerprint, `status`, `review`, `stamp`, `restamp`, progress-table generation | the reports it produces, the material itself |
@@ -185,7 +394,12 @@ that is still changing. Development preparation landed 2026-12-05 (§8): the `az
 test, the akmon dev layer, CI running `akmon sync --check` and `akmon verify --strict`. The M0 baseline of the
 reference project is not taken; no migration step has started.
 
-Open decisions (names only; recommendations live in the source design, nothing here is promised):
+Current leanings are recorded in §2. The owner will decide the article rubric, file boundaries, and economical
+authoring defaults after the manual pilot. Revisit a more prescriptive article template if the short template
+repeatedly misses learning requirements. Revisit stricter layout rules if consumers cannot identify review scope
+or preserve reader entry paths with the proposed conventions.
+
+Other open decisions (recommendations live in the source design):
 D-RULES-LANG, D-REPO-LICENCE, D-EXTRAS, D-CORE-STDLIB, D-MODES, D-RECORD, D-METHOD-DELIVERY, D-PILOT-ORDER,
 D-MIGRATION-ORDER, D-PROFILES, D-PLAN-STATE. Note on D-REPO-LICENCE: the source design leaned to a private repository;
 this repository is public under Apache-2.0, which settles the repository, not the reference project's data.
@@ -218,9 +432,9 @@ per stage; the list below is the *candidate* set.
 
 | Skill (topic name) | What it covers | State |
 |---|---|---|
-| `author` | write one subtopic by the method: skeleton and claim register, sources, text; stage briefs for cheaper models; the reader-depth and evidence norms to apply | design-only (the reference project has one topic-specific authoring skill) |
-| `verify` | stage 5: open the original per source key, check each load-bearing claim and its conditions, write outcomes to the register | design-only |
-| `review` | run the external second opinion (single or both engines), triage findings, stamp; pre-check inside a session | exists in the reference project as a wrapper over the review tool |
+| `author` | write or update one study unit from the brief, article rubric, and file-boundary rules | design-only (the reference project has one topic-specific authoring skill) |
+| `verify` | run the relevant checks and record the evidence, its scope, and unresolved gaps for review | design-only |
+| `review` | run independent review, triage findings, and stamp the accepted revision | exists in the reference project as a wrapper over the review tool |
 | `plan` | build a study / revision / preparation / author plan from the tree and the reader's state | design-only |
 | `draft` | capture an idea met in the wild into a holding pen with a "where could it go" table, without writing a subtopic | exists in the reference project |
 
