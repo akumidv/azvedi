@@ -1,0 +1,30 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Working state, never a deliverable
+.tmp/
+
+# akmon dev layer: machine-local state and its fallback venv (the rest of _aitna/ is committed)
+_aitna/.local/
+_aitna/.venv/
+_aitna/.ergon/
+
+# secrets
+*.env
+!*.env.example
+
+# dev-layer venv (provisioned only when the project has no Python environment)
+
+# akmon model routing — per-user/per-session artifacts (never committed)
+.claude/model-routing.local.json
+.claude/model-routing.log
+.claude/second-opinion/
+.claude/agents/k_*.md

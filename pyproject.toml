@@ -1,0 +1,39 @@
+# azvedi — one name for the repository, the project and the Python package (design §10).
+# Status: design stage. This manifest is development preparation: an installable empty package
+# plus the akmon dev-layer pin. No study-engine mechanics are migrated yet (docs/design/initial-design.md §5).
+[project]
+name = "azvedi"
+version = "0.0.0"
+description = "Pluggable study-material engine: authoring method, verification, statuses, sources, plans and a reader (design stage — not implemented)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12" # the shared manifest's dev pin decides: akmon v0.4.0 itself needs >=3.12 (design §3 keeps the stdlib-core rule; the engine floor of 3.11 returns if the pin ever moves)
+# The core is stdlib-only by contract (design §3, D-CORE-STDLIB); extras arrive with the code
+# they need: [charts] plotly/numpy/kaleido, [reader] fastapi/uvicorn/markdown/pymdown-extensions/pygments.
+dependencies = []
+
+[dependency-groups]
+dev = [
+    # akmon dev layer, mount mode "package" (_aitna/.akmon.toml). A git install from the public
+    # repository, pinned to the release tag — resolvable on any machine, so CI installs the same
+    # commit this project was attached at. Same tag as the owner's local checkout of akmon.
+    "akmon @ git+https://github.com/akumidv/ai_akmon@v0.4.0",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/azvedi"]
+
+[tool.ruff]
+extend = "_aitna/.akmon/profiles/ruff.toml"
+# ruff parks its cache next to the *topmost* config — akmon's extended ruff.toml lives in
+# _aitna/.akmon/profiles/, where `akmon verify` then reports the cache as a stale pointer.
+cache-dir = ".ruff_cache"
+# walking into the dev layer makes ruff adopt that nested ruff.toml as a per-directory config
+# root and write a second cache there; _aitna/ is generated management, not project code
+extend-exclude = ["_aitna"]
