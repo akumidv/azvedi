@@ -1,5 +1,7 @@
 # The graph in the pipeline — build, update, and declaration discipline
 
+> **Superseded as current truth by [azvedi.md](azvedi.md).** Kept as research and rationale; where it disagrees with azvedi.md, azvedi.md wins.
+
 Status: **design draft for the owner's decision.** Companion to
 [study-graph.md](study-graph.md) (the ontology and graph model) and
 [declaration-forms.md](declaration-forms.md) (how concepts and computed material are declared).
@@ -14,9 +16,9 @@ fixes the writing surface. Neither says *who builds the graph and when*, *how a 
 it*, *how an update flows through it*, or *how the three staleness axes differ*. This companion
 answers those, and consolidates the declaration discipline into one cookbook (§C).
 
-**Standing constraint (owner, 2026-12-06): material is not all computed.** Purely descriptive
+**Standing constraint (owner): material is not all computed.** Purely descriptive
 topics — no program, no formula — are first-class. Every mechanical layer here is
-**claim-type-relative**: the source/quote support path is universal; `value`/`computed_by` are
+**claim-type-relative**: the [learning method](learning-method.md) describes the applicable support paths; `value`/`computed_by` are
 optional kinds, absent for descriptive units; a check that demands a generator for a descriptive
 claim is a defect, not a gate. Coverage metrics never penalise the absence of computed evidence.
 
@@ -32,8 +34,8 @@ preserved bit-for-bit.
 
 ### A.1 The graph is a pure projection, never a second truth
 
-Inputs: the tree, unit contents (normalised per declaration-forms A.1), the vocabulary, the rules
-map, the marker map (contract), the source registry / copy cache, and statuses. Outputs: sorted
+Inputs include the tree, unit contents, vocabulary, rules map, marker map, source registry and
+any source-copy identities used for extraction. Material and learner statuses are separate consumer inputs. Outputs: sorted
 `nodes.jsonl` / `edges.jsonl` + `report.json` (study-graph §4). Rule 1 (derived, never hand-edited)
 means the build reads **content**, not stamp verdicts. There is no cycle:
 
@@ -41,9 +43,8 @@ means the build reads **content**, not stamp verdicts. There is no cycle:
 content → graph → review → stamp → status compares
 ```
 
-The graph's bound corpus fingerprint is content-only. A stamp's node-set hash (§A.4) is computed
-from the graph built at review time; `status` compares the current graph against it. The build
-never edits the corpus (study-graph §4).
+The graph fingerprint covers every extraction input, including schema and builder semantics. A stamp binds
+the scope and evidence accepted in review (§A.4). The build leaves the corpus untouched.
 
 ### A.2 Who writes the artifact, and when (D-BUILD-TRIGGER, D-GRAPH-VERB)
 
@@ -76,7 +77,7 @@ fingerprint → "stale graph". A **third** is missing from both documents and is
 | Axis | Compared | Derived state | Action |
 |---|---|---|---|
 | Content | unit digest vs stamp digest | "changed after review" | editorial / substantive triage (§B) |
-| Graph | corpus fingerprint vs graph bound fingerprint | "stale graph" | rebuild offered, never auto-written |
+| Graph | current extraction inputs vs graph input fingerprint | "stale graph" | rebuild offered, never auto-written |
 | **Check-input** | vocabulary / rules map / marker map / ontology version vs the digests recorded in the stamp | **"checks stale"** | re-run mechanical checks, **not** content review |
 
 Why the third axis is necessary: admitting a new alias to the vocabulary changes recognition, so
@@ -100,10 +101,10 @@ and evidence identifiers (review A14):
 - the **check-input digests** of §A.3 (vocabulary, rules map, marker map, ontology version).
 
 The coverage gate (review A16: `diff ⊆ reviewed hunks`) gains a graph companion: the claims
-touched by the current diff must be ⊆ reviewed ∪ editorial-classified. The **blast radius** —
-changed nodes plus transitive dependants over `requires` / `states` / `supported_by` /
-`computed_by` / `uses` — is computed and shown *before* the human classifies (study-graph §5:
-it removes the blindness, it does not close the editorial/substantive crack).
+touched by the current diff must be ⊆ reviewed ∪ editorial-classified. Compare accepted and current graph slices so removed or rebound support stays visible. Follow evidence and
+definition dependencies to propose claim rechecks. Follow hard prerequisites to identify affected routes. A
+curriculum dependency alone does not invalidate a claim. The full changed scope still needs review coverage
+when a key claim is unmarked. Expand to whole-unit review if the affected teaching cannot be bounded.
 
 ### A.5 Where graph checks gate (mapping study-graph §7 onto the pipeline)
 
@@ -112,7 +113,7 @@ it removes the blindness, it does not close the editorial/substantive crack).
 | unknown kind / relation / origin, wrong endpoints, edge without support, inferred without quote | build | rejected, counted — never silent |
 | `requires` cycle; dangling `requires` (a `gap` end) | build, `check`, `verify`, plan build | blocking for the plan / that unit's place in a route |
 | term used, never defined | `check`, review brief | blocking for a stamp **relative to the theme's vocabulary policy** (declaration-forms B.5 / D-GATE) |
-| claim without `supported_by` | review | blocking for a stamp, **claim-type-relative**: a descriptive claim runs through `supported_by → source` + verbatim quote; computed evidence is N/A, never demanded |
+| claim without `supported_by` | review | blocking for a stamp, **claim-type-relative**: the reviewer checks scope and support in the relevant evidence form. A quote match can establish a locator |
 | unreachable unit; no entry; multiple components; term defined after use | `check` / plan build | warning (blocking for the route that should hold it) |
 | coverage, hub list, longest chain, dependants, share of `inferred` | report, `check` | report only; thresholds set by the owner after the first real build (D-CONNECT-GATE) |
 
@@ -122,14 +123,15 @@ by rule never stampable, and would fail purely descriptive material — both are
 
 ### A.6 Plan and reader freshness contract
 
-A plan is a pure function of the graph plus the reader's state (review A7). Draft position:
+A plan is a pure function of the current graph, material statuses, learner state, selected outcomes, route
+conditions, planning date, effort estimates and time constraints (initial-design §6).
 
 - `plan` **refuses** to build on a stale graph (offers a rebuild); it never derives dates from a
-  fiction (study-graph §8.4). At the measured prerequisite coverage it degrades honestly: order
-  from the tree and `leads_to`, marked weak.
-- The **frontier** is the set of units whose hard prerequisites are already read; "blocked behind
-  an unverified or missing prerequisite" is a plan state the reader shows rather than quietly
-  defers (study-graph §6).
+  fiction (study-graph §8.4). Where prerequisites are unknown, the plan reports uncertainty. Tree order
+  and `leads_to` aid browsing.
+- The **frontier** contains units whose active hard prerequisites have been satisfied under the selected goal
+  and material policy. A missing hard prerequisite blocks the branch. A draft is flagged in ordinary study and
+  blocks only under a verified-only policy.
 - The reader reads a scoped projection of the *same* artifact the plan reads, so the two cannot
   disagree (study-graph §6).
 
@@ -142,8 +144,7 @@ One flow converges the three ways a stamped unit can change.
 1. **Edit** → the unit digest changes, **or** an evidence identifier changes at the same digest
    (review A14), **or** a computed reverse-edge mismatch appears (declaration-forms C.5).
 2. `status` derives "changed after review"; `check` rebuilds the graph.
-3. The graph computes the **blast radius**: changed nodes + transitive dependants over hard / claim
-   edges. Shown *before* classification.
+3. Compare the accepted and current graphs to show affected claims and routes before classification (§A.4).
 4. The human classifies **editorial vs substantive per changed claim**, with the named dependant
    set in hand (initial-design §2 "Editorial and substantive changes"):
    - *editorial* — a content-identical move / rename (review A11), a typo, a formatting change →
@@ -163,9 +164,8 @@ One flow converges the three ways a stamped unit can change.
 7. **Gap → node transition (review G6).** When unwritten material is written, the `gap` node
    resolves to a real node and the edges that pointed at it rebind. This is a graph change with
    **no digest change of the depending unit**. Draft position (**D-GAP-RESOLVE**): the resolution
-   is recorded in the report; dependants' stamps stay valid (their content did not change), their
-   `requires` now resolves, and the plan unblocks. No reopen unless the new unit's content
-   contradicts a dependant's claim.
+   is recorded in the report. A resolved prerequisite unblocks the route when the selected policy allows it.
+   If the new target supplies or changes claim evidence, compare with the accepted support and triage the claim.
 8. **Ontology drift.** The ontology version is a package input; a pin bump (`update`) can change
    the schema → rebuild, and `verify` reports ontology drift. This rides the akmon-style
    `update` flow (initial-design §3).
@@ -228,8 +228,7 @@ digest (D-PREREQ-FORM). `variant_of` is author-declared with its domain context.
 7. **Facets and labels are attributes, never edges** (`Горизонт`, `Классы активов`, source role
    words) — study-graph §9.1 "what is not order".
 8. **Descriptive material is first-class.** No `value` / `computed_by` is demanded; the
-   source/quote path is universal; checks report N/A, not failure; coverage never penalises absent
-   computed evidence.
+   reviewer examines the applicable support. Computed checks are inapplicable when the unit has no computed results.
 
 ### C.4 Do / Don't
 
@@ -239,7 +238,7 @@ digest (D-PREREQ-FORM). `variant_of` is author-declared with its domain context.
 | put prerequisites in excluded metadata → the reviewer cannot see the edge | in-article prerequisite block inside the digest |
 | key the parser to one marker string → lose half the layer | a declared set of markers per role |
 | fuzzy-merge aliases differing by a letter → merge two different things | exact-after-normalisation; ambiguity reported, never picked |
-| demand a generator for a descriptive claim → a defect, not a gate | N/A; the source/quote support path |
+| require evidence appropriate to a descriptive claim | inspect the source, interpretation or observation that supports the claim |
 | use a positional locator as an id → churn on every edit | a declared anchor; locator resolved at build |
 
 ---
@@ -258,7 +257,7 @@ they extend the pipeline linkage.
 | D-STAMP-INPUTS | does the stamp bind vocabulary / rules-map / marker-map / ontology digests | yes → a third "checks stale" axis, separate from "changed after review" |
 | D-VOCAB-REOPEN | effect of a vocabulary admission on existing stamps | re-run mechanical checks, not content review; a newly blocking gap → triage |
 | D-STAMP-NODESET | does the stamp store a reviewed claim-id set / node-set hash | yes → the graph companion of the coverage gate (A16) |
-| D-GAP-RESOLVE | gap → node rebinding: reopen dependants? | no; stamps stay valid, the plan unblocks; reopen only on contradiction |
+| D-GAP-RESOLVE | gap → node rebinding: reopen dependants? | refresh the affected route and triage changed evidence bindings |
 
 **D-ANCHOR still requires verifying the reader stack at M0** before the anchor syntax is pinned
 (declaration-forms A.2). Nothing in this companion picks it.

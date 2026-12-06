@@ -2,33 +2,44 @@
 
 > **Status: design stage — nothing is implemented yet.** The repository holds the design, this README and the
 > development setup. The interface below is the *planned* one, taken from
-> [docs/design/initial-design.md](docs/design/initial-design.md); the method it ships runs today in the author's
-> private interview-preparation repository and moves here through a staged, parity-checked migration. Do not add the
+> [docs/design/azvedi.md](docs/design/azvedi.md); the method it ships runs today in the author's
+> private exam-preparation repository and moves here through a staged, parity-checked migration. Do not add the
 > dependency to a project expecting it to work.
 
-**azvedi** ("аз, веди", "I know" — the first letters of the Russian alphabet) is a pluggable component — a Python
-**development** dependency — that helps one person build study material they can trust and keep a personal learning
-track on one topic or several.
+**azvedi** is a Python development dependency for turning a personal learning goal into a study plan and
+building the material to follow it. Use it for self-directed study, exam or interview preparation, or entry
+into a new field. Each unit teaches something you can demonstrate. The plan uses prerequisites, available
+time and your progress to schedule study, practice and revision.
+
+Large language models can draft explanations, examples and illustrations across technical and nontechnical
+subjects. Short briefs grounded in sources and independent review in a fresh context help catch errors from
+context drift and unreliable model recall. Each verification stamp binds to the reviewed revision and its
+evidence. The workflow aims to reduce token use across drafting, illustration and verification by reusing
+evidence, automating mechanical checks and limiting re-review to changes whose impact can be established.
+The pilot will measure savings against the same acceptance criteria. [Learning method](docs/design/learning-method.md)
 
 You describe the *topic* in your project: a small contract file `study.toml` plus your agent-instructions file
 (`AGENTS.md`). All subject matter stays in your project. The package supplies the article rubric, evidence rules,
-independent review, a `draft` / `verified` status bound to a content fingerprint, source keys with local copies,
+independent review, a `draft` / `verified` status bound to a content digest, source keys with local copies,
 automatic checks, charts, and a reader with spaced revision.
 
 ## What you get
 
 - **Study articles.** Each unit has a learning outcome, an explanation with conditions, an example, and a self-check
-  with an answer. Key claims link to evidence the reviewer can inspect or reproduce. An economical author drafts
-  from a short brief. A separate unit has an outcome worth studying and revisiting independently.
+  with an answer. Models draft from short briefs anchored in inspectable evidence and work in fresh contexts
+  for independent review. Illustrations range from annotated excerpts and timelines to reproducible charts.
+  The method measures effort through acceptance, including review and rework. [Learning method](docs/design/learning-method.md)
   [Article rubric](docs/design/initial-design.md#what-a-study-article-must-deliver) · [File boundaries](docs/design/initial-design.md#article-and-file-boundaries)
 - **A status you can't lie to.** A document is a draft until an independent review has been triaged; only the tool
-  stamps `verified`, storing date, engine, report and a content fingerprint. A fingerprint mismatch is displayed as
-  "changed after review".
+  stamps `verified`, storing date, engine, report and a content digest. Derived states show what moved since the
+  stamp: `changed-after-review` (the digest differs), `evidence-changed` (a bound source copy changed) and
+  `evidence-stale` (a declared refresh cadence elapsed without a refresh).
 - **Three reader plans plus an author plan.**
-  - *study* — what to read in which order (topological by prerequisites), cut by your hours per week;
+  - *study* — what to read in which order (topological by prerequisites);
   - *revision* — what to repeat now, from the reader's state and an interval ladder;
-  - *preparation by a date* — built backwards from a deadline: coverage, then oral answers, then a last week of revision;
-  - *author plan* — what is still unwritten.
+  - *by-date* — fit first study, revision and goal-specific practice into one weekly budget of your hours, with
+    uncovered outcomes visible;
+  - *author* — what is still unwritten.
 
   Plans are produced by code only (reproducible, tested); an LLM helps with the inputs and never chooses the order or
   the dates.
@@ -49,14 +60,17 @@ dev = ["azvedi @ git+https://github.com/akumidv/azvedi@vX.Y.Z"]
 ```
 
 ```bash
-azvedi init            # creates study.toml, a tree skeleton, the method connection
-azvedi sync            # materialises the method texts and harness wrappers; never touches hand-written text
-azvedi sync --check    # reports drift (for CI)
-azvedi verify          # contract valid, record consistent, no drift; writes nothing
-azvedi status          # draft / verified / changed-after-review, derived from fingerprints
-azvedi review · stamp · restamp · ingest · migrate     # the independent-review toolchain
-azvedi check · sources · charts · reader               # links, terms, source keys; charts; the reader
-azvedi plan study|revise|interview|author              # the plans (§ "What you get")
+azvedi init                # creates study.toml if absent, the method connection and the record
+azvedi sync                # materialises the method texts, the import block and harness wrappers; never touches hand-written text
+azvedi sync --check        # reports drift, writes nothing (CI: azvedi sync && azvedi sync --check)
+azvedi verify              # contract valid, record consistent, no drift; writes nothing
+azvedi update [--ref]      # moves to another package version; never writes study.toml, prints pending contract migrations
+azvedi migrate [--apply]   # contract migration: prints the diff; --apply writes study.toml
+azvedi status              # draft / verified and the derived states, from digests; writes nothing
+azvedi review · stamp · restamp · pack · cards               # the independent-review toolchain
+azvedi check · sources [refresh] · coverage · graph · metrics  # checks, source keys, scope coverage, graph, measurements
+azvedi charts · reader                                       # the extras
+azvedi plan study|revision|by-date|author                    # the plans (§ "What you get")
 ```
 
 The core imports only the standard library (Python ≥ 3.12), so `check`, `status`, `verify` and `sync` run in CI
@@ -72,7 +86,7 @@ You study one subject, no deadline, material in English — everything else take
 schema = 1
 
 [goal]
-kind = "learn"              # learn | revise | interview; no deadline here
+kind = "learn"              # learn | exam | interview | field-entry; no deadline here
 
 [audience]
 profile = "unsystematic"    # experience exists, theory has gaps (the only profile in v1)
@@ -80,27 +94,29 @@ profile = "unsystematic"    # experience exists, theory has gaps (the only profi
 [language]
 texts = "en"                # material, plans, agent replies to you, reader interface
 
-[layout]
-unit_root = "notes"         # notes/<section>/<subtopic>/README.md
+[[layout.units]]
+pattern = "notes/*/*"       # each match is a unit folder: notes/<section>/<unit>/README.md
+kind = "unit"               # unit | section | theme
 
 [rules]
 agents = "AGENTS.md"        # own topic: an empty rules map = one theme for the whole repository
 ```
 
-A richer contract (the author's own interview-preparation project) additionally sets the deadline and hours per week,
-layout details, status words, evidence kinds and authority classes, source schemes and corpora, review engines and
-report paths, a model-by-kind-of-work table, and the reader's interval ladder. Each fact has exactly one owner: the
+A richer contract (a reference exam-preparation project) additionally sets the deadline and the weekly hours for the
+`by-date` plan, more unit patterns and exclusions, status words, evidence kinds and authority classes, source schemes
+and corpora, review engines and report paths, a model-by-kind-of-work table, and the interval ladder. Each fact has exactly one owner: the
 theme list lives only in the rules map, not in `study.toml`.
 
 ### Skills the package ships (candidate set)
 
 | Skill | Covers |
 |---|---|
+| `scope` | propose a theme outline and a unit skeleton, checked against source coverage |
 | `author` | write or update one study unit from the brief and article rubric |
 | `verify` | run relevant checks and record evidence and gaps for independent review |
 | `review` | run the external second opinion, triage findings, stamp |
-| `plan` | build a study / revision / preparation / author plan from the tree and your state |
-| `draft` | capture an idea into a holding pen, without starting a subtopic |
+| `plan` | build a study / revision / by-date / author plan from the tree and your state |
+| `capture` | capture an idea into a holding pen with a placement proposal, without starting a unit |
 
 ## What stays in your project vs what the package provides
 
@@ -109,21 +125,23 @@ theme list lives only in the rules map, not in `study.toml`.
 | Method texts | English, versioned, materialised by `sync` | the managed import block only |
 | Subject matter: themes, questions, formulas, data | none | all of it |
 | Contract | parser, validation, defaults | `study.toml`, the rules map, per-theme rules |
-| Status and stamp | fingerprint, `status`, `review`, `stamp`, progress tables | the reports, the material |
+| Status and stamp | digest, `status`, `review`, `stamp`, progress tables | the reports, the material |
 | Sources | key grammar, cache naming, checks, resolver | the manifest, private corpora registry, copy cache |
 | Checks | links, terms, rule anchors, source keys, statuses | which scopes, which exceptions |
 | Charts | page style, sliders, PNG export, gallery | each subtopic's chart content, palette as parameters |
-| Reader and ladder | reader program, route parser, ladder logic | your `state.json`, your route list |
+| Plans and reader | route parser, interval ladder, plan algorithms (`plan/`); the reader program (extra) | your learner state, your tracks and routes |
 | Plans | the algorithms and output format | goal, deadline, pace; the tree they read |
 | Harness wrappers | templates, generated by `sync` | your hand-written, topic-specific skills |
 
 ## Roadmap
 
-M0 baseline snapshot of the reference project → M1 contract-as-data → M2 core (status/review/sources/checks, old
-paths keep shims) → M3 charts + reader as extras → M4 harness wrappers → M5 `AGENTS.md` split → M6 version pin in a
-release → M7 shim removal. The core preserves every already-stamped reference document's fingerprint. The manual
-pilot compares author cost and review effort before the workflow defaults are finalised.
-[Implementation sequence](docs/design/initial-design.md#implementation-sequence)
+Baseline snapshot of the reference project → contract-as-data → core in use through shims (status, review, sources,
+checks) → first stamps → plans → harness wrappers and the `AGENTS.md` split → reader and charts as extras → version
+pin → shim removal. The reference has no stamped unit yet, so the new digest replaces its fingerprint before the first
+stamp. Mechanical reading, source search and quote extraction run on economical models and are verified by tools; a
+strong model spends tokens only on judgement. The pilot compares author cost and review effort before the workflow
+defaults are finalised. [Applying it to the reference](docs/design/azvedi.md#15-applying-it-to-the-reference-project) ·
+[Token economy](docs/design/azvedi.md#16-token-economy--a-verifier-orchestrates-workers-execute)
 
 ## Developing azvedi
 
@@ -141,33 +159,43 @@ Apache-2.0.
 
 > **Статус: этап проектирования — ничего ещё не реализовано.** В репозитории лежат дизайн, этот README и
 > настроенная среда разработки. Интерфейс ниже — *планируемый*, он взят из
-> [docs/design/initial-design.md](docs/design/initial-design.md); методика уже работает в приватном репозитории
-> автора по подготовке к собеседованиям и переносится сюда поэтапно, с проверкой паритета. Не добавляйте зависимость
+> [docs/design/azvedi.md](docs/design/azvedi.md); методика уже работает в приватном репозитории
+> автора по подготовке к экзаменам и переносится сюда поэтапно, с проверкой паритета. Не добавляйте зависимость
 > в проект в ожидании, что она заработает.
 
-**azvedi** («аз, веди» — «я знаю», первые буквы русской азбуки) — подключаемый компонент, Python-**dev**-зависимость,
-который одному человеку помогает собирать учебный материал, которому можно верить, и вести личный учебный трек по
-одной теме или нескольким.
+**azvedi** — Python-зависимость для разработки личного учебного плана и подготовки материалов к нему.
+Подходит для самостоятельного изучения, подготовки к экзамену или собеседованию и освоения новой предметной
+области. У каждой учебной единицы есть результат, который можно продемонстрировать. План распределяет
+изучение, практику и повторение с учётом пререквизитов, доступного времени и вашего прогресса.
+
+Большие языковые модели готовят объяснения, примеры и иллюстрации для технических и нетехнических тем.
+Краткое задание с источниками и независимое ревью в свежем контексте помогают обнаружить ошибки из-за дрейфа
+контекста и галлюцинаций модели. Штамп привязан к проверенной редакции и доказательствам, которые изучил ревьюер.
+Чтобы снизить расход токенов на написание, иллюстрации и проверку, метод предлагает повторно использовать
+доказательства, автоматизировать механические проверки и перепроверять только правки с установленной областью
+влияния. Экономию предстоит измерить в пилоте при одинаковых критериях приёмки. [Метод обучения](docs/design/learning-method.md)
 
 *Тему* вы описываете в своём проекте: небольшой файл-контракт `study.toml` плюс ваш файл правил для агентов
 (`AGENTS.md`). Учебное содержание остаётся в вашем проекте. Пакет задаёт критерии статьи, правила работы со
-свидетельствами, независимое ревью, статус `черновик` / `проверено` с отпечатком содержимого, ключи источников с
+свидетельствами, независимое ревью, статус `черновик` / `проверено` с дайджестом содержимого, ключи источников с
 локальными копиями, автоматические проверки, графики и ридер с интервальным повторением.
 
 ## Что вы получаете
 
 - **Учебные статьи.** У каждой подтемы есть учебный результат, объяснение с условиями, пример и самопроверка
-  с ответом. У ключевых утверждений есть опора, которую ревьюер может изучить или воспроизвести. Недорогая модель
-  пишет черновик по краткому заданию. Отдельную подтему выделяют, когда её результат стоит изучать и повторять
-  самостоятельно. [Критерии статьи](docs/design/initial-design.md#what-a-study-article-must-deliver) · [Разбивка по файлам](docs/design/initial-design.md#article-and-file-boundaries)
+  с ответом. Модели пишут по краткому заданию с проверяемыми источниками. Независимый ревьюер работает в свежем
+  контексте. Подход поддерживает аннотированные фрагменты, хронологии, схемы и воспроизводимые графики. Затраты
+  оцениваются до принятия материала с учётом ревью и переделок. [Метод обучения](docs/design/learning-method.md) · [Критерии статьи](docs/design/initial-design.md#what-a-study-article-must-deliver)
 - **Статус, которым нельзя соврать.** Документ — черновик, пока независимое ревью не разобрано; штамп `проверено`
-  ставит только инструмент, сохраняя дату, движок, отчёт и отпечаток содержимого. Если отпечаток изменился,
-  инструмент показывает «изменено после ревью».
+  ставит только инструмент, сохраняя дату, движок, отчёт и дайджест содержимого. Производные состояния показывают,
+  что сдвинулось после штампа: `changed-after-review` (дайджест отличается), `evidence-changed` (изменилась
+  привязанная копия источника) и `evidence-stale` (объявленный срок обновления истёк без обновления).
 - **Три читательских плана плюс план автора.**
-  - *изучение* — что и в каком порядке читать (топологически по пререквизитам), нарезка по вашим часам в неделю;
-  - *повторение* — что повторять сейчас, по состоянию читателя и лестнице интервалов;
-  - *подготовка к дате* — строится назад от срока: покрытие, затем устные ответы, затем последняя неделя повторения;
-  - *план автора* — что ещё не написано.
+  - *изучение* (`study`) — что и в каком порядке читать (топологически по пререквизитам);
+  - *повторение* (`revision`) — что повторять сейчас, по состоянию читателя и лестнице интервалов;
+  - *к дате* (`by-date`) — распределяет недельный бюджет ваших часов между изучением, повторением и практикой под
+    выбранную цель, показывает, какие результаты не помещаются в срок;
+  - *план автора* (`author`) — что ещё не написано.
 
   Планы строит только код (воспроизводимо, покрыто тестами); LLM помогает со *входами* и никогда не выбирает порядок
   и даты.
@@ -187,11 +215,15 @@ Apache-2.0.
 dev = ["azvedi @ git+https://github.com/akumidv/azvedi@vX.Y.Z"]
 ```
 
-Команды (все — `azvedi <глагол>`): `init` — создать `study.toml`, каркас дерева и подключение метода; `sync`
-(и `--check` для CI) — материализовать тексты метода и обёртки харнесса, не трогая рукописное; `verify` — сообщить о
-согласованности, ничего не писать; `status`, `review`, `stamp`, `restamp`, `ingest`, `migrate` — инструмент
-статуса и независимого ревью; `check`, `sources`, `charts`, `reader` — проверки, ключи источников, графики, ридер;
-`plan study|revise|interview|author` — планы.
+Команды (все — `azvedi <глагол>`): `init` — создать `study.toml`, если его нет, подключение метода и запись о
+подключении; `sync` — материализовать тексты метода, блок-импорт и обёртки харнесса, не трогая рукописное;
+`sync --check` — сообщить о расхождениях, ничего не писать (CI: `azvedi sync && azvedi sync --check`); `verify` —
+сообщить о согласованности, ничего не писать; `update [--ref]` — перейти на другую версию пакета, никогда не
+трогая `study.toml`, и вывести ожидающие миграции контракта; `migrate [--apply]` — миграция контракта: показать
+diff, с `--apply` записать `study.toml`; `status` — статусы и производные состояния по дайджестам, ничего не
+писать; `review`, `stamp`, `restamp`, `pack`, `cards` — инструмент независимого ревью; `check`, `sources [refresh]`,
+`coverage`, `graph`, `metrics` — проверки, ключи источников, покрытие темы, граф, измерения; `charts`, `reader` —
+extras; `plan study|revision|by-date|author` — планы.
 
 Ядро импортирует только стандартную библиотеку (Python ≥ 3.12), поэтому `check`, `status`, `verify` и `sync` работают
 в CI до установки extras. Extras: `azvedi[charts]` (plotly, numpy, kaleido), `azvedi[reader]` (небольшой веб-стек).
@@ -206,7 +238,7 @@ dev = ["azvedi @ git+https://github.com/akumidv/azvedi@vX.Y.Z"]
 schema = 1
 
 [goal]
-kind = "learn"              # learn | revise | interview; срока нет
+kind = "learn"              # learn | exam | interview | field-entry; срока нет
 
 [audience]
 profile = "unsystematic"    # опыт есть, теория с пробелами (единственный профиль v1)
@@ -214,27 +246,29 @@ profile = "unsystematic"    # опыт есть, теория с пробела�
 [language]
 texts = "en"                # материал, планы, ответы агентов, интерфейс ридера
 
-[layout]
-unit_root = "notes"         # notes/<раздел>/<подтема>/README.md
+[[layout.units]]
+pattern = "notes/*/*"       # каждое совпадение — папка единицы: notes/<раздел>/<единица>/README.md
+kind = "unit"               # unit | section | theme
 
 [rules]
 agents = "AGENTS.md"        # своя тема: пустая карта правил = одна тема на весь репозиторий
 ```
 
-Более полный контракт (репозиторий подготовки самого автора) задаёт дополнительно срок и часы в неделю, детали
-раскладки, слова статуса, виды свидетельств и классы авторитетности, схемы источников и корпуса, движки ревью и путь
-отчётов, таблицу «вид работы → модель» и лестницу интервалов ридера. У каждого факта один владелец: список тем живёт
+Более полный контракт (эталонный проект подготовки к экзаменам) задаёт дополнительно срок и часы в неделю для плана
+`by-date`, другие шаблоны единиц и исключения, слова статуса, виды свидетельств и классы авторитетности, схемы
+источников и корпуса, движки ревью и путь отчётов, таблицу «вид работы → модель» и лестницу интервалов. У каждого факта один владелец: список тем живёт
 только в карте правил, а не в `study.toml`.
 
 ### Навыки пакета (кандидатский набор)
 
 | Навык | О чём |
 |---|---|
+| `scope` | предложить план темы и каркас единицы, сверив их с покрытием источников |
 | `author` | написать или обновить одну подтему по краткому заданию и критериям статьи |
 | `verify` | запустить нужные проверки и собрать свидетельства и пробелы для ревью |
 | `review` | прогнать внешнее второе мнение, разобрать находки, поставить штамп |
-| `plan` | собрать план изучения / повторения / подготовки / автора из дерева и состояния читателя |
-| `draft` | поймать идею в приёмник, не начиная подтему |
+| `plan` | собрать план изучения / повторения / к дате / автора из дерева и состояния читателя |
+| `capture` | поймать идею в приёмник с предложением, куда её поместить, не начиная единицу |
 
 ## Что остаётся в проекте и что даёт пакет
 
@@ -243,21 +277,23 @@ agents = "AGENTS.md"        # своя тема: пустая карта пра�
 | Тексты методики | английские, версионированные, материализует `sync` | только управляемый блок-импорт |
 | Содержание: темы, вопросы, формулы, данные | нет | всё |
 | Контракт | разбор, валидация, значения по умолчанию | `study.toml`, карта правил, правила тем |
-| Статус и штамп | отпечаток, `status`, `review`, `stamp`, таблицы прогресса | отчёты и сам материал |
+| Статус и штамп | дайджест, `status`, `review`, `stamp`, таблицы прогресса | отчёты и сам материал |
 | Источники | грамматика ключей, имена копий, проверки, резолв | манифест, реестр приватных корпусов, кэш |
 | Проверки | ссылки, термины, якоря правил, ключи, статусы | списки областей и исключений |
 | Графики | стиль страницы, слайдеры, PNG, галерея | генераторы подтем, палитра и имена как параметры |
-| Ридер и лестница | программа ридера, разбор маршрутов, логика лестницы | ваш `state.json`, ваш список маршрутов |
+| Планы и ридер | разбор маршрутов, лестница интервалов, алгоритмы планов (`plan/`); программа ридера (extra) | ваше состояние ученика, ваши треки и маршруты |
 | Планы | алгоритмы и формат вывода | цель, срок, темп; дерево, из которого строятся |
 | Обёртки харнесса | шаблоны, генерирует `sync` | ваши рукописные темовые навыки |
 
 ## Дорожная карта
 
-M0 — эталонные выводы текущего проекта → M1 — контракт как данные → M2 — ядро (status/review/sources/checks, старые
-пути работают через шимы) → M3 — графики и ридер как extras → M4 — обёртки харнесса → M5 — разделение `AGENTS.md` →
-M6 — закрепление версии релизом → M7 — удаление шимов. Ядро сохраняет отпечаток каждого уже штампованного
-документа эталонного проекта. Ручной пилот сравнивает затраты на написание и ревью до выбора процесса по умолчанию.
-[План реализации](docs/design/initial-design.md#implementation-sequence)
+Эталонные выводы текущего проекта → контракт как данные → ядро в работе через шимы (status, review, sources,
+checks) → первые штампы → планы → обёртки харнесса и разделение `AGENTS.md` → ридер и графики как extras →
+закрепление версии → удаление шимов. Штампованных модулей в эталоне пока нет, поэтому новый дайджест заменяет
+старый отпечаток до первого штампа. Механическое чтение, поиск источников и извлечение цитат выполняют экономичные модели под
+проверкой инструментов; сильная модель тратит токены только на суждения. Пилот сравнивает затраты на написание и
+ревью до выбора процесса по умолчанию. [Применение к эталону](docs/design/azvedi.md#15-applying-it-to-the-reference-project) ·
+[Экономия токенов](docs/design/azvedi.md#16-token-economy--a-verifier-orchestrates-workers-execute)
 
 ## Разработка azvedi
 

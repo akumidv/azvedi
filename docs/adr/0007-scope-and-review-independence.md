@@ -1,0 +1,117 @@
+# ADR 0007 — Scope and review independence
+
+> **Status: accepted.** Design: [azvedi.md](../design/azvedi.md) §7, §17. Blocks are accepted commitments; open questions stay in the design.
+
+Coverage decides everything downstream: a topic nobody planned is invisible later, because no check fails on it. And
+the stamp is only as good as the independence of the review behind it. The owner directed two choices: scope is a
+separate strong-model task with a package-owned task statement, and a review falls back to the author's model family
+in a clean context when no other family is available. D01 and D02 record that directive and carry no decision code of
+their own; D03 (D-OUTLINE-ACCEPT) and D04 (D-OUTLINE-DUAL) record the owner's later decisions on how an outline is
+accepted and how many passes write it.
+
+<a id="d01"></a>
+### D01 — Scope is a verifier-level separate task with a package-owned preamble
+
+Decision-ID: DEC-0007/D01 · Code: (owner directive)
+
+- **Scope:** the theme outline and the unit skeleton (§17) — who writes them, from what input, and how their coverage
+  is checked.
+- **Premises:** the author fills the skeleton, the reviewer checks against it, and the author plan counts its gaps
+  (§17); a mid-level author deciding coverage while drafting leaves its gaps invisible (Grounds).
+- **Choice:** the outline and the skeleton are written at `verifier` level as separate tasks, each in a clean context
+  launched by the orchestrator. `azvedi pack outline|skeleton` assembles the package preamble
+  (`method/briefs/outline.md`, `skeleton.md`, versioned with the method), the goal and learner profile, a corpus brief,
+  the coverage material and the theme's additive notes — nothing from the orchestrator's context. Model memory is a
+  legitimate basis for scope, never evidence; every item records its `basis`. Coverage sources reach the pass as
+  tool-verified TOC cards. The tool's coverage check reports gaps, memory-only items and disagreements between passes.
+  Downstream: accepted items without a unit become `gap` nodes, outline prerequisites become `model-proposed`
+  `requires` edges, and a missing item the outcome needs is a reviewer coverage finding.
+- **Alternatives rejected:** scope as a by-product of drafting — a mid-level author decides coverage, so its gaps stay
+  invisible; scope from memory alone — completeness cannot be checked; scope from one source's table of contents — it
+  inherits that source's omissions (Grounds).
+- **Consequences:** the method ships the two preambles; `sources/` verifies TOC cards like quote cards; `coverage`
+  joins the tools; the graph and plans read accepted outline items — acceptance is [D03](#d03), the number of passes
+  [D04](#d04). Coverage mapping is basis-first: a TOC entry is covered when an item's `basis` cites its source and
+  locator; similarity proposals (after M0, [0004 D05](0004-migration.md#d05)) only for entries no item cites,
+  confirmed by the verifier. The coverage-source inventory is frozen per run, every TOC-card entry with a stable entry
+  id; sections the worker could not access are listed as `unchecked`. "None found" for a memory-only item is
+  non-exhaustive; such an item stays only with the owner's acknowledgement in the acceptance record. Coverage is a chain
+  of checked links (source entry → outline item → skeleton claim → article claim → evidence), each checked without a
+  graph: the outline → unit map comes mechanically from the outline item id in each skeleton, the coverage report's
+  delivery section lists unbuilt items, items whose units are drafts or await review and items with reviewer-confirmed
+  coverage, and a mapping made under another outline digest is reported stale even when the unit files are unchanged.
+- **Reconsider if:** the M0 pilot shows outline passes surface no coverage gaps that drafting and review would have
+  missed.
+- **Links:** design §16, §17; spec [R26, R27, R28](../specs/azvedi.spec.md).
+
+<a id="d02"></a>
+### D02 — Review independence: cross-family first, same-family in a clean context as the fallback
+
+Decision-ID: DEC-0007/D02 · Code: (owner directive)
+
+- **Scope:** how the review driver chooses the reviewing engine (§7) and what a stamp records about it.
+- **Premises:** a consumer may declare verifier-level engines of one family only; a same-family engine inside the
+  author's context shares the author's transcript and is not independent (Grounds).
+- **Choice:** the driver chooses in the order of independence: `cross-family` first; `same-family-clean` only when the
+  contract declares no verifier-level engine of another family — a fresh process or session with no author
+  transcript, memory, scratch area or prior report, the tool-built review copy and pack as the only input
+  ([0001 D05](0001-trust-loop.md#d05)), and the adversarial variant of the checklist. The run record carries
+  `independence`, the author engine and family (`assumed` when taken from the contract rather than the authoring spend
+  record), the reviewer engine and family, and contamination `no|yes|unknown`. The rules fail closed: `yes` refuses any
+  stamp; `unknown` refuses a `same-family-clean` stamp and is recorded for `cross-family`. A `same-family-clean` stamp
+  is a full stamp; `status --independence` lists such units, and an `upgrade` review
+  ([0001 D06](0001-trust-loop.md#d06)) reviews them later by a higher-independence engine. The M0 pilot compares the
+  yield of the two kinds where both are possible.
+- **Alternatives rejected:** no stamp without a second family — blocks a single-vendor consumer; same-family review
+  inside the author's context — not independent (Grounds).
+- **Consequences:** amends [DEC-0006/D01](0006-token-economy.md#d01)'s sentence that the reviewer is of a different
+  family; the stamp record gains `independence` and the engine families; the driver refuses a run whose engine log
+  shows the author's session or transcript.
+- **Reconsider if:** the M0 pilot shows `same-family-clean` reviews missing defects that cross-family reviews catch at
+  a rate the adversarial checklist does not offset.
+- **Links:** design §7, §16; spec [R12](../specs/azvedi.spec.md).
+
+<a id="d03"></a>
+### D03 — The owner accepts a theme outline after the coverage report
+
+Decision-ID: DEC-0007/D03 · Code: D-OUTLINE-ACCEPT
+
+- **Scope:** who accepts a theme outline, what the acceptance covers, and what happens before acceptance and after the
+  outline changes.
+- **Premises:** accepted outline items become `gap` nodes and drive the author plan (D01); the outline is model-written
+  at verifier level, so accepting it is the step where a model's scope becomes the theme's scope (§17).
+- **Choice:** (a) the owner accepts a theme outline after reading the coverage report: `azvedi coverage <theme>
+  --accept` writes a tool-written acceptance record next to the outline (outline digest, coverage-report digest).
+  Until accepted, outline items are proposals: they are not gap nodes, and the author plan lists them separately.
+  Accepting the outline accepts its items, not its prerequisite edges; edges are acknowledged separately
+  (`--ack-edges all|<ids>`) and otherwise stay `model-proposed`
+  ([0003 D04](0003-graph-similarity-plans.md#d04)).
+- **Alternatives rejected:** (b) the orchestrator accepts and the owner only sees the report — a model would accept
+  its own scope, the failure §17 exists to prevent.
+- **Consequences:** a changed outline digest voids the acceptance; skeletons cut from another outline digest are
+  flagged `outline-changed` by `check` (informational); memory-only items the owner keeps are acknowledged in the
+  acceptance record (D01).
+- **Reconsider if:** acceptance becomes a routine click-through — outlines accepted with unread coverage gaps that
+  review later finds.
+- **Links:** design §11, §17; spec [R28](../specs/azvedi.spec.md).
+
+<a id="d04"></a>
+### D04 — Two independent passes for a theme outline, one for a unit skeleton
+
+Decision-ID: DEC-0007/D04 · Code: D-OUTLINE-DUAL
+
+- **Scope:** how many independent verifier-level passes write a theme outline and a unit skeleton, and how two
+  outline passes are merged.
+- **Premises:** one model's blind spots are invisible to that model (§17); a theme outline is written once per theme,
+  while skeletons are numerous and already bounded by the accepted outline (D03).
+- **Choice:** (a) two independent passes for a theme outline, one for a unit skeleton. The merge key is shared `basis`
+  entries (both items cite the same TOC-card entry), then similarity proposals confirmed by the verifier; ids are
+  assigned after the merge; unmatched items are listed as disagreements.
+- **Alternatives rejected:** (b) one pass always — one model's blind spots become the theme's; (c) two passes for
+  skeletons too — skeletons are numerous and already bounded by the accepted outline.
+- **Consequences:** the coverage report shows the disagreements the owner reads before acceptance (D03); before the
+  similarity port lands ([0004 D05](0004-migration.md#d05)) the merge uses shared `basis` entries only and leaves the
+  rest as disagreements.
+- **Reconsider if:** the M0 pilot shows the second outline pass adds no item that review or the first pass's coverage
+  report would not have surfaced.
+- **Links:** design §16, §17; spec [R27](../specs/azvedi.spec.md).

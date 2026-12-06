@@ -1,0 +1,135 @@
+# ADR 0005 — Packaging and attachment
+
+> **Status: accepted.** Design: [azvedi.md](../design/azvedi.md) §3, §14. Blocks are accepted commitments; open questions stay in the design.
+
+azvedi borrows only akmon's attachment model — carrier, mount modes, a record file, `init`/`sync`/`verify`/`update`,
+a core without dependencies — and is neither part of akmon nor its plugin. These seven codes were carried over from
+the superseded [initial-design](../design/initial-design.md) (§3, §5), whose options and recommendations came from the
+package design of the reference project (`exam_preparing`); each is accepted on its recommended option.
+
+<a id="d01"></a>
+### D01 — Stdlib-only core
+
+Decision-ID: DEC-0005/D01 · Code: D-CORE-STDLIB
+
+- **Scope:** the dependencies of the core packages (`contract`, `status`, `review`, `sources`, `checks`, `graph`,
+  `plan`, `similarity`, `metrics`, `attach`).
+- **Premises:** `check`, `status`, `verify` and `sync` must run in CI and pre-commit before any extra is installed
+  (design §3); the core needs no more than `tomllib`.
+- **Choice:** the core imports only the standard library. External programs it calls (`git`, review engines) are
+  runtime requirements declared in the contract, never imports.
+- **Alternatives rejected:** free use of dependencies in the core — the gating commands would need the full install
+  before they can run.
+- **Consequences:** embeddings stay out of the core (ADR [0003 D03](0003-graph-similarity-plans.md#d03)); a test
+  asserts that the core imports nothing outside the standard library.
+- **Reconsider if:** a core function cannot be met by the standard library at an acceptable cost.
+- **Links:** design §3; spec [R1, R13.2](../specs/azvedi.spec.md).
+
+<a id="d02"></a>
+### D02 — Charts and reader are extras
+
+Decision-ID: DEC-0005/D02 · Code: D-EXTRAS
+
+- **Scope:** the packaging of the chart machinery and the reader.
+- **Premises:** charts need `plotly`, `numpy`, `kaleido`; the reader needs a web stack (design §3, AGENTS.md); the core
+  is stdlib-only (D01).
+- **Choice:** `azvedi[charts]` and `azvedi[reader]` are optional extras; the core never imports them.
+- **Alternatives rejected:** charts and reader in the core — would break the stdlib-only core and the CI path of D01.
+- **Consequences:** logic the core needs (revision ladder, route ordering) lives in `plan/`, not in the reader;
+  the console program adds `reader` and `charts` only when the extras are installed.
+- **Reconsider if:** an extra's dependency becomes standard library, or the extras are dropped from the package.
+- **Links:** design §3, §12; spec [R13.2](../specs/azvedi.spec.md).
+
+<a id="d03"></a>
+### D03 — Mount modes `package`, `path`, `vendored`
+
+Decision-ID: DEC-0005/D03 · Code: D-MODES
+
+- **Scope:** the ways a consumer can mount azvedi in v1.
+- **Premises:** the permanent mount is a git-tag pin; the reference migrates through shims with a local path
+  dependency before any release exists (design §15 step 3); an offline consumer needs a copy.
+- **Choice:** `package` (git tag, permanent), `path` (local, during migration) and `vendored` (a copy, on demand).
+  `submodule` and `subtree` are added when a consumer needs them.
+- **Alternatives rejected:** `package` only — no migration path before releases and no offline mount; `submodule`/
+  `subtree` now — no consumer asks for them.
+- **Consequences:** `.azvedi.toml` records the mount mode; `sync` and `verify` behave the same in every mode.
+- **Reconsider if:** a consumer requires `submodule` or `subtree`.
+- **Links:** design §14, §15; spec [R19, R21.2](../specs/azvedi.spec.md).
+
+<a id="d04"></a>
+### D04 — A separate tool-written `.azvedi.toml`
+
+Decision-ID: DEC-0005/D04 · Code: D-RECORD
+
+- **Scope:** where the attachment record (version, mount mode, materialised files with hashes, digest generation)
+  lives.
+- **Premises:** `study.toml` is written by a human; the record is written only by the tool (design §5).
+- **Choice:** a separate `.azvedi.toml`, written only by the tool.
+- **Alternatives rejected:** a `[package]` table inside `study.toml` — mixes tool-written and human-written content in
+  one file.
+- **Consequences:** `sync --check` and `verify` compare against the record's hashes and write nothing; `init` writes
+  `study.toml` only if absent, plus the record and materialised files; `sync` writes materialised files, the managed
+  import block, wrappers and the record; `update [--ref]` rewrites the record and materialised files, never
+  `study.toml`, and prints pending contract migrations; `migrate` prints the contract migration diff and only
+  `migrate --apply` writes `study.toml`; CI runs `azvedi sync && azvedi sync --check`.
+- **Reconsider if:** consumers find two files at the root a real cost and a merged file can keep the writers apart.
+- **Links:** design §5, §14; spec [R1.4, R19](../specs/azvedi.spec.md).
+
+<a id="d05"></a>
+### D05 — Method materialised into `_azvedi/method/` behind a managed block
+
+Decision-ID: DEC-0005/D05 · Code: D-METHOD-DELIVERY
+
+- **Scope:** how the English method texts reach the consumer's `AGENTS.md`, and whether the generated copy is
+  committed.
+- **Premises:** a committed import cannot point into a versioned virtual-environment path; a link into the package
+  breaks in an environment with another version ([initial-design §3](../design/initial-design.md)).
+- **Choice:** `sync` materialises the texts into `_azvedi/method/` and maintains a managed import block in `AGENTS.md`
+  between `<!-- azvedi:imports -->` and `<!-- /azvedi:imports -->`. The generated copy is not committed; CI runs
+  `azvedi sync --check`.
+- **Alternatives rejected:** a copy pasted into `AGENTS.md` — package-owned and project-owned text in one
+  file, so an update either overwrites hand edits or leaves a stale copy that nothing detects; a link to a
+  path inside the installed package — breaks across versions; committing the copy — it is not a project document,
+  and drift is caught by `sync --check`.
+- **Consequences:** hand-written text outside the block is never touched; reading the method needs the package
+  installed and synced.
+- **Reconsider if:** the owner wants to read the method without the package installed.
+- **Links:** design §14; spec [R19.1, R19.2](../specs/azvedi.spec.md).
+
+<a id="d06"></a>
+### D06 — One learner profile in v1
+
+Decision-ID: DEC-0005/D06 · Code: D-PROFILES
+
+- **Scope:** the learner profiles the contract may declare in v1.
+- **Premises:** `unsystematic` (experience exists, theory has gaps) is the only profile described and checked by the
+  reference's rules.
+- **Choice:** one profile, `unsystematic`.
+- **Alternatives rejected:** three profiles (novice / partial knowledge / refresher) — two of them have no described
+  or tested rules behind them.
+- **Consequences:** the contract's audience profile accepts one value; the method texts address one reader.
+- **Reconsider if:** a consumer's learner fits another profile and its rules can be written and tested.
+- **Links:** [initial-design §3](../design/initial-design.md) (minimal `study.toml`); spec: no dedicated requirement.
+
+<a id="d07"></a>
+### D07 — A consumer runs in its user's language; azvedi's own artifacts are English
+
+Decision-ID: DEC-0005/D07 · Code: D-RULES-LANG
+
+- **Scope:** the language of what a consuming project owns — its rule files (theme rules, the topic part of its
+  `AGENTS.md`), review reports and study material — against the language of azvedi's own artifacts.
+- **Premises:** the package's working texts are English, while material follows the contract's `[language].texts`
+  (AGENTS.md § Language principle, design §4); the reference's rule files are English today; akmon's English-artifacts
+  guardrail binds the development layer of a project, not the material it produces.
+- **Choice:** a consuming project is run in its user's language: new rule files, the topic part of its `AGENTS.md`,
+  its review reports and its study material follow that language; existing rule files are not mass-translated. Only
+  azvedi's own artifacts — method texts, design, ADRs, spec, templates, tool docs, code comments — are English.
+  akmon's English-artifacts guardrail governs the development of azvedi (and the dev layer of any project), not a
+  consumer's study texts and rules.
+- **Alternatives rejected:** keep all rule files English — contradicts the material-language choice for
+  consumer-owned text; translate everything to `[language].texts` — a mass rewrite with no gain for existing rules.
+- **Consequences:** the package's method texts stay English; `check` parses no natural language in rule files (§4);
+  grammar keys and enums stay ASCII while unit paths may use the user's script
+  ([0008 D01](0008-identity-and-language.md#d01)).
+- **Reconsider if:** mixed-language rule sets cause agents to miss or misread rules in a consumer.
+- **Links:** design §4; spec [R2](../specs/azvedi.spec.md).

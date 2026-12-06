@@ -1,5 +1,7 @@
 # Declaration forms — concepts and computed material
 
+> **Superseded as current truth by [azvedi.md](azvedi.md).** Kept as research and rationale; where it disagrees with azvedi.md, azvedi.md wins.
+
 Status: **design draft for the owner's decision.** Answers the two open design tasks of
 [study-graph.md](study-graph.md) §9.1 (A8) and §9.2 (A9). Nothing here is implemented. Every
 recommendation below is a *draft position*, not a decision; the open decisions (§D) are the
@@ -7,9 +9,9 @@ owner's. Read with [initial-design.md](initial-design.md) (§2 evidence/status, 
 §4 boundary, §6 plans) and the [project review of 2026-12-06](../review/2026-12-06-project-review.md)
 (fingerprint mechanics, gaps A10–A16; plan gaps A2–A7).
 
-**Standing constraint (owner, 2026-12-06): material is not all computed.** Purely descriptive
+**Standing constraint (owner): material is not all computed.** Purely descriptive
 topics — no program, no formula — are first-class. Every mechanical layer below is
-**claim-type-relative**: the source/quote support path is universal; `value`/`computed_by` are
+**claim-type-relative**: the [learning method](learning-method.md) describes the applicable support paths; `value`/`computed_by` are
 optional kinds, absent for descriptive units; a check that demands a generator for a descriptive
 claim is a defect, not a gate. Coverage metrics never penalise the absence of computed evidence.
 
@@ -31,8 +33,8 @@ inferred-edge quote check, and name resolution. One owner per fact.
 
 A single deterministic spec, language-aware, **exact — never fuzzy**:
 
-- Prose: Unicode NFC; line endings → `\n`; strip trailing whitespace; collapse nothing else
-  (block structure preserved). Case-fold for alias matching only (`str.casefold`, Unicode-aware),
+- Prose: Unicode NFC; line endings → `\n`; preserve Markdown line structure and hard breaks. Strip trailing whitespace only where it has
+  no rendering or semantic effect. Case-fold for alias matching only (`str.casefold`, Unicode-aware),
   **not** for the digest (case is content).
 - Code (fenced/inline, `*.py`, generators): **byte-for-byte**, no normalisation — whitespace is
   significant.
@@ -145,12 +147,13 @@ earlier one; a name claimed twice at one level resolves to neither.
 
 ### B.5 The stamp gate is relative to the vocabulary policy (answers review G3)
 
-study-graph §7 makes "term used, never defined" blocking for a stamp, but §2 measured **15 themes
-that keep no glossary by rule**. An absolute gate would make those themes never stampable.
+The reference corpus has one central glossary. Themes without a glossary can require local definitions
+or explicit imports. The check therefore needs to distinguish a missing definition from a missing glossary.
 
 Recommendation (draft): the check is **relative to the theme's declared vocabulary policy** in the
 rules map. "Used but never defined" is a blocking gap **only where the theme requires definitions**;
-where the rules map declares no vocabulary, the check reports coverage but does not block. This
+a theme without a central vocabulary can still require a local definition or an explicit import.
+Where policy does not require definition declarations, the check reports coverage. This
 keeps the gate consistent with the rules map and with the descriptive-material constraint.
 
 ### B.6 Ownership, growth, import

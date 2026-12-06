@@ -1,22 +1,19 @@
 # AGENTS.md — azvedi
 
-One name — **`azvedi`** — for the repository, the project and the Python package (design §10). azvedi is a
-pluggable component — a Python development dependency — that helps one person build trustworthy study material and
-keep a personal learning track. The topic is described by the consuming project (`study.toml` + its agent-instructions
-file); everything about *how* material is made and verified comes from this package: article and layout criteria,
-authoring and evidence rules, independent review, a status bound to a content fingerprint, source keys, checks,
-charts, a reader with spaced revision, and plan building (study / revision / preparation-by-date, plus the author plan).
+The repository, project and Python package share the name **`azvedi`**.
+See [README.md](README.md) for the project's purpose and learning workflow.
 
-Authoritative design: [docs/design/initial-design.md](docs/design/initial-design.md). The reference implementation of
-the method lives in the owner's private interview-preparation repository and is **not** part of this repository; the
-migration is staged and has not started (design §5). Status: **design stage — no mechanics are implemented here yet.**
+Authoritative design: [docs/design/azvedi.md](docs/design/azvedi.md); accepted commitments: [docs/adr/](docs/adr/README.md);
+functional results: [docs/specs/azvedi.spec.md](docs/specs/azvedi.spec.md). The reference implementation of
+the method lives in the owner's private exam-preparation repository and is **not** part of this repository; the
+migration is staged and has not started (design §15). Status: **design stage — no mechanics are implemented here yet.**
 
 ## What is and is not in the package (boundary)
 
-- **In:** method texts (authoring, evidence, review, status, sources), contract parser, status/fingerprint/stamp
+- **In:** method texts (authoring, evidence, review, status, sources), contract parser, status/digest/stamp
   tooling, review engines driver, source-key grammar + cache + checks, link/term/rule-anchor checks, chart page
-  machinery (style, sliders, PNG export, gallery, screenshot), the reader + roadmap parsing + interval ladder, plan
-  algorithms, harness-wrapper and skill templates.
+  machinery (style, sliders, PNG export, gallery, screenshot), plan algorithms with route parsing and the
+  interval ladder (`plan/`), the reader, harness-wrapper and skill templates.
 - **Not in:** any topic content (not one formula or interview question), consumer state (review reports, claim
   register, source-copy cache, reader `state.json`, plans), market data and topic code. Consumer state stays in the
   consuming project; the package ships no state of its own.
@@ -28,38 +25,45 @@ migration is staged and has not started (design §5). Status: **design stage —
 
 ```text
 src/azvedi/
-  contract/ status/ review/ sources/ pipeline/ plan/ checks/
-  charts/ reader/ prompts/ method/ templates/ i18n/
+  contract/ status/ review/ sources/ checks/ graph/ plan/ similarity/ metrics/ attach/
+  method/ templates/ i18n/          # data
+  reader/ charts/                   # extras
 ```
 
-- **Stdlib-only core.** `contract`, `status`, `review`, `sources`, `plan`, `checks` import nothing outside the
-  standard library, so `check`, `status`, `verify`, `sync` run in CI and pre-commit before any extras are installed.
+- **Stdlib-only core.** Every package except `reader/` and `charts/` imports nothing outside the standard library, so `check`, `status`, `verify`, `sync` run in CI and pre-commit before any extras are installed.
   Charts (`plotly`, `numpy`, `kaleido`) and the reader (`fastapi`, `uvicorn`, `markdown`, `pymdown-extensions`,
   `pygments`) live only in extras. Python floor: 3.12 (`tomllib` needs 3.11; the shared manifest's akmon dev pin
-  v0.4.0 needs 3.12 and decides — design §3).
+  v0.4.0 needs 3.12 and decides — ADR 0004 D03).
 - **No model names in the method.** Rules name kinds of work ("economical drafting", "independent review");
   concrete model names appear only in the consumer's contract mapping table.
 - **Harness neutrality.** Tools are plain scripts with stdout and files; harness folders (`.claude/`, `.qwen/`, …)
   hold only thin generated wrappers. Nothing may require a specific agent harness.
 - **The tool stamps, never a human.** `stamp` writes `verified` for the accepted revision. The tool derives
-  "changed after review" from a fingerprint mismatch. The design defines explicit handling of changes to evidence.
-- **Plans are produced by code only.** An LLM may help with inputs (a skeleton, prerequisites, weights — reviewed by a
-  human) and never chooses the order or the dates.
+  "changed after review" from a digest mismatch. The design defines explicit handling of changes to evidence.
+- **Token economy (design §16, ADR 0006).** Tools before tokens; mechanical reading, source search and quote
+  extraction run at the `worker` level and return only tool-verifiable facts; judgement (support, rung, review,
+  triage) stays at the `verifier` level; escalate one level on a signal; declared budgets stop the run.
+- **Plans are produced by code only.** An LLM may help with inputs (prerequisite and outline proposals that a human
+  accepts — design §9, §17) and never chooses the order or the dates; unacknowledged model proposals never enter the
+  order.
 
 ## Language principle
 
 Working documents of this package — method texts, review prompts, checklists, agent/skill templates, tool
 documentation, code comments, commits — are **English**. The *material* language is the learner's choice
 (`[language].texts` in the consumer's contract): study texts, plans, agent replies to the learner and the reader
-interface follow it; `i18n/` carries the reader/plan UI strings.
+interface follow it; `i18n/` carries the reader/plan UI strings. A consuming project runs in its user's language — its
+rule files, the topic part of its `AGENTS.md`, its review reports and its study material; only azvedi's own artifacts
+are English (ADR 0005 D07).
 
 ## Migration principle: parity before removal
 
-Mechanics move from the reference repository in the staged order M0–M7 (source design 0005 §7 and the
-[implementation sequence](docs/design/initial-design.md#implementation-sequence)): baseline outputs first, then
-contract-as-data, core, charts/reader, wrappers, `AGENTS.md` split, version pin, shim removal. The fingerprint `rev` of every already
-stamped document must not change — otherwise all verified material silently becomes "changed after review". Old paths
-keep working shims until the removal step; each step ends with a working tree for the owner.
+Mechanics move from the reference repository in the order of the design's
+[§15](docs/design/azvedi.md#15-applying-it-to-the-reference-project) and plan A17: baseline outputs first, then
+contract-as-data, core through shims, first stamps, plans, wrappers and the method split, the extras last, version pin,
+shim removal. The reference has no stamped unit, so digest v1 replaces the legacy `rev` before the first stamp
+(ADR 0001 D01); command outputs other than the digest must match the baseline. Old paths keep working shims until the
+removal step; each step ends with a working tree for the owner.
 
 ## Git
 

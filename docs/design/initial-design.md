@@ -1,7 +1,9 @@
 # azvedi — initial design
 
+> **Superseded as current truth by [azvedi.md](azvedi.md).** Kept as research and rationale; where it disagrees with azvedi.md, azvedi.md wins.
+
 Status: **design stage, draft for the owner's approval.** No study-engine mechanics is implemented: the repository
-holds the licence, this document, the two derived files (§9) and the development preparation (§8) — an installable
+holds the licence, design documents, the derived files (§9) and the development preparation (§8) — an installable
 empty `azvedi` skeleton and the akmon dev layer. Every capability below is labelled **exists** (works today in the reference project, see §0) or
 **design-only**. Name: `azvedi` — repository, project and Python package (see §10). Licence: Apache-2.0.
 Language of this document: English — the package's technical and working documents are English; the learner's
@@ -10,7 +12,7 @@ material is not (see §2.5).
 ## 0. Where the idea comes from
 
 azvedi does not start from nothing. The method it ships was worked out, and runs today, inside a **reference project**
-(interview preparation across several quant/engineering topics): a private repository with a large corpus of study
+(exam preparation across several technical topics): a private repository with a large corpus of study
 documents, a checker that turns a draft into a *verified* document, a reviewer that runs a second model of another
 family with internet access, a source-key scheme, a reader with spaced revision. In that repository the method and the
 subject matter are mixed in the same files. azvedi is the plan to separate them: the **method** becomes a package,
@@ -19,20 +21,22 @@ code not yet moved into this repository".
 
 ## 1. Pitch
 
-**azvedi is a pluggable component — a Python development dependency — that helps one person build study material and
-keep a personal learning track on one topic or several.** The topic itself is described by the consuming project (a
-small contract file `study.toml` plus the project's agent-instructions file, e.g. `AGENTS.md`). Everything about *how*
-to make material trustworthy and how to plan study comes from the package: article criteria, authoring and evidence
-rules, independent review, a status bound to a content fingerprint, source keys and local copies, checks, and a
-reader/plan display. From the topic description and the learner's progress it builds a **plan**: for learning, for
-revision, or for preparation by a date (an interview, an exam).
+**azvedi is a Python development dependency for building trustworthy study material and a personal learning plan.**
+A learner can study at their own pace, prepare for an exam or interview, or enter a new subject area. The consuming
+project owns the domains, goals, sources and learner state. Its `study.toml` and agent instructions configure the
+method. azvedi supplies the article rubric, evidence and review workflow, status, checks, planner and reader.
 
-**For whom:** a learner (often a working engineer whose practice is ahead of their theory) who builds notes with the
-help of AI agents, or by hand, and wants to be able to trust them.
+Large language models can propose a curriculum, draft study units, suggest illustrations and independently inspect
+material. Each task starts from explicit learning outcomes, scope and inspectable evidence. Earlier chat answers and
+model recall can suggest what to look up. Claims enter trusted study material after their scope and support have been
+checked and the accepted revision has been stamped. The workflow also supports material written by hand.
 
 **The problem it addresses.**
-- Notes and LLM-written material read well but are unchecked: a number typed from memory, a formula with a lost
-  condition, a source that does not say what the text claims. Nothing in the text shows which parts were verified.
+- Long authoring sessions drift as decisions, conventions and source boundaries drop out of context. Model recall
+  can supply a plausible but invented date, attribution, definition or formula condition. Inspectable evidence,
+  explicit scope and fresh review contexts make these failures detectable.
+- Generation, illustrating and verification all consume tokens and owner time. The method budgets the whole path
+  to an accepted learning outcome and uses deterministic checks for work that code can decide.
 - There is no durable personal track: no plan that follows the material's real state (which topics are written,
   which are verified, which the learner has already read and when to repeat them).
 
@@ -43,18 +47,18 @@ help of AI agents, or by hand, and wants to be able to trust them.
 2. **Three reader plans plus an author plan** (design-only, §6):
    - *study* — what to read in which order, with a pace;
    - *revision* — what to repeat now, from the reader's state and an interval ladder;
-   - *preparation by a date* — built backwards from a deadline: coverage, then oral answers, then a last week of
-     revision;
+   - *preparation by a date* — fits first study, goal-specific practice and revision into a shared budget;
    - *author plan* — what is still unwritten (exists today as a hand-kept plan file; rebuilding it from the tree is
      design-only).
 3. **Material language is the learner's choice.** `study.toml` sets `[language].texts`; study material, plans, agent
    replies to the learner and the reader interface follow it. The package's own working documents (review prompts,
    reviewer checklist, agent and skill templates, method texts, tool documentation) are English and live only in
    the package; the project holds a generated, never hand-edited copy.
-4. **Evidence matched to the claim.** Definitions, formulas and practice need support for the scope taught in the
-   article. A reviewer can inspect a versioned source, check a derivation, or reproduce a scoped observation. Where
-   code supplies a calculation or chart, examples and published outputs use the same calculation. The reference
-   project's source → code → text rules and tooling **exist**. The evidence alternatives below are **design-only**.
+4. **Evidence matched to the claim.** A reviewer can inspect sources, check an inference or derivation, or
+   reproduce a scoped observation. Where code supplies a calculation or chart, examples and published outputs use
+   the same calculation. The reference project's source → code → text rules and tooling **exist**. The broader
+   [learning method](learning-method.md) specifies source-grounded model work, token budgets and illustration
+   across domains. These additions are **design-only**.
 5. **Prepare → check → stamp** (**design-only**). Write one assessable study unit with a proportional independent
    review. Start with evidence locators in the article and outcomes in the review report. The reference project's
    seven-stage proposal remains an option for batch coordination. The pilot will test the value of a second review
@@ -119,11 +123,12 @@ article with its declared prerequisites.
 | Self-check and expected answer | Ask the learner to apply the idea to a changed input or a nearby case. Give an answer with enough reasoning to diagnose a mistake. The answer may be a separate linked file when seeing it would spoil the attempt. |
 | Evidence for key claims | Link to the support close to the claim. For computed results give inputs and a short derivation or a reproduction command. The reviewer can distinguish reproducibility from independent confirmation. |
 
-Use the same rubric across goals. For an interview, ask for a short spoken explanation and a follow-up that changes
-an assumption. For an exam, require a worked result with the applicable units or convention. For entry into a field,
-ask the learner to distinguish two plausible situations and choose or justify the next action. An expanded glossary,
-multiple exercises, interactive charts, a summary, and deeper reading are optional and earn their place by helping
-the learner do or repeat the task. Use prose or headings that fit the subject. The table is a rubric for review.
+Use the same rubric across goals. For an interview, ask for a spoken explanation and a follow-up that changes an
+assumption. For an exam, use the target answer format, such as a timed worked problem or a short argument grounded
+in evidence. For entry into a field, ask the learner to distinguish cases and justify a next action. For personal
+study, use a task that demonstrates the learner's chosen outcome. A diagram, timeline, annotated excerpt, chart,
+worked example or other illustration earns its place when it helps the learner do that task. See the
+[illustration criteria](learning-method.md).
 
 The reviewer attempts the self-check before reading the supplied answer, compares the result with the article, and
 checks the key claims against their support. A missing, unsolvable, or misleading self-check, a material error, or
@@ -218,7 +223,7 @@ the verdict and can work offline when those materials are available locally.
 
 #### What the offline replay changed
 
-The replay used one existing note each from AI, backtesting, and options in the reference repository at `01e8355`.
+The replay used one existing note each from three different themes in the reference repository at `01e8355`.
 All three were written and still held draft status. We ran their existing example programs, independently checked
 representative calculations, and simulated one addition per note in memory. Each addition changed its `rev`.
 The replay covered an overbroad definition, a gross-versus-net conclusion that disagreed with a running example,
@@ -272,11 +277,12 @@ the article rubric above and record the results in the consuming project.
    worked example, an identifiable source copy, independent secondary support, and insufficient or contradictory
    support. Compare missed key defects, time through acceptance, and scope of rework.
 
-For both experiments count input, cached input and output tokens by role, the available cost for all attempts,
-review and rework time, and owner time. Record blocked and rejected attempts alongside accepted units. Prefer the
-less expensive route for the tested task types if the same article criteria pass and the total effort falls.
-Review the paired cases individually before choosing a default. The experiments exercise those cases and do not
-estimate a corpus-wide defect rate or savings percentage.
+Include a source-based, non-computational unit and a case that benefits from an illustration. Give each paired
+comparison the same outcome and acceptance rubric. Record input, cached input and output tokens by role, available
+cost for all attempts, review and rework time, and owner time, including illustration and its verification. Count
+blocked and rejected attempts alongside accepted units. Compare effort per accepted unit alongside missed key
+defects, source coverage and whether the learner can complete the self-check. Review paired cases individually
+before choosing defaults. The cases provide evidence about the tested workflows.
 
 | Milestone | Deliverable and exit criterion |
 | --- | --- |
@@ -284,6 +290,7 @@ estimate a corpus-wide defect rate or savings percentage.
 | M1 · Contract as data | Read `study.toml` with reference defaults and compare its outputs with M0. Draft plain-text brief, article, and review templates from the pilot. Map models in the consumer contract. |
 | M2 · Core and offline workflow | Port `status`, review, sources, and checks with legacy entry points preserved by shims. Compare legacy `rev`, statuses and command outputs with M0. On one new unit, run `check` → saved independent report → `stamp` → `status` offline. Exercise mismatched revision, an open key finding, a bounded update, same-`rev` rendering changes, and known evidence changes. Check that editing only the solution reopens its unit and that editing a navigation target with its own status leaves that unit's stamp valid. |
 | M3 · Charts and reader | Move the extras and run their parity checks. Show the article and companions under one reader entry and an independent unit under its own entry. Check existing paths, states, and revision history. |
+| Graph pilot · before plan integration | Build a read-only projection from existing declarations in one real role route. Compare objectives, conditional dependencies, gaps, and weakly known portions with the hand-written route. Preserve article paths, history and legacy `rev`. Add review bindings and term or value declarations only on units that need them. |
 | M4 · Harness wrappers | Generate thin wrappers from the method and templates. Compare their behavior with existing entry points. Add authoring automation only where the pilot shows enough savings to justify it. |
 | M5 · Method imports | Separate the shared method from topic rules, verify rule links and topic overrides, and keep existing material readable at the same paths. |
 | M6 · Version pin | Verify a clean install from the built wheel in an unrelated synthetic consumer. Exercise authoring, review of an update, and separate units and companions. Exercise deterministic plans against the study and revision contracts before pinning a release. |
@@ -373,12 +380,12 @@ themes lives only in the rules map, not in `study.toml`.
 | Area | Package (azvedi) | Project |
 |---|---|---|
 | Method texts and templates | English article rubric, author brief, evidence and review method, versioned and materialised by `sync` | the managed import block and topic-specific requirements |
-| Subject matter: themes, questions, formulas, data, charts' content | none | all of it |
+| Subject matter: domains, texts, exercises, illustrations, formulas and data | none | all of it |
 | Contract | parser, validation, defaults | `study.toml`, the rules map and per-theme rules |
 | Status and stamp | fingerprint, `status`, `review`, `stamp`, `restamp`, progress-table generation | the reports it produces, the material itself |
 | Sources | key grammar, cache and copy naming, checks, resolver | the manifest, the registry of private corpora, the copy cache |
 | Checks | links, term format, rule anchors, source keys, statuses | which scopes they run on (lists), exceptions |
-| Charts | page style, sliders, PNG export, gallery, screenshot | each subtopic's chart generator (content), palette and names as parameters |
+| Illustrations and charts | pedagogical and review criteria, optional tooling for chart pages, sliders, exports and previews | illustrations, provenance, generators, inputs and publication choices |
 | Reader and revision ladder | reader program, route parser, ladder logic | the reader's state file, the route list |
 | Plans | the algorithms and output format | goal, deadline, pace; the tree they are built from |
 | Harness wrappers (agents, skills) | templates; `sync` generates them from the model-mapping table | hand-written, topic-specific skills |
@@ -406,15 +413,30 @@ this repository is public under Apache-2.0, which settles the repository, not th
 
 ## 6. Plans (design-only)
 
-Inputs: the tree (themes → sections → subtopics, prerequisites), material status, the reader's state
-(ready / to repeat / not done, interval box, deadline), the goal and weekly hours. Output: a table "period →
-subtopics → why this order", as a Markdown file and as JSON for the reader, in the learner's language, ISO dates.
+Inputs are the current prerequisite projection, learner-selected outcomes and route conditions, material status,
+practice and revision state, effort estimates, an explicit planning date, weekly hours and an optional deadline.
+An exam can supply objectives and their priority from a syllabus. An interview can use a role and a representative
+task. Field entry and personal study can start from a target skill and a list of topics the learner already knows.
+Output is an explanation of what to do, when and why, in Markdown and reader JSON.
 
-- **Study:** topological order by prerequisites within a chosen route, cut by hours per week; with
-  `--prefer-verified`, drafts are marked "not verified" and placed after verified ones only where prerequisites tie.
-- **Revision:** overdue by the ladder first, then "to repeat", then ready by ascending box. Spaced repetition is an
-  option, not a promise: the package reads the ladder's state and builds a queue, it does not learn from answers.
-- **Preparation by date:** needs a deadline; built backwards — coverage, oral answers, last-week revision.
+- **Study.** Compute the closure of active hard prerequisites and order it topologically with a stable
+  tie-break. A missing declaration is unknown. An unresolved hard prerequisite or hard cycle blocks the affected
+  branch. Include drafts with their status by default and offer an explicit verified-only policy. Keep the
+  preference for verified units, when enabled, within the set already eligible by prerequisites.
+  Role-specific dependencies apply only under explicit learner-selected conditions. Role preferences can differ
+  and break ties inside a route. Use a stable unit ID as the final tie-break.
+- **Revision.** Use the existing interval ladder and explicit learner outcomes such as completed, needs repeat
+  and not attempted. Record which self-check or practice task was attempted when that matters to the goal.
+- **Preparation by date.** Budget first study (including companions and self-check), existing revision and
+  goal-specific practice against the same hours. Use spoken answers, timed problems or case tasks according to
+  the goal. Use declared effort estimates and identify unknown estimates. If the full plan cannot fit, return a
+  prerequisite-closed partial plan with uncovered outcomes and reasons, including missing material or insufficient
+  hours. Report unknown prerequisite coverage or effort as uncertainty. Rebuild from current progress and the
+  remaining budget when the learner falls behind. A first scheduler can consider outcomes in declared priority
+  order, adding each outcome with its remaining prerequisite closure and associated practice if the combined
+  schedule fits. Shared prerequisites are counted once. This proposes a reproducible subset by stated priority.
+- **Author plan.** Show the missing or unverified units that block selected outcomes, with the dependants they
+  unblock. Keep learner study time and authoring effort distinct.
 
 Plans are produced by **code only** (reproducible, tested); an LLM helps with the *inputs* (a skeleton for a new
 topic, prerequisites and weights extracted once and reviewed by a human) and never chooses the order or the dates.
@@ -466,6 +488,12 @@ akmon's and is not overlaid with akmon's roles or rules; a consumer of azvedi do
 (This is how the source design treats it too: akmon supplies the attachment model, nothing of the engine.)
 
 ## 9. Derived documents
+
+The [learning method](learning-method.md) develops the domain-neutral authoring and review workflow.
+The [study graph](study-graph.md), [declaration forms](declaration-forms.md) and
+[graph pipeline](graph-pipeline.md) develop the derived structure and its consumers.
+The [December 7 design review](../review/2026-12-06-design-review.md) records the assessment that prompted
+this revision.
 
 This design is the source of two files, both written 2026-12-05; each keeps living under its own rules and is updated
 with the design, not instead of it:

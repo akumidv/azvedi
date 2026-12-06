@@ -1,0 +1,21 @@
+# Architecture decision records
+
+Thematic ADRs of azvedi. Each block records a commitment the owner accepted; the reasoning, the structure and the open
+questions stay in the design, [azvedi.md](../design/azvedi.md) (§ Decisions taken maps every code to its block).
+
+- [0001 — Trust loop](0001-trust-loop.md): D01 D-DIGEST · D02 D-EDITORIAL · D03 D-METHOD-VERSION · D04 D-STAMP-GATE ·
+  D05 D-REVIEW-RECORD · D06 D-REVIEW-MODES
+- [0002 — Evidence](0002-evidence.md): D01 D-OFFLINE · D02 D-CORROBORATE · D03 D-CARDS · D04 D-CLAIMS ·
+  D05 D-FRESHNESS
+- [0003 — Graph, similarity and plans](0003-graph-similarity-plans.md): D01 D-GRAPH-STATE · D02 D-GRAPH-V1 ·
+  D03 D-DECISION · D04 D-PROPOSALS · D05 D-TRACKS
+- [0004 — Migration](0004-migration.md): D01 D-PILOT · D02 D-RUBRIC-MAP · D03 D-PY-FLOOR · D04 D-EXTRAS-ORDER ·
+  D05 D-M0-SLICE
+- [0005 — Packaging and attachment](0005-packaging-attachment.md): D01 D-CORE-STDLIB · D02 D-EXTRAS · D03 D-MODES ·
+  D04 D-RECORD · D05 D-METHOD-DELIVERY · D06 D-PROFILES · D07 D-RULES-LANG
+- [0006 — Token economy](0006-token-economy.md): D01 levels of work · D02 tools before tokens, verifiable worker
+  output · D03 escalation on signal, budgets · D04 pay once, cache-stable packs, short outputs (owner directive)
+- [0007 — Scope and review independence](0007-scope-and-review-independence.md): D01 scope as a verifier-level
+  separate task with a package preamble · D02 review independence, same-family clean-context fallback (owner
+  directive) · D03 D-OUTLINE-ACCEPT · D04 D-OUTLINE-DUAL
+- [0008 — Identity and language](0008-identity-and-language.md): D01 D-UNIT-PATHS

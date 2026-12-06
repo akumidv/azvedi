@@ -1,5 +1,7 @@
 # The study graph — the ontology and graph model
 
+> **Superseded as current truth by [azvedi.md](azvedi.md).** Kept as research and rationale; where it disagrees with azvedi.md, azvedi.md wins.
+
 Status: **design analysis, draft for the owner.** Nothing here is implemented (the repository still holds no
 mechanics). This document fixes the *technical model*: what the nodes and relations of the graph over study and
 preparation material are, where each is read from, what the built artifact looks like, and what the project uses it
@@ -35,7 +37,7 @@ claim → evidence half feeds the reviewer. It is a **constraint on the path, no
 code's job over a graph a human owns (§6, "plans are produced by code only"). Were the graph itself model-written,
 "an LLM never chooses the order" would be false through the back door.
 
-## 2. What the reference corpus already states (measured 2026-12-06)
+## 2. What the reference corpus already states (as measured)
 
 Every number below comes from a plain read of the reference corpus under this design's §0; the extraction rules are
 stated so the measurement is re-runnable, and they are the same rules the builder will implement.
@@ -45,11 +47,11 @@ stated so the measurement is re-runnable, and they are the same rules the builde
 | themes / markdown files | top-level topic folders | 16 / 693 |
 | written articles | a `**Статус:**` label in the body | 257 (all `черновик`; **0** carry a verified mark) |
 | an outcome per article | a `> Зачем спрашивают…` blockquote as the first block | 294 |
-| **prerequisites** | **three different labels for one role**: `**Prerequisites:**` (36 `options`, 9 `math`), `**Пререквизиты:**` (43, the other quant themes), `**Перед разделом:**` (59, at section level); each a prose paragraph carrying relative links | **88 articles** declare them, the two subtopic labels being **disjoint** (0 overlap); 273 links from the English-labelled set alone |
+| **prerequisites** | **three different labels for one role**: `**Prerequisites:**` (36 `options`, 9 `math`), `**Пререквизиты:**` (43, the other themes), `**Перед разделом:**` (59, at section level); each a prose paragraph carrying relative links | **88 articles** declare them, the two subtopic labels being **disjoint** (0 overlap); 273 links from the English-labelled set alone |
 | a reverse pointer | `**После:**` | 5 |
 | a term imported from elsewhere | `Определения терминов: [02.01](…)` — the one prerequisite-shaped line an existing tool validates | 29 |
 | terms defined in the article | a `## Термины` section, `- **term** [перевод] — определение`, later uses in italics | 127 files, 632 definitions |
-| a term vocabulary with synonyms | `<theme>/GLOSSARY.md`, table `Термин (EN) \| Русский \| Определение`, the definition pointing at subtopic numbers | exists in **1 of 16** themes, 133 term rows; `AGENTS.md` rules the other quant themes to keep none |
+| a term vocabulary with synonyms | `<theme>/GLOSSARY.md`, table `Термин (EN) \| Русский \| Определение`, the definition pointing at subtopic numbers | exists in **1 of 16** themes, 133 term rows; `AGENTS.md` rules the other themes to keep none |
 | evidence for what the article asserts | a `## Как проверено` section: which module, which hand recomputation, which tolerance | 61 |
 | the limits of that evidence | a `Границы проверки` bullet inside it | 14 |
 | how to re-run the evidence | a `## Как запускать` block with the command | 194 |
@@ -171,7 +173,7 @@ semantics cannot be checked, and an unchecked relation type is where a graph sta
 | `source` | a deterministic parser read it out of the text or a file — a link, a heading, a `doi:` key, a companion file | no model call, no token, re-runnable in CI |
 | `inferred` | a model read it in prose | kept only with a verbatim quote that occurs in the source; the quote is checked mechanically, not believed |
 
-Two readings of the same `(rel, src, dst, valid_from)` are **one edge with two supports**, the stronger origin
+Two readings of the same relation, endpoints, applicability and version are **one edge with two supports**, the stronger origin
 winning. Two places stating one relation is corroboration; two edges would make a duplicated statement look like two
 independent ones — the error the evidence rules already close for sources ("retellings of the same underlying
 evidence count as one line of support", §2.4).
@@ -196,7 +198,7 @@ item. §7 and §6 consume it; nothing repairs it silently.
 
 ## 4. The build, and what makes it trustworthy
 
-**Inputs:** the tree, the unit digests and statuses, the vocabulary file, the articles. **Outputs:** sorted
+**Inputs:** the tree, the articles, vocabulary, rules and marker maps, the ontology and source identities used by extraction. **Outputs:** sorted
 `nodes.jsonl` / `edges.jsonl` and `report.json`. Nothing else is written — the build never edits the corpus.
 
 - **Byte-stable.** Same input → identical bytes: sorted by node id and by edge key, keys sorted inside each line, no
@@ -206,13 +208,13 @@ item. §7 and §6 consume it; nothing repairs it silently.
 - **Validated against the ontology, rejections counted.** Unknown kind or relation, disallowed origin, wrong
   endpoint kinds, an edge without a support, an inferred edge without a quote — each rejected with a reason and
   tallied in the report, so a dropped record stays visible as a number instead of vanishing.
-- **Bound to the corpus.** The report carries the corpus fingerprint the graph was built from; `verify` compares
-  them and reports a stale graph. Like every recurring check here, it **offers and never writes**: it prints what to
+- **Bound to its extraction inputs.** The report carries their fingerprint, including schema and builder semantics.
+  `verify` compares the current inputs and reports a stale graph. Like every recurring check here, it **offers and never writes**: it prints what to
   rebuild.
 - **Deterministic where the corpus is explicit, optional where it is not.** §2 shows the whole ordering layer is
   already `source` origin: links, paths, source keys, term sections, companion files, route tables. A model's role
   is only to *propose* (§3.3), and proposing is optional in v1. Two build rules protect that layer, both cheap:
-  extraction skips fenced and inline code, and a name resolves by fixed levels — id, then title, then file name —
+  prose scanners skip code, while the source-key parser can read code spans in declared source locations. A name resolves by fixed levels — id, then title, then file name —
   where a name claimed twice at one level resolves to neither, and a later level never overrides an earlier one.
 - **Where the code goes:** `src/azvedi/graph/`, in the stdlib-only core next to `plan/` and `checks/`, so `check`,
   `verify`, `status` and `plan` run before any extra is installed (§3). The vocabulary and the built graph are
@@ -255,11 +257,11 @@ is made about a named set of dependants instead of about a diff of prose.
 
 | Purpose | Edges it reads | What changes against today's design |
 | --- | --- | --- |
-| **Study plan** (§6) | `requires`, `leads_to`, `outcome` | a route becomes a *closure*: choose outcomes, take the transitive prerequisite set, order it. "This week" is the **frontier** — units whose hard prerequisites are already read. Adds a plan state the design lacks: *blocked behind an unverified or missing prerequisite*, which the reader should show rather than quietly defer. |
+| **Study plan** (§6) | `requires`, `outcome` | A route orders the closure of the selected outcomes under the active hard prerequisites. Show missing dependencies and unknown coverage separately. Draft material carries a status label under ordinary study. |
 | **Preparation by date** | `requires`, `outcome`, `assesses` | A2's feasibility test runs over the closure; a downward-closed cut is exactly "no dropped node keeps a dependant"; the uncovered banner names lost **outcomes**, not lost files. |
 | **Revision** | `variant_of`, `requires` | the ladder stays per unit and per state (§6: it does not learn). The graph contributes a *report*, not a scheduler change: a `variant_of` pair revised apart is how a learner ends up quoting the wrong convention; a neighbour of a revised unit that is itself overdue is worth surfacing in the same sitting. |
 | **Author plan** | `gap`, `requires` | "what is still unwritten" stops being a hand-kept file: gaps ranked by how many units depend on them, then by transitive dependants. §2 already found the corpus doing this by hand and by convention. |
-| **Routes** | `requires`, `outcome` | the role routes in `docs/routes/README.md` become a generated projection a human reviews, instead of a file whose agreement with the prerequisite table is maintained by hand. |
+| **Routes** | `requires`, `outcome` | Generate routes from learner-selected outcomes, active conditions and authored dependencies. Role-specific preferences guide choices among eligible units. |
 | **Verification / review** | `states`, `supported_by`, `uses`, `defines`, `computed_by` | per-claim coverage for the reviewer; findings with an address; the change-impact set for triage. |
 | **Reader** | everything, scoped to the open unit | prerequisite breadcrumb and backlinks from the same artifact the plan reads, so the two cannot disagree. |
 | **Contract integrity** (`check`, `verify`) | all | relation integrity joins the checks for links, terms, anchors and keys; graph staleness joins `verify`. |
@@ -271,7 +273,7 @@ property is not "connected". It is these four, in order:
 
 1. **Closed** — every hard prerequisite of every unit in a route is itself in the route.
 2. **Grounded** — the route has entries: units reachable with no unsatisfied hard prerequisite.
-3. **Well-formed** — no cycle in `requires`; every endpoint exists or is a `gap`.
+3. **Well-formed** — active hard prerequisites are acyclic for the selected route, and each endpoint exists or is a `gap`.
 4. **Self-explaining** — whatever a unit `uses`, it or an earlier unit in the order `defines`.
 
 Check 4 is the one no general-purpose graph tool offers and the one that catches the defect class this project
@@ -313,8 +315,8 @@ fingerprint of already-stamped material. That fixes the order of work:
    keys, companion files, route tables — with **no article edits, no tokens, no fingerprint moves**, and measure it.
 2. The gap-derived author plan, the connectivity report and the route projection are already worth having here.
 3. New declarations arrive when material is written or intentionally re-reviewed, **never as a bulk pass**.
-4. Until a unit declares its prerequisites, the planner degrades honestly: order from the tree and from `leads_to`,
-   marked weak, no dates derived from a fiction. It must be useful at the measured coverage of §2 (about a third of
+4. Until a unit declares its prerequisites, show prerequisite coverage as unknown. Tree order and `leads_to` help
+   browse. Preserve role goals and applicable conditions as human-owned inputs to closure. It must be useful at the measured coverage of §2 (about a third of
    written articles, split across two labels), because that is the coverage it will meet — and the label split is
    why a builder must read a *set* of markers per role, not one string.
 
