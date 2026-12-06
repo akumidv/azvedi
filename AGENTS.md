@@ -102,7 +102,10 @@ Model & notation: [`MODEL.md`](https://github.com/akumidv/ai_akmon/blob/v0.4.0/M
   language it detected; add any other (`@_aitna/.akmon/profiles/<name>.md`), and an environment
   profile where some of the code runs in one, per the ARCHETYPES map.
 
+<!-- akmon:imports -->
 @_aitna/.akmon/guardrails/_common.md
+@_aitna/.akmon/rules/code.md
+<!-- /akmon:imports -->
 @_aitna/.akmon/profiles/python.md
 
 - **Domain profiles (opt-in by need):** none attached yet — link only those the project actually needs.

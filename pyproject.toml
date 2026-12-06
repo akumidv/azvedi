@@ -14,13 +14,16 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-    # akmon dev layer, mount mode "package" (_aitna/.akmon.toml). A git install from the public
-    # repository, pinned to the release tag — resolvable on any machine, so CI installs the same
-    # commit this project was attached at. Same tag as the owner's local checkout of akmon.
-    "akmon @ git+https://github.com/akumidv/ai_akmon@v0.4.0",
+    # akmon dev layer, mount mode "package" (_aitna/.akmon.toml). Editable install from the owner's
+    # local working copy (see [tool.uv.sources]) so dev-layer changes are picked up without a bump;
+    # the release tag pin returns when the pin is next bumped by the owner.
+    "akmon",
     "pytest>=8.3",
     "ruff>=0.8",
 ]
+
+[tool.uv.sources]
+akmon = { path = "../../akmon", editable = true }
 
 [build-system]
 requires = ["hatchling"]

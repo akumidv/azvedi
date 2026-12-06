@@ -8,6 +8,6 @@ metadata:
 
 # stats-digest
 
-Source skill: [../../../.venv/lib/python3.13/site-packages/akmon/_tree/skills/stats-digest/SKILL.md](../../../.venv/lib/python3.13/site-packages/akmon/_tree/skills/stats-digest/SKILL.md)
+Source skill: `$(akmon path)/skills/stats-digest/SKILL.md`
 
 Read and follow the source SKILL.md. Do not duplicate its contents here.

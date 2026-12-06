@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|mcp__akmon-browser__.*",
         "hooks": [
           {
             "type": "command",
@@ -13,6 +13,10 @@
       {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.venv/bin/akmon\" hook settings-env-guard"
+          },
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.venv/bin/akmon\" hook role-on-code"
@@ -52,6 +56,10 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.venv/bin/akmon\" hook model-routing"
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.venv/bin/akmon\" hook learning-reminder"
           }
         ]
       }
@@ -62,6 +70,10 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.venv/bin/akmon\" hook model-routing"
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.venv/bin/akmon\" hook work-style"
           }
         ]
       }
@@ -72,6 +84,16 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR/.venv/bin/akmon\" hook gate-audit"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.venv/bin/akmon\" hook subagent-start"
           }
         ]
       }

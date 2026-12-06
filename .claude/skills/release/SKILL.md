@@ -8,6 +8,6 @@ metadata:
 
 # release
 
-Source skill: [../../../.venv/lib/python3.13/site-packages/akmon/_tree/skills/release/SKILL.md](../../../.venv/lib/python3.13/site-packages/akmon/_tree/skills/release/SKILL.md)
+Source skill: `$(akmon path)/skills/release/SKILL.md`
 
 Read and follow the source SKILL.md. Do not duplicate its contents here.
