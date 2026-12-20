@@ -46,11 +46,13 @@ Decision-ID: DEC-0006/D02 · Code: (owner directive)
   applies to its declared span only. The coverage corpus brief for outline and skeleton packs is assembled by the tool
   from unit ids, declared outcomes and digests, with no model. Authoring briefs stay worker-made but extractive: each
   item cites a unit id or claim id and a tool-verified span, and they are advisory. A model writes a hunk; the tool
-  applies an approved hunk exactly. Hunk kinds are `apply-hunk-editorial` (a worker writes it) and
-  `apply-hunk-substantive` (the author writes it). Support, sufficiency, correctness and the rung are judged only at
-  verifier level. Under delegation, author-commissioned cards reach the reviewer as tool-verified text without the
-  worker's opinion; the pack lists every cited key and outcome-required claim without a card; the reviewer may
-  commission its own cards.
+  applies an approved hunk exactly. Hunks are computed over the canonical content of §6, block by block; the
+  canonicaliser maps each canonical block to the raw line range it came from, the tool replaces that raw range, and
+  the application succeeds only when the resulting digest equals the hunk's declared target digest. Hunk kinds are
+  `apply-hunk-editorial` (a worker writes it) and `apply-hunk-substantive` (the author writes it). Support,
+  sufficiency, correctness and the rung are judged only at verifier level. Under delegation, author-commissioned
+  cards reach the reviewer as tool-verified text without the worker's opinion; the pack lists every cited key and
+  outcome-required claim without a card; the reviewer may commission its own cards.
 - **Alternatives rejected:** a cheap model judging support — the claim could pass on a check nobody can repeat.
 - **Consequences:** `sources/` gains quote cards and their verifier (`azvedi cards verify`); a card is evidence
   material, never acceptance; a missing card becomes a finding, not a silent gap; no model output reaches a unit file

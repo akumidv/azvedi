@@ -28,12 +28,15 @@ automatic checks, charts, and a reader with spaced revision.
 - **Study articles.** Each unit has a learning outcome, an explanation with conditions, an example, and a self-check
   with an answer. Models draft from short briefs anchored in inspectable evidence and work in fresh contexts
   for independent review. Illustrations range from annotated excerpts and timelines to reproducible charts.
-  The method measures effort through acceptance, including review and rework. [Learning method](docs/design/learning-method.md)
-  [Article rubric](docs/design/initial-design.md#what-a-study-article-must-deliver) · [File boundaries](docs/design/initial-design.md#article-and-file-boundaries)
+  The method measures effort through acceptance, including review and rework.
+  [Learning method](docs/design/learning-method.md)
+  [Article rubric](docs/design/azvedi.md#5-contract-and-the-study-unit) ·
+  [File boundaries](docs/design/azvedi.md#5-contract-and-the-study-unit)
 - **A status you can't lie to.** A document is a draft until an independent review has been triaged; only the tool
-  stamps `verified`, storing date, engine, report and a content digest. Derived states show what moved since the
-  stamp: `changed-after-review` (the digest differs), `evidence-changed` (a bound source copy changed) and
-  `evidence-stale` (a declared refresh cadence elapsed without a refresh).
+  stamps `verified`, storing date, engine, report and a content digest. The status cannot be hand-written, and drift
+  is derived, never typed. Derived states show what moved since the stamp: `changed-after-review` (the digest
+  differs), `evidence-changed` (a bound source copy changed) and `evidence-stale` (a declared refresh cadence elapsed
+  without a refresh).
 - **Three reader plans plus an author plan.**
   - *study* — what to read in which order (topological by prerequisites);
   - *revision* — what to repeat now, from the reader's state and an interval ladder;
@@ -185,11 +188,13 @@ Apache-2.0.
 - **Учебные статьи.** У каждой подтемы есть учебный результат, объяснение с условиями, пример и самопроверка
   с ответом. Модели пишут по краткому заданию с проверяемыми источниками. Независимый ревьюер работает в свежем
   контексте. Подход поддерживает аннотированные фрагменты, хронологии, схемы и воспроизводимые графики. Затраты
-  оцениваются до принятия материала с учётом ревью и переделок. [Метод обучения](docs/design/learning-method.md) · [Критерии статьи](docs/design/initial-design.md#what-a-study-article-must-deliver)
+  оцениваются до принятия материала с учётом ревью и переделок. [Метод обучения](docs/design/learning-method.md) ·
+  [Критерии статьи](docs/design/azvedi.md#5-contract-and-the-study-unit)
 - **Статус, которым нельзя соврать.** Документ — черновик, пока независимое ревью не разобрано; штамп `проверено`
-  ставит только инструмент, сохраняя дату, движок, отчёт и дайджест содержимого. Производные состояния показывают,
-  что сдвинулось после штампа: `changed-after-review` (дайджест отличается), `evidence-changed` (изменилась
-  привязанная копия источника) и `evidence-stale` (объявленный срок обновления истёк без обновления).
+  ставит только инструмент, сохраняя дату, движок, отчёт и дайджест содержимого. Статус нельзя вписать руками, а
+  дрейф выводится инструментом, его никто не набирает. Производные состояния показывают, что сдвинулось после
+  штампа: `changed-after-review` (дайджест отличается), `evidence-changed` (изменилась привязанная копия источника)
+  и `evidence-stale` (объявленный срок обновления истёк без обновления).
 - **Три читательских плана плюс план автора.**
   - *изучение* (`study`) — что и в каком порядке читать (топологически по пререквизитам);
   - *повторение* (`revision`) — что повторять сейчас, по состоянию читателя и лестнице интервалов;

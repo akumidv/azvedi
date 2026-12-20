@@ -3,11 +3,12 @@
 > **Status: accepted.** Design: [azvedi.md](../design/azvedi.md) §6, §7. Blocks are accepted commitments; open questions stay in the design.
 
 The single core value of azvedi is a status that cannot lie: only the tool writes `verified`, and only for the exact
-content an independent review saw. Six choices fix what that content is (the digest), when a change may keep its
+content an independent review saw. Seven choices fix what that content is (the digest), when a change may keep its
 stamp without a full re-review (the editorial restamp), how a stamp relates to the method it was judged against
 (the method version), what the tool demands before it stamps (the stamp gate), what a review run leaves behind for that
-gate to read (the review record), and which kinds of review exist for a unit already stamped or partly changed (the
-review modes). The measured delta base (design §2) shapes them all: the reference project (`exam_preparing`) has 257
+gate to read (the review record), which kinds of review exist for a unit already stamped or partly changed (the
+review modes), and how the driver runs a reviewing engine and knows what it could see (the engine adapter). The
+measured delta base (design §2) shapes them all: the reference project (`exam_preparing`) has 257
 units, every status line is `draft`, and no stamp exists on any branch.
 
 <a id="d01"></a>
@@ -30,9 +31,10 @@ Decision-ID: DEC-0001/D01 · Code: D-DIGEST
   their exact bytes after LF (trailing whitespace is not stripped); binary files keep raw bytes. Only the single status
   line (located via `marker.status`) and tool-generated blocks between `<!-- azvedi:generated -->` markers are removed;
   nothing else is excluded metadata. The covered set is every file under the unit folder minus the contract's
-  exclusion globs for that unit kind. The stamp records the generation (`d1`) and a basis hash over the
-  digest-relevant contract keys (`marker.status` aliases, exclusion globs). The legacy `rev` is reproduced only in the
-  M0 baseline, for comparison.
+  exclusion globs for that unit kind and minus the subtrees of descendant units found by discovery, so a section or
+  theme digest covers only its own files, by construction. The stamp records the generation (`d1`) and a basis hash
+  over the digest-relevant contract keys (`marker.status` aliases, exclusion globs). The legacy `rev` is reproduced
+  only in the M0 baseline, for comparison.
 - **Alternatives rejected:** (b) keep the legacy `rev` forever — it ties the hash to a natural-language regex and loses
   block structure; (c) carry both digests — complexity that protects zero documents (Grounds); (d) hash raw bytes
   only — a prose rewrap would become a substantive change needing a full review, which the Markdown normalisation
@@ -73,15 +75,17 @@ Decision-ID: DEC-0001/D02 · Code: D-EDITORIAL
 
 Decision-ID: DEC-0001/D03 · Code: D-METHOD-VERSION
 
-- **Scope:** the binding between a stamp and the version of the method (rubric, checklist) it was reviewed against.
+- **Scope:** the binding between a stamp and the version of the method (rubric, review checklist and its adversarial
+  variant, outline and skeleton preambles, label-catalogue schema) it was reviewed against.
 - **Premises:** the method texts ship in the package and change with its versions (design §3, §14); the rubric is the
   same for every goal (§5), so a breaking rubric change affects every stamped unit at once.
-- **Choice:** the stamp and the review report record `method_version`; when the installed method is newer and the
-  rubric changed in a declared-breaking way, `status` derives `method-changed` as an informational flag. It does not
-  revoke `verified`.
+- **Choice:** the method manifest carries one version and a `breaking` flag per release; the stamp and the review
+  report record `method_version`; when a later release is flagged `breaking` for a part the unit is reviewed against,
+  `status` derives `method-changed` as an informational flag. It does not revoke `verified`.
 - **Alternatives rejected:** (b) no binding — a rubric change would be invisible against existing stamps.
-- **Consequences:** the method carries a version and a declared-breaking marker per release; the report header and
-  stamp record gain the field; `method-changed` never blocks a plan or a stamp by itself.
+- **Consequences:** the report header and stamp record gain the field; `method-changed` never blocks a plan or a
+  stamp by itself; the rubric is normative in design §5 until the method split moves it into `method/`, which then
+  owns it.
 - **Reconsider if:** consumers need a breaking rubric change to force re-review rather than inform.
 - **Links:** design §6, §7; spec [R5, R6, R12](../specs/azvedi.spec.md).
 
@@ -95,8 +99,10 @@ Decision-ID: DEC-0001/D04 · Code: D-STAMP-GATE
   present lets a deferred blocking finding, a `partial` row or a hand-made report through.
 - **Choice:** the tool stamps only when all ten hold: (1) a driver-written run (D05) in a stamp-eligible mode (D06),
   never `pre-check`; (2) reviewed digest = current digest, and in change, evidence and editorial modes base digest =
-  stamped digest; (3) independence and contamination meet D05 and [0007 D02](0007-scope-and-review-independence.md#d02);
-  (4) `check` was green at the reviewed digest, as recorded in the run; (5) the claim inventory is confirmed complete
+  stamped digest — for an editorial batch, for every `(unit id, base, target)` element of the run; (3) independence
+  and contamination meet D05 and [0007 D02](0007-scope-and-review-independence.md#d02); (4) `check` was green at the
+  reviewed digest, as recorded in the run, including the rubric parts (design §5) and the labels each accepted row
+  requires (`label.corroborated` for R4, `label.unresolved` for R5); (5) the claim inventory is confirmed complete
   ([0002 D04](0002-evidence.md#d04)) and every outcome-required claim has a row with outcome `supports` — `partial`,
   `contradicts` and `not-opened` never accept; the claim is narrowed and re-reviewed — at a rung and evidence kind its
   claim kind allows, with `access` meeting [0002 D03](0002-evidence.md#d03) and R4 web lines checked online; (6) no
@@ -104,17 +110,21 @@ Decision-ID: DEC-0001/D04 · Code: D-STAMP-GATE
   every major finding has a disposition `fixed|rejected|deferred` with a reason, written at verifier level by the
   triage step and never by the author engine, `fixed` proven by a later change review; (7) every computed claim has a
   passing E5 rerun in the sandbox, the execution of record; (8) the offline conditions of
-  [0002 D01](0002-evidence.md#d01) hold; (9) where the answer is a separate file, the reviewer's own self-check attempt
-  is recorded before the reveal; (10) in change modes every tool-computed hunk has a disposition and the impact set was
-  in the pack. `verified` is derived from the stamp record plus a digest match, never from the written status line.
+  [0002 D01](0002-evidence.md#d01) hold; (9) no answer-bearing file was in the review copy, and where the unit has
+  one, the driver's log shows the reviewer's attempt recorded before the answer was served (D05); (10) in change modes
+  every tool-computed hunk has a disposition, the impact set was in the pack and the reviewer answered
+  `impact_bounded = yes`. `coverage_confirmed` is reported, not gated: an article that does not deliver its outcome
+  fails through a blocking finding (6). `verified` is derived from the stamp record plus a digest match, never from
+  the written status line.
 - **Alternatives rejected:** (b) the earlier gate (digest match plus presence of rows and dispositions) — a deferred
   blocking finding, a `partial` row or a hand-made report could stamp; (c) the reviewer's verdict decides — a model,
   not the tool, would decide the stamp.
 - **Consequences:** `stamp` names the first failing condition and the claim or finding it concerns; only `draft` is
   hand-written — `check` fails a `verified` word with no stamp record and any derived word in a status line, and warns
-  when a stamped unit's line still says `verified` after a change; the E5 sandbox runs the
-  contract's `[execution]` command on copied inputs with a timeout and a cleared environment, and records command,
-  input digests, exit status, output digest and the result against tolerance.
+  when a stamped unit's line still says `verified` after a change; the E5 sandbox runs the command of the claim's
+  `[execution.<id>]` record (command, inputs, outputs, a tolerance per output, timeout, environment, network policy)
+  on copied inputs with a timeout and a cleared environment, and records execution id, command, input digests, exit
+  status, output digest and each output value against its tolerance.
 - **Reconsider if:** the pilot shows the predicate refusing sound reviews at a cost above the defects it stops.
 - **Links:** design §6, §7, §8; spec [R6](../specs/azvedi.spec.md).
 
@@ -126,16 +136,22 @@ Decision-ID: DEC-0001/D05 · Code: D-REVIEW-RECORD
 - **Scope:** what a review run leaves behind, who writes each part, and what the reviewing engine can see.
 - **Premises:** the stamp gate (D04) must read facts no model can misreport — engines, independence, what was read; a
   reviewer in a working tree sees prior reports, scratch areas and instruction files.
-- **Choice:** a run has two parts. `run.toml` is written only by the driver: run id, mode, unit id, base and reviewed
-  digests, pack and checklist digests, method version, author engine and family (from the authoring spend record,
-  else the contract's author-level family recorded as `assumed`), reviewer engine and family, independence, session
-  id, the adapter's isolation capabilities, the spans served per key, E5 rerun records and contamination
-  `no|yes|unknown`. `result.toml` is the reviewer's structured output, validated against the schema: findings,
-  sources-checked rows, triage, hunk dispositions, inventory confirmation, the self-check attempt and the
-  editorial-class confirmation. `report.md` is rendered from both. `access` per row is derived from the spans the
-  driver served, never written by the reviewer. The review copy is built by the tool in a temporary directory from the
-  current covered files plus the pack — no git checkout, no prior reports, no scratch, no consumer instruction files
-  beyond the materialised method; sources are not in it and are requested as spans through the tool.
+- **Choice:** a run has two parts. `run.toml` is written only by the driver: run id, mode, unit id (in the editorial
+  mode, the batch list of `(unit id, base, target)` elements), base and reviewed digests, pack and checklist digests,
+  method version, author engine and family (from the authoring spend record, else the contract's author-level family
+  recorded as `assumed` — the case for the first stamps, before measurement adapters exist), reviewer engine and
+  family, independence, session id, the adapter's declared and shown capabilities (D07), the spans served per key,
+  the self-check attempt record and the answer reveals in their order, E5 rerun records, contamination
+  `no|yes|unknown`, and a spend block (per call: level, kind, engine, input, cached input, output, reservation, source
+  `reported|estimated`, escalation trigger). `result.toml` is the reviewer's structured output, validated against the
+  schema: findings, sources-checked rows, triage, hunk dispositions, inventory confirmation, the self-check attempt
+  and the editorial-class confirmation. `report.md` is rendered from both. `access` per row is derived from the spans
+  the driver served, never written by the reviewer. The review copy is built by the tool in a temporary directory
+  from the current covered files plus the pack — no git checkout, no prior reports, no scratch, no consumer
+  instruction files beyond the materialised method; sources are not in it and are requested as spans through the
+  tool. Answer-bearing files (the contract's `answers` globs) are not in it either: the reviewer submits its own
+  attempt with `azvedi pack attempt`, which the driver records with its digest, and only then does `azvedi pack
+  reveal` serve the answers, logged in order.
 - **Alternatives rejected:** (b) one model-written report with a self-reported header — a mistaken or fabricated
   header stamps; (c) a git worktree as the review copy — it carries prior reports, scratch areas and instruction files,
   and cannot show uncommitted edits.
@@ -159,9 +175,13 @@ Decision-ID: DEC-0001/D06 · Code: D-REVIEW-MODES
 - **Choice:** modes `full`; `change` (base snapshot, tool-computed hunks over normalised content, impact set, previous
   findings and dispositions extracted verbatim by the tool); `evidence` (text digest unchanged, `evidence-changed` or
   `evidence-stale`: only the affected claims, their cards and rows); `upgrade` (a stamped `same-family-clean` unit
-  reviewed by a higher-independence engine, full pack); `editorial` (confirm the class of one diff or a declared batch,
-  each bound base→target); `pre-check` (never stamps). A pack for a stamped digest is refused only in `full` or
-  `change` mode at the same or lower independence with no new signal. The impact set holds the sections containing
+  reviewed by a higher-independence engine, full pack); `editorial` (confirm the class of one diff or a declared batch
+  across units, listed in the run as `(unit id, base, target)` elements; `restamp --editorial` rebinds only the units
+  whose element passes); `pre-check` (the unit's files, its skeleton and claim inventory, and the tool results with
+  every check warning; the checklist's mechanical part only; never stamps). A pack for a stamped digest is refused
+  only in `full` or `change` mode at the same or lower independence with no new signal — a changed method or
+  checklist digest, a changed bound evidence id, a finding the owner opened against the stamped digest, or an engine
+  of higher independence. The impact set holds the sections containing
   hunks, claims whose text, row or bound evidence changed, claims whose `depends_on` reaches a changed claim, and the
   outcome, example and self-check sections always; the reviewer may widen it and answers `impact_bounded`, where `no`
   requires a full review.
@@ -173,3 +193,31 @@ Decision-ID: DEC-0001/D06 · Code: D-REVIEW-MODES
   (D05) and the stamp gate checks it (D04).
 - **Reconsider if:** scoped reviews in the pilot miss defects that full reviews catch.
 - **Links:** design §6, §7, §16; spec [R6, R24](../specs/azvedi.spec.md).
+
+<a id="d07"></a>
+### D07 — The driver runs a declared engine adapter whose capabilities are shown
+
+Decision-ID: DEC-0001/D07 · Code: D-ENGINE-ADAPTER
+
+- **Scope:** how the review driver invokes a reviewing engine, and what a run may claim about the engine's isolation,
+  reads and usage.
+- **Premises:** gate conditions (3) and (9), contamination (D05) and the spend block rest on facts only the process
+  running the engine can show; harness neutrality (AGENTS.md) forbids requiring one harness.
+- **Choice:** the driver never calls a model API itself: it runs the adapter command the contract declares for the
+  engine, a plain process given the pack, the copy directory and the run directory, which writes the reviewer's
+  output to the run directory. The adapter declares its capabilities from a closed set: `fresh_process` (no inherited
+  session, transcript or memory), `cwd_confined` (the engine's working directory is the copy), `read_log` (every file
+  read and tool call, written to the run directory), `session_id`, `usage` (token counts per call). A declared
+  capability is shown by its output or the run fails; an undeclared one counts as absent. Absence fails closed: no
+  `read_log` makes contamination `unknown`; no `usage` records the reservation as spend, marked `estimated`. A
+  stamp-eligible run needs `fresh_process` and `cwd_confined`; `same-family-clean` also needs `read_log` and
+  `session_id`; without them the run is `pre-check` at most. `azvedi engines` prints, for each declared engine, its
+  capabilities and the highest independence it can reach; the package ships adapter templates per supported harness
+  with their capabilities stated, and none is required.
+- **Alternatives rejected:** (b) trusting the harness to isolate — four gate conditions would rest on an undefined
+  interface; (c) supporting a single harness — breaks harness neutrality.
+- **Consequences:** `[engines.<id>]` in the contract carries the adapter and its declared capabilities (design §5);
+  `run.toml` records the declared and shown capabilities (D05); in a plain shell a stamp-eligible review still runs
+  through the driver and an adapter, so no harness is required (§16).
+- **Reconsider if:** no supported harness can show `fresh_process` and `cwd_confined`.
+- **Links:** design §7, §14, §16; spec [R33](../specs/azvedi.spec.md).

@@ -9,7 +9,7 @@
 > [learning-method](learning-method.md), [study-graph](study-graph.md), [graph-pipeline](graph-pipeline.md),
 > [declaration-forms](declaration-forms.md). Those files stay as research and rationale; where they disagree with this
 > file, this file wins. Inputs consolidated here: the two reviews in [docs/review/](../review/), the independent
-> design review, the reference-code inventory, the reference-corpus measurement of this revision (§2) and the three
+> design review, the reference-code inventory, the reference-corpus measurement of this revision (§2) and the four
 > external reviews of v1, whose accepted findings are folded in here.
 
 ## 1. The problem
@@ -21,7 +21,11 @@ checks, a planner, and optional reader and chart extras. Material may be written
 
 **The single core value is a status that cannot lie:** a study unit becomes `verified` only when the tool binds an
 independent review of the exact content and its evidence to that content's digest, and any later change of the text
-or of the evidence is *derived* as "changed after review" — nobody types it. Everything else is built on that loop:
+or of the evidence is *derived* as "changed after review" — nobody types it. The guarantee is stated at the level the
+mechanism reaches: the status cannot be hand-written, drift is derived, the review was produced by the driver from a
+bounded copy, and what the reviewer read and was served is recorded. Whether the review was independent in practice,
+whether the evidence supports the claim and whether a change was editorial remain judgements — recorded, attributed
+and checkable afterwards, not proven by the tool. Everything else is built on that loop:
 
 | Tier | Capability | Why it exists |
 |---|---|---|
@@ -112,8 +116,9 @@ texts are English. Nothing the tools parse depends on a natural language:
   status words never changes a digest.
 - **Nothing is detected from wording.** Properties such as time sensitivity are declared fields (§8), never inferred
   from the text.
-- **No built-in fallback language for material.** A missing label in the consumer catalogue fails `check`; the
-  package ships an English catalogue that a consumer may extend or replace.
+- **No built-in fallback language for material.** The catalogue is selected by `[language].texts` and catalogues are
+  never mixed: a missing label in the selected catalogue fails `check`. The shipped English catalogue is the
+  catalogue of English material, not a fallback for another language.
 - Case folding (`str.casefold`) and NFC apply to ids and labels. Heading anchors follow the slug rule of the renderer
   the contract declares (`[render].slug`, default `github`), not case folding.
 - **Whose language.** A consuming project runs in its user's language: its rule files, the topic part of its
@@ -126,9 +131,11 @@ texts are English. Nothing the tools parse depends on a natural language:
 **`study.toml`** (human-written) declares: `schema`, goal(s), material language and catalogue, layout and unit
 discovery with exclusion globs per unit kind, markers, status/label text, the renderer's slug rule (`[render]`),
 evidence policy (authority classes, corroboration threshold, refresh cadence per key scheme `[evidence.refresh]`,
-card window), reproduction commands (`[execution]`: command, inputs, timeout, environment, network policy), engines per
-work level (§16: `worker`, `author`, `verifier`, each with model family, batch capability and optional token budgets),
-ladder, planning budget, tracks (`[plan.tracks.<id>]` with goal, conditions, targets, priorities and an optional
+card window), reproduction records (`[execution.<id>]`: command, inputs, outputs, tolerance per output, timeout,
+environment, network policy — §8), answer-bearing files per unit kind (`answers` globs, default `solution*`, §7),
+engines (`[engines.<id>]`: work level — §16 `worker`, `author`, `verifier` — model family, batch capability, optional
+token budgets, and the adapter with its declared capabilities, §7), ladder, planning budget, a default effort per unit
+kind (§11), tracks (`[plan.tracks.<id>]` with goal, conditions, targets, priorities and an optional
 route; a default track). A `schema` integer versions it;
 `azvedi migrate` shows a registered migration as a diff and `--apply` writes it; every tool refuses an unknown schema,
 and `update` never writes the contract. **`.azvedi.toml`** (tool-written) records version, mount
@@ -150,15 +157,48 @@ a representative example; a self-check with an expected answer (the answer may b
 reviewer and a learner can attempt it first); evidence near each key claim. Companions (solutions, code, data
 locators, charts) that serve the same outcome belong to the unit digest: every file under the unit folder is covered
 unless the contract's exclusion globs for its kind leave it out, so a new companion is covered without anyone deciding
-it. Exploratory material sits visibly outside the unit folder or under a declared exclusion. A separately assessable outcome is a separate unit. The rubric is the same for every goal; the self-check form
-follows the goal (spoken answer, timed problem, case decision, chosen task). The superseded
-[initial-design §2](initial-design.md#what-a-study-article-must-deliver) keeps the full criteria table and layout
-rules, which this design adopts unchanged.
+it. Exploratory material sits visibly outside the unit folder or under a declared exclusion. A separately assessable
+outcome is a separate unit.
+
+**The rubric** (normative here until the method split moves it into `method/`, which then owns it and this section
+links to it). Each part is located through its marker id (§4), never through a fixed heading:
+
+| Part (marker id) | Required | Acceptance criterion |
+|---|---|---|
+| Outcome and prerequisites (`marker.outcome`, `marker.prerequisites`) | yes | States what the learner will explain, calculate, diagnose or decide, and names every prerequisite the explanation relies on; a reviewer can tell whether the task was completed. |
+| Explanation and limits (`marker.explanation`) | yes | Defines the terms the task needs, explains the reasoning, and keeps assumptions and limits next to the rule; every condition, sign, unit or convention that changes the result is preserved. |
+| Representative example (`marker.example`) | yes | Shows the input or situation, the reasoning and the result; says whether a practical example is synthetic, measured, historical or a heuristic where that changes the takeaway; includes a boundary or counterexample where it prevents a likely wrong conclusion. |
+| Self-check and expected answer (`marker.self-check`) | yes | Asks the learner to apply the idea to a changed input or a nearby case, in the form the goal needs (spoken answer with a follow-up that changes an assumption, timed worked problem, case decision with a next action, chosen task); the answer carries enough reasoning to diagnose a mistake and may be a separate answer-bearing file. |
+| Evidence for key claims | yes | Support sits next to each key claim and is bound to the claim inventory (§8); a computed result gives inputs and a derivation or its execution record, so reproduction is distinguished from independent confirmation. |
+| Goal practice (`marker.practice`) | no | Goal-specific tasks beyond the self-check (the reference's question blocks); when present, each task is answerable from the unit and its prerequisites. |
+
+The rubric is the same for every goal; only the self-check form follows the goal. An illustration earns its place
+when it helps the learner do the task. `check` fails a unit missing a required part and a marker whose part is
+empty (spec R13); a missing, unsolvable or misleading self-check, a material error or an unsupported
+outcome-required claim is a blocking review finding (§6). The layout rules (one article per unit, companions in the
+unit folder, a separately assessable outcome as a separate unit, section pages as navigation) are those of this
+section; the superseded initial design keeps only their worked examples.
+
+**Method version.** The method (rubric, review checklist and its adversarial variant, the outline and skeleton
+preambles, the label-catalogue schema) carries one version and a declared `breaking` flag per release in its
+manifest; a stamp records the version, and a later release flagged `breaking` for a part the unit is reviewed against
+derives `method-changed` (D-METHOD-VERSION).
 
 **Machine records.** Every record a tool reads has a schema shipped in `templates/schemas/` and validated by the
 stdlib parser: `study.toml`, `.azvedi.toml`, the skeleton's claim block (§8), quote and TOC cards (§16, §17), the
 review run and result (§7), `outline.toml` and its acceptance record (§17), learner state (§11). Prose around them is
-never parsed.
+never parsed. The schemas are the first deliverable of the contract step of the plan: drafted from the fields this
+design names, accepted by the owner as a data-shape decision before code reads them, and from then on the owner of
+their field sets. The closed enumerations they use are fixed here:
+
+- independence `cross-family|same-family-clean`; contamination `no|yes|unknown`; review mode as in §7;
+- finding severity `blocking|major|minor`; finding origin `introduced|worsened|pre-existing`; disposition
+  `fixed|rejected|deferred`; change class `editorial|substantive`;
+- evidence kinds `E1`–`E7`; rungs `R0`–`R5`; row outcome `supports|contradicts|partial|not-opened`; access
+  `card|span|full`; address status as in §8;
+- work levels `tool|worker|author|verifier` and the kinds of work of §16; spend source `reported|estimated`;
+- attempt result `completed|needs-repeat|not-attempted`; `asserted_by` `human|model-proposed`; `extracted_by`
+  `parser|model-with-quote`.
 
 **Existing reference units do not meet the rubric** (2 of 257 have a self-check). Their first stamp therefore needs
 re-authoring, not migration (D-RUBRIC-MAP decides whether existing blocks map onto rubric parts).
@@ -174,8 +214,10 @@ re-authoring, not migration (D-RUBRIC-MAP decides whether existing blocks map on
     and data keep their exact bytes after LF. Binary files are hashed raw.
   - *Removed:* the single status line (§4) and tool-generated blocks between `<!-- azvedi:generated -->` markers.
     Nothing else is excluded metadata.
-  - *Covered set:* every file under the unit folder minus the contract's exclusion globs; a new or removed file changes
-    the digest. Paths are unit-relative, so a move keeps the digest; it needs an alias-map entry and resolving links.
+  - *Covered set:* every file under the unit folder minus the contract's exclusion globs and minus the subtrees of
+    descendant units that discovery found (a section or theme covers only its own files, by construction, not by a
+    consumer-maintained glob); a new or removed file changes the digest. Paths are unit-relative, so a move keeps the
+    digest; it needs an alias-map entry and resolving links.
   - *Basis:* the stamp records the generation (`d1`) and a basis hash over the digest-relevant contract keys (status
     aliases, exclusion globs). Golden digests are pinned in tests.
 - **Status ids:** `draft` (author writes), `verified` (tool writes), and derived ones nobody writes:
@@ -196,9 +238,10 @@ re-authoring, not migration (D-RUBRIC-MAP decides whether existing blocks map on
 - **Stamp gate** (D-STAMP-GATE) — one predicate for `stamp` and `restamp`; each failure names its condition:
   1. a run written by the driver (§7) in a stamp-eligible mode (never `pre-check`);
   2. the reviewed digest equals the current one, and in the change, evidence and editorial modes the base digest
-     equals the stamped one;
+     equals the stamped one — for an editorial batch, for every `(unit id, base, target)` element of the run;
   3. independence and contamination meet §7;
-  4. `check` was green at the reviewed digest;
+  4. `check` was green at the reviewed digest, including the rubric parts (§5) and the labels each accepted row
+     requires (`label.corroborated` for R4, `label.unresolved` for R5);
   5. the reviewer confirmed the claim inventory complete (§8); every outcome-required claim has a row with outcome
      `supports` at a rung and evidence kind its claim kind allows, with `access` meeting D-CARDS, and R4 `web:` lines
      checked online. `partial`, `contradicts` and `not-opened` never accept: the claim is narrowed and re-reviewed;
@@ -207,15 +250,24 @@ re-authoring, not migration (D-RUBRIC-MAP decides whether existing blocks map on
      reason, written by the verifier-level triage and never by the author engine;
   7. every computed claim has a passing E5 rerun record (§8), the execution of record;
   8. the offline conditions (§8) hold;
-  9. where the expected self-check answer is a separate file, the reviewer's own attempt was recorded before the
-     reveal;
-  10. in a change mode, every tool-computed hunk has a disposition and the impact set (§7) was in the pack.
+  9. no answer-bearing file was in the review copy, and where the unit has one, the driver's log shows the reviewer's
+     attempt recorded before the answer was served (§7);
+  10. in a change mode, every tool-computed hunk has a disposition, the impact set (§7) was in the pack and the
+      reviewer answered `impact_bounded = yes`.
+
+  `coverage_confirmed` (§7) is reported, not gated: an article that does not deliver its outcome fails through a
+  blocking finding (6).
 - **Editorial vs substantive change.** Only the removed parts above may change without a status change. Any other
   change derives `changed-after-review`; `restamp --editorial` binds the new digest only after an independent
   confirmation of the diff's class (the `editorial` mode of §7, D-EDITORIAL) and records the reason. One confirming
-  run may cover a declared batch of diffs, each bound base → target.
-- **Aggregation.** A section or theme is verified when its own digest is stamped and every child is verified; progress
-  tables are generated blocks, never hand-edited.
+  run may cover a declared batch of diffs across units; `run.toml` lists each as `(unit id, base digest, target
+  digest)` and `restamp --editorial` rebinds only the units whose element passes.
+- **Cross-unit references.** A link or anchor into another unit is checked by `check` at the reviewed digest (4), and
+  the digest does not cover the target. When a target later moves or its heading changes, the unit stays `verified`;
+  `check` is red repository-wide and `status` lists the stamped units with broken outbound references as a warning.
+  Binding the resolved target digests into the stamp is deferred with the post-pilot check inputs (§9 item 2).
+- **Aggregation.** A section or theme is verified when its own digest — over its own files only — is stamped and
+  every child is verified; progress tables are generated blocks, never hand-edited.
 
 ## 7. Independent review
 
@@ -232,28 +284,46 @@ A same-family engine inside the author's context is never a review. The run and 
 `same-family-clean` stamp is a full stamp; `status --independence` lists such units, so an `upgrade` review can follow
 once a cross-family engine is available. Where both kinds are possible, the M0 pilot compares their yield.
 
-- **The review run** (D-REVIEW-RECORD) has two parts. `run.toml` is written only by the driver: run id, mode, unit id,
-  base and reviewed digests, pack and checklist digests, method version, the author's engine and family (from the
-  authoring spend record of §13, else the contract's author-level family marked `assumed`), the reviewer's engine and
-  family, independence, session id, the adapter's isolation capabilities, the source spans the driver served per key,
-  the E5 rerun records, the `check` result and `contaminated`. `result.toml` is the reviewer's structured output,
-  validated against its schema: findings (capped; severity; introduced, worsened or pre-existing; blocking or not), the
-  sources-checked rows (§8), hunk dispositions, `inventory_complete`, `impact_bounded`, `coverage_confirmed` (the
-  article delivers its outline item's outcome at the goal's depth, §17), the self-check attempt and, in
-  the editorial mode, the class confirmation. `report.md` is rendered from both. `stamp` accepts only a run the driver
-  wrote. Pedagogical judgement stays in the findings; the tool validates only mechanics.
+- **The review run** (D-REVIEW-RECORD) has two parts. `run.toml` is written only by the driver: run id, mode, unit id
+  (in the editorial mode, the list of `(unit id, base, target)` elements), base and reviewed digests, pack and
+  checklist digests, method version, the author's engine and family (from the authoring spend record of §13, else the
+  contract's author-level family marked `assumed` — the case for the first stamps, before measurement adapters exist),
+  the reviewer's engine and family, independence, session id, the adapter's declared and shown capabilities, the
+  source spans the driver served per key, the self-check attempt record and the answer reveals with their order, the
+  E5 rerun records, the `check` result, `contaminated`, and a spend block (per call: level, kind, engine, input,
+  cached input, output, reservation, source `reported|estimated`, escalation trigger). `result.toml` is the
+  reviewer's structured output, validated against its schema: findings (capped; severity; introduced, worsened or
+  pre-existing; blocking or not), the sources-checked rows (§8), hunk dispositions, `inventory_complete`,
+  `impact_bounded`, `coverage_confirmed` (the article delivers its outline item's outcome at the goal's depth, §17;
+  reported, not gated), the self-check attempt and, in the editorial mode, the class confirmation. `report.md` is
+  rendered from both. `stamp` accepts only a run the driver wrote. Pedagogical judgement stays in the findings; the
+  tool validates only mechanics.
 - **Review copy.** The tool builds it in a temporary directory from the current covered files and the pack — not a git
   checkout, so uncommitted edits are reviewed as they are, and no prior report, scratch area or consumer instruction
   file beyond the materialised method is present. Sources are not in the copy: the reviewer asks the tool for a span
   (`azvedi pack span <key> <locator>`), and the driver logs what it served, so `access` (§8) is derived, never written
-  by the reviewer.
+  by the reviewer. Answer-bearing files (the contract's `answers` globs) are not in the copy either: the reviewer
+  submits its own attempt (`azvedi pack attempt <run> <file>`), which the driver records with its digest, and only
+  then does `azvedi pack reveal <run>` serve the answers, logged in order.
 - **Contamination** is `no` when the adapter's log shows reads only inside the copy, `yes` on a forbidden read, and
   `unknown` when the adapter keeps no read log. `yes` refuses any stamp; `unknown` refuses a `same-family-clean`
   stamp and is recorded for `cross-family`.
+- **Engine adapter** (D-ENGINE-ADAPTER). The driver never calls a model API itself: it runs the adapter command the
+  contract declares for the engine, a plain process given the pack, the copy directory and the run directory, which
+  writes the reviewer's output to the run directory. The adapter declares its capabilities from a closed set:
+  `fresh_process` (no inherited session, transcript or memory), `cwd_confined` (the engine's working directory is the
+  copy), `read_log` (every file read and tool call, written to the run directory), `session_id`, `usage` (token counts
+  per call). A declared capability is shown by its output or the run fails; an undeclared one counts as absent.
+  Absence fails closed: no `read_log` makes contamination `unknown`; no `usage` records the reservation as spend,
+  marked `estimated`. A stamp-eligible run needs `fresh_process` and `cwd_confined`; `same-family-clean` also needs
+  `read_log` and `session_id`; without them the run is `pre-check` at most. `azvedi engines` prints, for each declared
+  engine, its capabilities and the highest independence it can reach; the package ships adapter templates per
+  supported harness with their capabilities stated, and none is required.
 - **Prompt pack:** built by the tool to a budget in a cache-stable order (§16): method checklist, applicable rules, the
   unit's files, its skeleton and claim inventory, the quote cards of its key claims and a list of cited keys and
-  outcome-required claims that have no card. The expected self-check answer is withheld in the first pass when it
-  lives in a separate file; the reviewer records its own attempt before the answer is revealed.
+  outcome-required claims that have no card. The expected self-check answer is withheld: an answer in a separate
+  file is served only after the attempt (above); an answer inside the article is a rubric defect for a unit whose
+  goal needs a blind attempt, and a finding.
 - **Modes** (D-REVIEW-MODES):
 
   | Mode | When | Pack |
@@ -263,10 +333,12 @@ once a cross-family engine is available. Where both kinds are possible, the M0 p
   | `evidence` | `evidence-changed` or `evidence-stale` at an unchanged text digest | the affected claims, their cards and rows |
   | `upgrade` | a `same-family-clean` stamp and an engine of higher independence | the whole unit |
   | `editorial` | `restamp --editorial` | one diff or a declared batch, each bound base → target |
-  | `pre-check` | before any stamp-eligible pass | what the tools cannot decide; never stamps |
+  | `pre-check` | before any stamp-eligible pass | the unit's files, its skeleton and claim inventory, and the tool results with every check warning; the checklist's mechanical part only; never stamps |
 
   A pack for a stamped digest is refused only in `full` or `change` mode at the same or lower independence with no new
-  signal. Without a base snapshot `change` is refused and a `full` review runs.
+  signal. A new signal is one of: a changed method or checklist digest, a changed bound evidence id, a finding the
+  owner opened against the stamped digest, or an engine of higher independence. Without a base snapshot `change` is
+  refused and a `full` review runs.
 - **Impact set** (tool-computed): sections that contain a hunk; claims whose text, row or bound evidence changed;
   claims whose `depends_on` (§8) reaches a changed claim; the outcome, example and self-check sections always. The
   reviewer may widen it and answers `impact_bounded`; `no` requires a `full` review.
@@ -296,7 +368,8 @@ The claim-kind table and authority classes are contract data with these defaults
 
 **The claim inventory** (D-CLAIMS) makes the gate enumerable. The skeleton (`brief.md`, §17) carries a TOML block of
 `[[claim]]` entries: `id` (ASCII), `kind`, `outcome_required`, `planned_evidence` (E1–E6), `time_sensitive`, `section`
-(a rubric marker id) and optional `depends_on` (claim ids). The article binds a citation to its claim with an ASCII
+(a rubric marker id), optional `depends_on` (claim ids) and, for a computed claim, `execution` (the id of its
+`[execution.<id>]` record). The article binds a citation to its claim with an ASCII
 marker next to it, `<!-- azvedi:claim <id> -->`. `check` fails an article marker with no inventory entry, an
 outcome-required claim with no marker, and a duplicate id. The reviewer confirms the inventory complete for the
 outcome; a missing claim is a finding. Kind, `outcome_required` and `time_sensitive` are read from the inventory,
@@ -321,10 +394,13 @@ claim marked `time_sensitive` needs a declared cadence for its keys, or `check` 
 refetches: a changed sha256 derives `evidence-changed`, and an elapsed cadence without a refresh derives
 `evidence-stale`, which a `--verified-only` plan does not count as verified. An `evidence` review (§7) clears either.
 
-**Reproduction sandbox.** The E5 rerun executes the command the contract declares (`[execution]`) in a temporary
+**Reproduction sandbox.** Each computed claim names an execution record, `[execution.<id>]` in the contract
+(command, inputs, the outputs it produces, a tolerance per output value — absolute or relative —, timeout,
+environment, network policy); one record may serve several claims. The E5 rerun executes the command in a temporary
 directory holding copies of the declared inputs, with a timeout, an environment cleared except declared variables, and
-the declared network policy recorded (azvedi cannot enforce it). The record — command, input digests, exit status,
-output digest, result against tolerance — goes into the review run and is the execution of record for the gate.
+the declared network policy recorded (azvedi cannot enforce it). The record — execution id, command, input digests,
+exit status, output digest, each output value against its tolerance — goes into the review run and is the execution
+of record for the gate. A computed claim without an `execution` id, or naming an undeclared one, fails `check`.
 
 **Where it is recorded (one owner per fact).** *Article:* the citation next to the claim — key, address, human
 locator and version in the material language, plus a label only below R2 or where the evidence kind needs one; the
@@ -390,8 +466,9 @@ delta only when the pilot shows it closes its defect at an acceptable upkeep. Or
 Also deferred: a hub report (the most-required units) and revision adjacency (an overdue neighbour surfaced in the
 same sitting), which need pilot data to be more than guesses; a reverse-path report of which tracks a change affects,
 advisory only until a pilot shows it misses nothing a full review finds. Guardrails: no ontology ahead of evidence, no
-graph store or query language, no embedding-derived edges, no `related` catch-all, declarations arrive on write or
-re-review and never in a bulk pass, and the graph computes a blast radius but never decides editorial vs
+graph store or query language, no embedding-derived edges, no `related` catch-all, model-written declarations
+arrive on write or re-review and never in a bulk pass (a human acknowledgement may cover a list, recorded id by id,
+§17), and the graph computes a blast radius but never decides editorial vs
 substantive.
 
 ## 10. Similarity and the decision module
@@ -460,10 +537,14 @@ Unacknowledged proposals are listed apart (§9).
 
 **Learner state** (schema owned by the package, file owned by the consumer): per unit `status`, `box`, `at`, `due`,
 and per attempt `{task, result: completed|needs-repeat|not-attempted, at, digest}`. An outcome counts as
-**demonstrated** when the learner records a completed attempt of the unit's self-check or a goal-specific practice
-task whose `digest` is the unit's current digest or reaches it only through editorial restamps; attempts without a
-digest stay as history and do not count; material trust (`verified`) and learner readiness (`demonstrated`) are never merged.
-Effort estimates are declared per unit (minutes, optional); unknown effort is reported, never guessed.
+**demonstrated** when the learner records a completed attempt of the unit's self-check or of a task in its goal
+practice part (`marker.practice`, §5) whose `digest` is the unit's current digest or reaches it only through
+editorial restamps; attempts without a digest stay as history and do not count; material trust (`verified`) and
+learner readiness (`demonstrated`) are never merged.
+
+**Effort** is declared in the unit's skeleton (`effort_minutes`, optional, §17), else taken from the contract's
+default for the unit kind; with neither it is unknown, reported and never guessed. The by-date practice line counts the
+units of the track that carry a goal practice part.
 
 ## 12. Reader and charts (extras)
 
@@ -503,7 +584,8 @@ One console program `azvedi`; extras add `reader` and `charts`. What each verb m
 | `stamp`, `restamp [--editorial\|--basis]` | the stamp record, the status line, the snapshot |
 | `sources [refresh]` | the source cache and manifest |
 | `cards` | the card store (verifies quote and TOC cards) |
-| `pack <kind> <unit>` | a work pack (§16) to stdout or `--out`; `pack span` serves a logged span |
+| `pack <kind> <unit>` | a work pack (§16) to stdout or `--out`; `pack span`, `pack attempt` and `pack reveal` log to the run directory (§7) |
+| `engines` | nothing; prints each engine's capabilities and reachable independence (§7) |
 | `coverage <theme> [--accept [--ack-edges …] [--ack-memory …]]` | the coverage report; `--accept` writes the acceptance record (§17) |
 | `plan` | plan outputs |
 | `metrics` | the measurements folder |
@@ -513,12 +595,16 @@ texts into `_azvedi/method/` (not committed), a managed import block in the cons
 wrappers generated per harness from templates (one generator per supported harness — neutrality means no tool
 *requires* a harness, not that none is known). On a fresh checkout CI runs `azvedi sync && azvedi sync --check`.
 Skills shipped: `scope` (theme outline and unit skeleton, §17), `author`, `verify`, `review`, `plan`, `capture`
-(draft capture into a holding pen with a placement proposal, §10).
+(draft capture into a holding pen — a folder the contract declares outside unit discovery, so a captured draft is
+never a unit — with a placement proposal, §10).
 
 ## 15. Applying it to the reference project
 
-What changes for `exam_preparing`. The first path ends at the first stamps and one plan (D-M0-SLICE); everything
-after it waits until the trust loop has run once.
+What changes for `exam_preparing`. The first path reaches the first stamps at the coarsest scale that can stamp —
+one engine, the `full` mode, no budgets and no coverage command — then refines to the change modes, budgets, coverage
+and one plan, which close M0 (D-M0-SLICE). The practical v1 outcome is a handful of `verified` units inside a corpus
+that stays mostly `draft` (plans include drafts by default): every stamp needs re-authoring to the rubric, a claim
+inventory, cards and an independent pass, and the pilot costs that path per unit before the corpus is planned.
 
 1. **Baseline.** Freeze golden fixtures from the reference: per-unit `rev`, `status` output, `roadmap --dump`,
    `check_sources --check`, link check. Convert tests that assert on live content into fixture tests. The exact
@@ -528,17 +614,22 @@ after it waits until the trust loop has run once.
    listed intentional deltas (status output gains the derived ids; a route cycle is reported instead of silently
    dropping predecessors).
 3. **Core in use.** Its scripts become shims over azvedi (mount mode `path`); statuses stay draft; the new digest is
-   adopted before the first stamp. Sources, cards, the evidence gate, checks, the review driver with its packs and the
-   basis-mapping coverage with outline acceptance (§17) are in place.
+   adopted before the first stamp. Sources, cards, the evidence gate, checks, the skeleton pack, and the review driver
+   in the `full` and `pre-check` modes with run records, one engine adapter, the E5 sandbox and the spend block are in
+   place. A pilot unit whose theme has no accepted outline carries a skeleton with no outline item id.
 4. **First stamps** — the pilot (D-PILOT). Its run record is defined first: per unit the goal, the engines per level,
    the review configuration (independence, passes), findings, spend by level and kind, wall and owner time, and a
    defect list adjudicated independently of the reviewers being compared; configurations are compared on the same
    frozen inputs. One unit per goal the reference supports is re-authored to the rubric, reviewed and stamped. First
-   stamps are tested on deliberately edited fixtures, separately from parity.
-5. **Plans.** The study and author plans replace `roadmap.py` ordering for one role's track; the computed order is
+   stamps are tested on deliberately edited fixtures, separately from parity. Until step 5 a stamped unit that
+   changes is re-reviewed in the `full` mode.
+5. **Refinement.** The `change`, `evidence`, `editorial` and `upgrade` modes with snapshots and the impact set;
+   budgets with reservation and escalation, their numbers taken from the spend the first stamps recorded; the outline
+   packs, the basis-mapping coverage and outline acceptance (§17).
+6. **Plans.** The study and author plans replace `roadmap.py` ordering for one role's track; the computed order is
    compared with the frozen curated route and every difference is explained (an edge, a tie-break or a missing
-   declaration). This closes M0.
-6. **After the first stamps:** the by-date plan with learner readiness, attachment and wrappers,
+   declaration). Steps 5 and 6 close M0.
+7. **After M0:** the by-date plan with learner readiness, attachment and wrappers,
    measurement adapters, the similarity port and decision adapter (with similarity-assisted coverage mapping), the
    method split, the extras, the pin and shim removal — as in the plan.
 
@@ -594,7 +685,9 @@ a `worker` engine runs worker kinds on the `author` engine, and `check` warns th
    only the cards of the affected claims.
 6. **Short outputs at the top.** The verifier returns findings and patch hunks, never a rewritten article; findings
    are capped (§7). The author writes the hunks for substantive findings and a worker those for editorial ones; the tool
-   applies an approved hunk exactly.
+   applies an approved hunk exactly. Hunks are computed and written over the canonical content of §6, block by block;
+   the canonicaliser keeps a map from each canonical block to the raw line range it came from, the tool replaces that
+   raw range, and the application succeeds only when the resulting digest equals the hunk's declared target digest.
 7. **Cache-stable packs.** Every pack puts its stable parts first, in a fixed order (method, checklist, contract rules,
    theme rules), and the unit-specific parts last, so an engine with prompt caching reuses the prefix across units.
    Assembly is deterministic.
@@ -641,9 +734,11 @@ any claim, so the author's choice of quotes never bounds the review.
    needed.
 9. `tool`: stamp gate.
 
-In a harness with subagents, the `scope`, `author`, `verify` and `review` skills (§14) run these steps as delegated subtasks. In
-a plain shell, `azvedi pack <kind> <unit>` emits a pack and `azvedi cards verify` checks the results. Either way the
-levels, packs and verifications are the package's, and the choice of engines belongs to the consumer.
+In a harness with subagents, the `scope`, `author`, `verify` and `review` skills (§14) run these steps as delegated
+subtasks. In a plain shell, `azvedi pack <kind> <unit>` emits a pack and `azvedi cards verify` checks the results; a
+stamp-eligible review still runs through the driver and an engine adapter (§7), which is itself a plain process, so no
+harness is required. Either way the levels, packs and verifications are the package's, and the choice of engines
+belongs to the consumer.
 
 ## 17. Scope — theme outline and unit skeleton
 
@@ -655,7 +750,7 @@ task with a task statement owned by the package**, not a by-product of drafting.
 | Artifact | Covers | Contents | Where | Accepted by |
 |---|---|---|---|---|
 | theme outline | a theme or section | items (concepts, methods, conditions and limits, competing conventions, common errors, applications, goal practice), each with an id, intended outcome, depth per goal, proposed prerequisites and `basis`; an `out-of-scope` list with reasons; an `unsure` list | `outline.toml` at the theme root (path declared in the contract; ASCII keys, surface text in the material language) | the owner (D-OUTLINE-ACCEPT) |
-| unit skeleton | one unit | outcome, prerequisites, the rubric's sections, the claim inventory (§8), the example to build, the self-check task for the goal, exclusions, the outline item id and outline digest it was cut from | the unit's brief (`brief.md`: a TOML block plus prose) | the orchestrator |
+| unit skeleton | one unit | outcome, prerequisites, the rubric's sections, the claim inventory (§8), the example to build, the self-check task for the goal and any goal practice tasks, `effort_minutes` (optional), exclusions, the outline item id and outline digest it was cut from (none only while the theme has no accepted outline; once it has one, `check` fails a skeleton without an id) | the unit's brief (`brief.md`: a TOML block plus prose) | the orchestrator |
 
 **A separate task in a clean context.** The orchestrator launches each outline or skeleton pass in a fresh context.
 `azvedi pack outline <theme>` and `azvedi pack skeleton <unit>` assemble the pack:
@@ -730,8 +825,10 @@ pass.
 
 **Acceptance** (D-OUTLINE-ACCEPT). The owner reads the coverage report and runs `azvedi coverage <theme> --accept`,
 which writes a tool-written acceptance record next to the outline: the outline digest, the coverage-report digest
-and the memory-only items acknowledged with `--ack-memory all|<ids>`. Accepting the outline accepts its items, not its prerequisite edges; edges
-are acknowledged separately (`--ack-edges all|<ids>`) and otherwise stay `model-proposed`. A changed outline digest
+and the memory-only items acknowledged with `--ack-memory all|<ids>`. Accepting the outline accepts its items, not its
+prerequisite edges; edges are acknowledged separately (`--ack-edges all|<ids>`) and otherwise stay `model-proposed`.
+`all` is expanded at acceptance: the record lists every acknowledged item and edge by id, so the acknowledgement is
+reviewable line by line. A changed outline digest
 voids the acceptance. `check` flags a skeleton cut from another outline digest as `outline-changed` (informational).
 
 **Downstream.**
@@ -784,6 +881,12 @@ voids the acceptance. `check` flags a skeleton cut from another outline digest a
   preference, not a scope).
 - **Proposals never order a plan (§9).** Rejected: unacknowledged edges in the order with a flag (a model would
   change the order); dropping them silently (a likely prerequisite disappears without a sign).
+- **An engine adapter with declared, shown capabilities (§7).** Rejected: trusting the harness to isolate (four gate
+  conditions would rest on an undefined interface); one supported harness (breaks harness neutrality).
+- **Answers out of the review copy (§7).** Rejected: withholding the answer only from the pack (the file is still
+  readable in the copy, and the attempt-before-reveal condition rests on the model's word).
+- **First stamps before refinement (§15).** Rejected: every review mode, budgets and coverage before the first stamp
+  (surface no stamp has exercised; budgets without measured numbers).
 - **Not accepted from the external reviews:** hashing raw bytes only. Prose normalisation stays, so a rewrap is not a
   substantive change; the concrete holes that finding named (trailing whitespace in code, hard breaks, inline code,
   byte framing) are closed by the canonical encoding of §6.
@@ -791,16 +894,17 @@ voids the acceptance. `check` flags a skeleton cut from another outline digest a
 ## Decisions taken
 
 All accepted on the recommended option. The owner directed the token economy of §16, scope and review independence,
-and accepted the disposition of the three external reviews of v1.
+and accepted the disposition of the four external reviews of v1.
 
 | Code | Accepted | ADR block |
 |---|---|---|
 | D-DIGEST | digest v1 with the canonical encoding of §6, adopted before the first stamp; legacy `rev` reproduced only in the M0 baseline; `digest-basis-changed` | [0001 D01](../adr/0001-trust-loop.md#d01) |
 | D-EDITORIAL | an independent reviewer confirms the editorial class before `restamp --editorial` | [0001 D02](../adr/0001-trust-loop.md#d02) |
-| D-METHOD-VERSION | the stamp records the method version; a declared-breaking rubric change derives `method-changed` | [0001 D03](../adr/0001-trust-loop.md#d03) |
+| D-METHOD-VERSION | the stamp records the method version; a release flagged `breaking` in the method manifest derives `method-changed` | [0001 D03](../adr/0001-trust-loop.md#d03) |
 | D-STAMP-GATE | one eligibility predicate for `stamp` and `restamp` (§6) | [0001 D04](../adr/0001-trust-loop.md#d04) |
 | D-REVIEW-RECORD | driver-written `run.toml` plus a validated `result.toml`; review copy built by the tool; derived `access`; contamination `no\|yes\|unknown` | [0001 D05](../adr/0001-trust-loop.md#d05) |
 | D-REVIEW-MODES | `full`, `change`, `evidence`, `upgrade`, `editorial`, `pre-check`; tool-computed impact set; snapshots | [0001 D06](../adr/0001-trust-loop.md#d06) |
+| D-ENGINE-ADAPTER | the driver runs a declared adapter process; capabilities from a closed set, shown or the run fails, absent ones fail closed; `azvedi engines` | [0001 D07](../adr/0001-trust-loop.md#d07) |
 | D-OFFLINE | the per-claim access gate of §8 | [0002 D01](../adr/0002-evidence.md#d01) |
 | D-CARDS | a tool-verified card with context suffices; `span` at least for outcome-required formula, numeric and product-behaviour claims; `access` recorded per row | [0002 D03](../adr/0002-evidence.md#d03) |
 | D-CORROBORATE | class + count, N = 2 by default, tightenable per theme; R4 on `web:` keys needs an online check | [0002 D02](../adr/0002-evidence.md#d02) |
@@ -815,7 +919,7 @@ and accepted the disposition of the three external reviews of v1.
 | D-RUBRIC-MAP | a contract marker map lets existing blocks satisfy equivalent rubric parts; missing self-checks are written | [0004 D02](../adr/0004-migration.md#d02) |
 | D-PY-FLOOR | package floor 3.12; the reader port is rewritten to 3.12 syntax | [0004 D03](../adr/0004-migration.md#d03) |
 | D-EXTRAS-ORDER | reader and charts move last, after wrappers and the method split | [0004 D04](../adr/0004-migration.md#d04) |
-| D-M0-SLICE | the first path ends at the first stamps and the study and author plans; the rest follows | [0004 D05](../adr/0004-migration.md#d05) |
+| D-M0-SLICE | first stamps at the coarsest scale (one engine, `full` mode, spend recorded), then change modes, budgets, coverage and the study and author plans close M0 | [0004 D05](../adr/0004-migration.md#d05) |
 | D-CORE-STDLIB | stdlib-only core | [0005 D01](../adr/0005-packaging-attachment.md#d01) |
 | D-EXTRAS | charts and reader are extras | [0005 D02](../adr/0005-packaging-attachment.md#d02) |
 | D-MODES | `package` + `path` + `vendored`; `submodule`/`subtree` when a consumer needs them | [0005 D03](../adr/0005-packaging-attachment.md#d03) |
@@ -837,13 +941,35 @@ D-REPO-LICENCE is settled (public, Apache-2.0).
 No design code is open.
 
 **Disposition of earlier backlog items.** A2, A3, A5, A7 → § 11 (answered); A4 → § 11 effort (partial: unit of
-measure set, calibration open); A6 → § 9 (co-requisite kind dropped from v1); A8, A9 → post-pilot (§ 9); A10 → § 6
-digest v1; A11 → § 6 rename rule; A12 → § 6 covered paths; A13 → D-EDITORIAL; A14 → D-FRESHNESS (§ 8);
+measure and location set — the skeleton, else a contract default per kind; calibration open); A6 → § 9
+(co-requisite kind dropped from v1); A8, A9 → post-pilot (§ 9); A10 → § 6 digest v1; A11 → § 6 rename rule; A12 → § 6 covered paths; A13 → D-EDITORIAL; A14 → D-FRESHNESS (§ 8);
 A15 → § 6 digest generation; A16 → § 6 stamp gate.
+
+**Disposition of the superseded documents' open codes.** Their Open sections are closed here; none of them is open.
+
+| Code | Disposition |
+|---|---|
+| D-CORE-STDLIB, D-EXTRAS, D-MODES, D-RECORD, D-METHOD-DELIVERY, D-PROFILES, D-RULES-LANG, D-CLAIMS, D-GRAPH-STATE | the same code, accepted (§ Decisions taken; D-CLAIMS redefined as the skeleton's inventory, D-GRAPH-STATE answered "in memory") |
+| D-REPO-LICENCE | settled: public, Apache-2.0 |
+| D-MIGRATION-ORDER, D-PILOT-ORDER | answered by §15, D-M0-SLICE, D-PILOT, D-EXTRAS-ORDER |
+| D-PLAN-STATE | answered by §11: the package owns the learner-state schema, the consumer the file; plans are pure functions |
+| D-BUILD-TRIGGER, D-GRAPH-VERB | answered by D-GRAPH-STATE: nothing is committed; `graph` dumps on demand (§14) |
+| D-GRAPH-ONTOLOGY, D-GRAPH-SCOPE, D-ORDER-FROM-LINKS | answered by D-GRAPH-V1: closed kinds `unit`, `gap`, `requires`; links are navigation, never edges |
+| D-GAP-UNITS | answered by §17: accepted outline items without a unit are `gap` nodes the author plan ranks |
+| D-GAP-RESOLVE | answered by §6 and §9: a resolved gap changes the next plan, never a status — derived states read only digests, evidence ids, basis and method |
+| D-ROUTE-SOURCE | answered by D-TRACKS: a route is an optional hand-declared tie-break list |
+| D-MARKER-FORM, D-CASEFOLD, D-PREREQ-FORM | answered by §4 and §5: marker ids with aliases, NFC plus case folding, prerequisites under `marker.prerequisites` inside the digest |
+| D-ANCHOR | answered for claims by D-CLAIMS (claim markers) and for headings by `[render].slug` (§4); term and rule anchors go with §9 item 2 |
+| D-EVID-ID, D-REPRO-CADENCE, D-TOL | answered by §8: bound evidence ids, E5 rerun per review as the execution of record, tolerance per output in `[execution.<id>]` |
+| D-STAMP-INPUTS | answered by the digest basis (§6); vocabulary inputs go with §9 item 2 |
+| D-STAMP-NODESET | post-pilot, §9 item 1 |
+| D-VOCAB, D-VOCAB-REOPEN, D-DOMAIN, D-RECOG, D-GATE | post-pilot, §9 item 2 |
+| D-SERIES | post-pilot, §9 item 3 |
+| D-CONNECT-GATE | post-pilot with the hub report (§9 "Also deferred"); no connectivity thresholds in v1 |
 
 ## Resume point
 
 **Written:** this consolidated design, its specification, and the ADRs 0001–0008 that record the accepted codes,
-including the disposition of the three external reviews. **Built:** nothing beyond the empty package skeleton.
+including the disposition of the four external reviews. **Built:** nothing beyond the empty package skeleton.
 **Next:** the owner accepts the specification; then the plan's M0 slice starts with its first athlos (the baseline in
 the reference).

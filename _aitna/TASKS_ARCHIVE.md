@@ -1,5 +1,6 @@
 # TASKS archive — finished backlog entries
 
+- A1 · classify archetype and language · done · recorded → `attached_archetype = "package/python"` · [detail](.akmon.toml)
 - A2 · deadline infeasibility rule · done · answered → design §11 · [detail](../docs/review/2026-12-06-project-review.md#plans-deadline)
 - A3 · integrated preparation budget · done · answered → design §11 · [detail](../docs/review/2026-12-06-project-review.md#plans-deadline)
 - A5 · canonical topological tie-break · done · answered → design §11 · [detail](../docs/review/2026-12-06-project-review.md#plans-effort)
@@ -12,3 +13,4 @@
 - A14 · evidence watch cadence · done · answered → D-FRESHNESS, ADR 0002 D05 · [detail](../docs/review/2026-12-06-project-review.md#fingerprint-and-editorial-boundary-mechanics)
 - A15 · digest generation marker · done · answered → ADR 0001 D01 · [detail](../docs/review/2026-12-06-project-review.md#fingerprint-and-editorial-boundary-mechanics)
 - A16 · stamp coverage gate · done · answered → ADR 0001 D04 · [detail](../docs/review/2026-12-06-project-review.md#fingerprint-and-editorial-boundary-mechanics)
+- C1 · pin the test runner · done · recorded → `[test].runner = "uv run pytest"` · [detail](.akmon.toml)

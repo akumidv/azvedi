@@ -43,7 +43,9 @@ Decision-ID: DEC-0004/D02 · Code: D-RUBRIC-MAP
 - **Premises:** existing units do not meet the rubric — 2 of 257 carry a self-check, 95 carry a goal-practice question
   block (§2, §5); markers are canonical ids mapped to surface text by the contract (§4).
 - **Choice:** the contract declares a marker map through which existing blocks satisfy equivalent rubric parts;
-  missing self-checks are written. The first stamp still follows an independent review of the whole unit.
+  missing self-checks are written. The optional rubric part goal practice (`marker.practice`) lets the reference's
+  goal-practice question blocks map without rewriting. The first stamp still follows an independent review of the
+  whole unit.
 - **Alternatives rejected:** (b) re-author every unit from the template — discards equivalent existing text and
   multiplies authoring cost across 257 units.
 - **Consequences:** the rubric check reads rubric parts through marker ids and aliases, not fixed headings; the
@@ -83,27 +85,36 @@ Decision-ID: DEC-0004/D04 · Code: D-EXTRAS-ORDER
   split — or stay in the reference until a second consumer needs them.
 - **Alternatives rejected:** (b) the superseded order, extras (M3) before wrappers (M4) — spends migration effort on
   consumer-specific code before the trust loop is in use.
-- **Consequences:** §15 step 6 lists extras after wrappers and the method split; plans in v1 run without the reader.
+- **Consequences:** §15 step 7 lists extras after wrappers and the method split; plans in v1 run without the reader.
 - **Reconsider if:** a second consumer needs the reader or charts before the core migration finishes.
 - **Links:** design §1, §3, §12, §15; spec: no dedicated requirement (the extras are outside the v1 specification).
 
 <a id="d05"></a>
-### D05 — The M0 slice: the shortest path to the first stamp
+### D05 — The M0 slice: first stamps at the coarsest scale, then refinement
 
 Decision-ID: DEC-0004/D05 · Code: D-M0-SLICE
 
-- **Scope:** which capabilities are built before the first stamps of the M0 pilot (D01) and which wait until after.
+- **Scope:** which capabilities are built before the first stamps of the M0 pilot (D01), which refine them before M0
+  closes, and which wait until after.
 - **Premises:** the trust loop has never run on the reference (§2); every capability built before it runs is surface
-  no stamp has exercised; the extras already move last (D04).
-- **Choice:** the first path to the first stamp is contract → digest and status → sources, cards and the evidence gate
-  → checks → review driver, packs, scope packs and the basis-mapping coverage with outline acceptance → first
-  whole-unit stamps, with the pilot run record defined first → study plan. After the first stamps: attachment and
-  wrappers, measurement adapters, the similarity port and decision adapter (including similarity-assisted coverage
-  mapping), by-date plans, extras, the version pin and shim removal.
-- **Alternatives rejected:** (b) the earlier order — attachment, the similarity adapter, measurement adapters and full
-  coverage before the first stamp — builds untested surface before the trust loop has run once.
-- **Consequences:** design §15 and the backlog order follow the slice; coverage before the first stamps is mechanical
-  basis mapping only ([0007 D01](0007-scope-and-review-independence.md#d01)); requirements of deferred capabilities
-  move to the after-stamp steps.
+  no stamp has exercised; budgets need measured numbers, which only recorded spend supplies; the extras already move
+  last (D04); the akmon rule "reach a result at the coarsest scale, then refine".
+- **Choice:** the first stamps come at the coarsest scale that can stamp: one engine, the `full` and `pre-check`
+  modes, run records, the E5 sandbox, the spend block and the skeleton pack — no budgets and no coverage command —
+  with the pilot run record defined first. Then refinement: the `change`, `evidence`, `editorial` and `upgrade` modes
+  with snapshots and the impact set; budgets with reservation and escalation, sized from the spend the first stamps
+  recorded; the outline packs, the basis-mapping coverage and outline acceptance. Then the study and author plans.
+  Refinement and plans close M0. After M0: the by-date plan, attachment and wrappers, measurement adapters, the
+  similarity port and decision adapter (including similarity-assisted coverage mapping), the method split, the
+  extras, the version pin and shim removal.
+- **Alternatives rejected:** (b) the previous slice — every review mode, budgets and coverage before the first stamp
+  — builds surface no stamp has exercised and sets budgets without measured numbers; (c) the earlier order —
+  attachment, the similarity adapter, measurement adapters and full coverage before the first stamp — builds untested
+  surface before the trust loop has run once.
+- **Consequences:** design §15 and the backlog order follow the slice; a stamped unit that changes before refinement
+  is re-reviewed in `full`; a pilot unit whose theme has no accepted outline carries a skeleton without an outline
+  item id; coverage before M0 closes is mechanical basis mapping only
+  ([0007 D01](0007-scope-and-review-independence.md#d01)); requirements of deferred capabilities move to the later
+  steps.
 - **Reconsider if:** the first stamps need a capability the slice defers.
 - **Links:** design §15; spec: see design §15.

@@ -128,7 +128,10 @@ Decision-ID: DEC-0005/D07 · Code: D-RULES-LANG
   consumer's study texts and rules.
 - **Alternatives rejected:** keep all rule files English — contradicts the material-language choice for
   consumer-owned text; translate everything to `[language].texts` — a mass rewrite with no gain for existing rules.
-- **Consequences:** the package's method texts stay English; `check` parses no natural language in rule files (§4);
+- **Consequences:** the package's method texts stay English; the label catalogue is selected by `[language].texts`
+  and catalogues are never mixed — a missing label in the selected catalogue fails `check`, and the shipped English
+  catalogue is the catalogue of English material, not a fallback (§4); `check` parses no natural language in rule
+  files (§4);
   grammar keys and enums stay ASCII while unit paths may use the user's script
   ([0008 D01](0008-identity-and-language.md#d01)).
 - **Reconsider if:** mixed-language rule sets cause agents to miss or misread rules in a consumer.

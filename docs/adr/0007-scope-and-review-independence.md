@@ -85,7 +85,10 @@ Decision-ID: DEC-0007/D03 · Code: D-OUTLINE-ACCEPT
   Until accepted, outline items are proposals: they are not gap nodes, and the author plan lists them separately.
   Accepting the outline accepts its items, not its prerequisite edges; edges are acknowledged separately
   (`--ack-edges all|<ids>`) and otherwise stay `model-proposed`
-  ([0003 D04](0003-graph-similarity-plans.md#d04)).
+  ([0003 D04](0003-graph-similarity-plans.md#d04)). `--ack-edges all` and `--ack-memory all` are expanded at
+  acceptance: the record lists every acknowledged item and edge by id, so the acknowledgement is reviewable line by
+  line. The §9 guardrail "never in a bulk pass" applies to model-written declarations, not to a human acknowledgement
+  of a list.
 - **Alternatives rejected:** (b) the orchestrator accepts and the owner only sees the report — a model would accept
   its own scope, the failure §17 exists to prevent.
 - **Consequences:** a changed outline digest voids the acceptance; skeletons cut from another outline digest are

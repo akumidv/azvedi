@@ -92,7 +92,8 @@ Decision-ID: DEC-0002/D04 · Code: D-CLAIMS
   kind can choose the kind that lets it pass.
 - **Choice:** the skeleton (`brief.md`) carries a TOML front-matter block of `[[claim]]` entries: `id` (ASCII),
   `kind` (claim kind of §8), `outcome_required`, `planned_evidence` (E1–E6), `time_sensitive`, `section` (rubric
-  marker id) and optional `depends_on` (claim ids). The article binds a citation to a claim with an ASCII marker
+  marker id), optional `depends_on` (claim ids) and, for a computed claim, `execution = "<id>"` (its
+  `[execution.<id>]` record in the contract). The article binds a citation to a claim with an ASCII marker
   `<!-- azvedi:claim <id> -->` next to it. Sources-checked rows reference `claim_id`; kind, `outcome_required` and
   `time_sensitive` come from the inventory, never from the row. The independent reviewer confirms the inventory is
   complete for the outcome (`inventory_complete`); a missing claim is a finding.
@@ -100,7 +101,8 @@ Decision-ID: DEC-0002/D04 · Code: D-CLAIMS
   fails open; (c) a mandatory separate claim register — duplicates the skeleton (the register stays optional,
   [0004 D01](0004-migration.md#d01)).
 - **Consequences:** `check` parses inventory and markers and fails an article marker with no inventory entry, an
-  outcome-required claim with no marker, or a duplicate id; `depends_on` feeds the impact set of a change review
+  outcome-required claim with no marker, a duplicate id, or a computed claim whose `execution` id is missing or
+  undeclared; `depends_on` feeds the impact set of a change review
   ([0001 D06](0001-trust-loop.md#d06)).
 - **Reconsider if:** marker upkeep becomes a dominant authoring cost.
 - **Links:** design §8, §17; spec: see design §8.
