@@ -1,11 +1,12 @@
 # Specification — azvedi v1: functional results
 
-> **Stage: proposed.** Design: [azvedi](../design/azvedi.md). Notation: akmon's specification notation —
+> **Stage: accepted.** Design: [azvedi](../design/azvedi.md). Notation: akmon's specification notation —
 > `R<n>` SHALL, scenarios GIVEN / WHEN / THEN, each with its test (`unit`, `conf`, `live`). A ground in a marker names
 > the decision code it rests on (accepted in [docs/adr/](../adr/README.md) unless the design still lists it as open),
 > or the design section where no decision code applies. The marker's last field names the plan's athlos; a requirement
 > with several athlos tags every scenario with its own (`· A17.<n>` after the test). Test paths are the
-> planned homes; none exists yet. `live M<n>` refers to the measurements of the M0 pilot, recorded in the consumer.
+> planned homes; a test exists once its step is built. `live M<n>` refers to the measurements of the M0 pilot, recorded
+> in the consumer.
 > `tests/parity/` holds synthetic fixtures shaped like the reference (its layouts, markers and status words); the same
 > tests run owner-side against the baseline captured in the reference, which stays there (D-PILOT).
 

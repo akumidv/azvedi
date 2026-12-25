@@ -1,0 +1,205 @@
+{
+ "source": "docs/routes/README.md",
+ "declared": [
+  "tea",
+  "knots"
+ ],
+ "routes": [
+  {
+   "kind": "base",
+   "name": "B1",
+   "title": "B1",
+   "exercise": "",
+   "steps": [
+    {
+     "kind": "body",
+     "theme": "tea",
+     "raw": "tea 00",
+     "section": "00",
+     "sub": null,
+     "target": "tea/questions/00_basics/README.md"
+    }
+   ]
+  },
+  {
+   "kind": "base",
+   "name": "B2",
+   "title": "B2",
+   "exercise": "",
+   "steps": [
+    {
+     "kind": "body",
+     "theme": "knots",
+     "raw": "knots 00.01–00.02",
+     "section": "00",
+     "sub": "01",
+     "target": "knots/questions/00_loops/README.md"
+    },
+    {
+     "kind": "body",
+     "theme": "knots",
+     "raw": "knots 00.01–00.02",
+     "section": "00",
+     "sub": "02",
+     "target": "knots/questions/00_loops/README.md"
+    },
+    {
+     "kind": "body",
+     "theme": "tea",
+     "raw": "tea 01",
+     "section": "01",
+     "sub": null,
+     "target": null
+    }
+   ]
+  },
+  {
+   "kind": "branch",
+   "name": "Обратный порядок",
+   "title": "Обратный порядок",
+   "exercise": "",
+   "steps": [
+    {
+     "kind": "body",
+     "theme": "tea",
+     "raw": "tea 01",
+     "section": "01",
+     "sub": null,
+     "target": "tea/questions/01_brewing/README.md"
+    },
+    {
+     "kind": "body",
+     "theme": "tea",
+     "raw": "tea 00",
+     "section": "00",
+     "sub": null,
+     "target": "tea/questions/00_basics/README.md"
+    },
+    {
+     "kind": "prereq",
+     "theme": "knots",
+     "raw": "knots 00.01",
+     "section": "00",
+     "sub": "01",
+     "target": null
+    }
+   ]
+  },
+  {
+   "kind": "role",
+   "name": "host",
+   "title": "host",
+   "exercise": "подать чай",
+   "steps": [
+    {
+     "kind": "body",
+     "theme": "tea",
+     "raw": "tea 00",
+     "section": "00",
+     "sub": null,
+     "target": null
+    },
+    {
+     "kind": "body",
+     "theme": "knots",
+     "raw": "knots 00",
+     "section": "00",
+     "sub": null,
+     "target": null
+    },
+    {
+     "kind": "body",
+     "theme": "tea",
+     "raw": "tea 01",
+     "section": "01",
+     "sub": null,
+     "target": null
+    }
+   ]
+  }
+ ],
+ "domains": [
+  {
+   "theme": "tea",
+   "title": "",
+   "on_disk": true,
+   "sections": [
+    {
+     "num": "00",
+     "slug": "00_basics",
+     "title": "00. Основы",
+     "path": "tea/questions/00_basics",
+     "doc": "tea/questions/00_basics/README.md",
+     "exists": true,
+     "written_subs": 2,
+     "subs": [],
+     "routes": [
+      "B1",
+      "Обратный порядок",
+      "host"
+     ],
+     "via": "body",
+     "rank": 0
+    },
+    {
+     "num": "01",
+     "slug": "01_brewing",
+     "title": "01. Заваривание",
+     "path": "tea/questions/01_brewing",
+     "doc": "tea/questions/01_brewing/README.md",
+     "exists": true,
+     "written_subs": 1,
+     "subs": [],
+     "routes": [
+      "B2",
+      "Обратный порядок",
+      "host"
+     ],
+     "via": "body",
+     "rank": 1
+    }
+   ]
+  },
+  {
+   "theme": "knots",
+   "title": "",
+   "on_disk": true,
+   "sections": [
+    {
+     "num": "00",
+     "slug": "00_loops",
+     "title": "00. Петли",
+     "path": "knots/questions/00_loops",
+     "doc": "knots/questions/00_loops/README.md",
+     "exists": true,
+     "written_subs": 2,
+     "subs": [
+      {
+       "sub": "01",
+       "raw": "knots 00.01",
+       "path": "knots/questions/00_loops/01_bowline",
+       "doc": "knots/questions/00_loops/01_bowline/README.md",
+       "title": "00.01 Булинь",
+       "written": true
+      },
+      {
+       "sub": "02",
+       "raw": "knots 00.02",
+       "path": "knots/questions/00_loops/02_eight",
+       "doc": "knots/questions/00_loops/02_eight/README.md",
+       "title": "00.02 Восьмёрка",
+       "written": true
+      }
+     ],
+     "routes": [
+      "B2",
+      "host"
+     ],
+     "via": "body",
+     "rank": 0
+    }
+   ]
+  }
+ ],
+ "unresolved": []
+}

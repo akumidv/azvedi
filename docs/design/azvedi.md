@@ -970,6 +970,6 @@ A15 → § 6 digest generation; A16 → § 6 stamp gate.
 ## Resume point
 
 **Written:** this consolidated design, its specification, and the ADRs 0001–0008 that record the accepted codes,
-including the disposition of the four external reviews. **Built:** nothing beyond the empty package skeleton.
-**Next:** the owner accepts the specification; then the plan's M0 slice starts with its first athlos (the baseline in
-the reference).
+including the disposition of the four external reviews. The specification is accepted. **Built:** the parity baseline
+(A17.1): the exact one in the reference, a synthetic one in `tests/parity/`. **Next:** A17.2, whose first deliverable is
+the record schemas for the owner to accept.

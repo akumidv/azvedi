@@ -13,5 +13,4 @@ and the owning role follows from that letter, so it is not a separate field. Sta
 - A4 · effort model for plans · active · effort calibration open; unit of measure set in design §11 · [detail](../docs/review/2026-12-06-project-review.md#plans-effort)
 - A8 · concept declaration syntax · deferred · design how a concept, its synonyms and its domain are written in files · [detail](../docs/design/study-graph.md#91-how-concepts-are-declared-in-files-with-synonyms-and-domains--unfinished-a8)
 - A9 · computed material verifies prose · deferred · design formulas, numbers and charts as graph members that check the text · [detail](../docs/design/study-graph.md#92-computed-material-as-graph-members-that-verify-the-text--unfinished-a9)
-- A17 · consolidated design, spec and plan · active · ADR 0001–0008 accepted; external review dispositioned; plan's M0 slice starts at A17.1 · [detail](../docs/design/azvedi.md#resume-point)
-- C2 · CI runs tests and lint · active · add a pytest and ruff job before A17.2 starts · [detail](../docs/review/2026-12-06-azvedi-v1-review-qwen4.md)
+- A17 · consolidated design, spec and plan · active · ADR 0001–0008 accepted; external review dispositioned; spec accepted; A17.1 done, next A17.2 · [detail](../docs/design/azvedi.md#resume-point)

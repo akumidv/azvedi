@@ -1,0 +1,14 @@
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      # --no-project: the locked dev group holds akmon as an editable path outside this repository,
+      # which a CI checkout does not have. The tests need only the package itself.
+      - run: uvx ruff@0.17.6 check .
+      - run: uv run --no-project --python 3.12 --with-editable . --with pytest==9.2.0 pytest

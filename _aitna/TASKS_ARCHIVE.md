@@ -14,3 +14,4 @@
 - A15 · digest generation marker · done · answered → ADR 0001 D01 · [detail](../docs/review/2026-12-06-project-review.md#fingerprint-and-editorial-boundary-mechanics)
 - A16 · stamp coverage gate · done · answered → ADR 0001 D04 · [detail](../docs/review/2026-12-06-project-review.md#fingerprint-and-editorial-boundary-mechanics)
 - C1 · pin the test runner · done · recorded → `[test].runner = "uv run pytest"` · [detail](.akmon.toml)
+- C2 · CI runs tests and lint · done · add a pytest and ruff job before A17.2 starts · [detail](../docs/review/2026-12-06-azvedi-v1-review-qwen4.md)

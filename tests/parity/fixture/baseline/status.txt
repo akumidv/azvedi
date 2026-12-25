@@ -1,0 +1,13 @@
+unit                                 kind     declared   derived               rev now   rev stamp
+-----------------------------------  -------  ---------  --------------------  --------  ---------
+knots                                тема     черновик   черновик              435387c5  —
+knots/questions/00_loops             раздел   черновик   черновик              983273de  —
+knots/questions/00_loops/01_bowline  подтема  черновик   черновик              6ec56b02  —
+tea                                  тема     черновик   черновик              d28848c9  —
+tea/questions/00_basics              раздел   черновик   черновик              b76a384f  —
+tea/questions/00_basics/01_leaf      подтема  проверено  изменено после ревью  ecff4e02  00000000
+tea/questions/00_basics/02_вода      подтема  черновик   черновик              5072be57  —
+tea/questions/01_brewing             раздел   черновик   черновик              145f0824  —
+tea/questions/01_brewing/01_time     подтема  черновик   черновик              32b21f74  —
+
+summary: изменено после ревью 1, не размечено 1, черновик 8
