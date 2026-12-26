@@ -19,7 +19,7 @@ copy = ["README.md", "brief.md"]
 independence = "cross-family"
 contaminated = "unknown"
 author = {{ engine = "pen", family = "x", assumed = true }}
-reviewer = {{ engine = "Lens", family = "y", session = "s" }}
+reviewer = {{ engine = "Lens", family = "y", session = "s", level = "verifier", model = "m1" }}
 
 [self_check]
 attempt = "a"

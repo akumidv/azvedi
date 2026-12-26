@@ -112,6 +112,9 @@
         "required": ["family", "command"],
         "properties": {
           "family": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Vendor of the model; must differ from the author's." },
+          "level": { "type": "string", "enum": ["verifier", "worker"], "description": "Strength of the engine, set by the project's owner; a stamp needs a verifier-level one. A review refuses an engine without it." },
+          "model": { "type": "string", "minLength": 1, "description": "The exact model id every run of this engine names. A review refuses an engine without it." },
+          "effort": { "type": "string", "minLength": 1, "description": "Reasoning effort passed to the adapter; empty passes nothing." },
           "command": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Adapter that runs one review step. {adapters} is azvedi's folder of adapters." }
         }
       }

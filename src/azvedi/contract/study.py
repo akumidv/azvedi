@@ -45,11 +45,14 @@ class Delegation:
 
 @dataclasses.dataclass(frozen=True)
 class Engine:
-    """A reviewing engine and the adapter command that runs it."""
+    """A reviewing engine and the adapter command that runs it; `level`, `model` and `effort` are empty when absent."""
 
     name: str
     family: str
     command: tuple[str, ...]
+    level: str = ""
+    model: str = ""
+    effort: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -130,7 +133,14 @@ def parse(raw: Mapping[str, object], source: str = FILE_NAME) -> Contract:
         delegation=delegation,
         sources=Sources(record["sources"]["manifest"], adapter_command(record["sources"]["pdf_text"])),
         engines=tuple(
-            Engine(name, engine["family"], adapter_command(engine["command"]))
+            Engine(
+                name,
+                engine["family"],
+                adapter_command(engine["command"]),
+                engine.get("level", ""),
+                engine.get("model", ""),
+                engine.get("effort", ""),
+            )
             for name, engine in record["engines"].items()
         ),
     )

@@ -86,12 +86,14 @@ class Session:
             "answer": str(answer),
             "log": str(self.work / "engine.log"),
             "session": self.id,
+            "model": self.engine.model,
+            "effort": self.engine.effort,
         }
         reply, text = self._step(request, answer)
         self.id = reply["session"]
         usage = reply.get("usage")
         spent = usage or {"input": len(prompt) // 3, "output": answer.stat().st_size // 3}
-        row = {"level": "verifier", "engine": self.engine.name, **spent}
+        row = {"level": self.engine.level, "engine": self.engine.name, **spent}
         self.calls.append({**row, "source": "reported" if usage else "estimated"})
         return text
 
@@ -122,6 +124,24 @@ class Session:
 def _shortened(text: str) -> str:
     """Keep both ends of a long failure: an adapter puts the engine's reason first, a crash ends with its own."""
     return text if len(text) <= 2 * _KEPT_OF_FAILURE else f"{text[:_KEPT_OF_FAILURE]}\n...\n{text[-_KEPT_OF_FAILURE:]}"
+
+
+def _size_line(engine: study.Engine, copy: Path) -> str:
+    """Say which engine runs, with which model and effort, and how large the review copy is."""
+    files = [path for path in copy.rglob("*") if path.is_file()]
+    kilobytes = sum(path.stat().st_size for path in files) / 1024
+    return (
+        f"{engine.name}: model {engine.model}, effort {engine.effort or 'default'}; "
+        f"review copy {len(files)} files, {kilobytes:.0f} KB"
+    )
+
+
+def _spend_line(calls: Sequence[Mapping[str, Any]]) -> str:
+    """Sum the tokens the calls spent; `estimated` when any adapter reported no usage."""
+    totals = {name: sum(call.get(name, 0) for call in calls) for name in ("input", "cached", "output")}
+    return f"spend: input {totals['input']}, cached {totals['cached']}, output {totals['output']} tokens" + (
+        " (estimated)" if any(call["source"] == "estimated" for call in calls) else ""
+    )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -169,15 +189,43 @@ def prepare(path: str, root: Path, contract: study.Contract, environ: Mapping[st
 
 
 def choose(contract: study.Contract, author_family: str, name: str) -> study.Engine:
-    """Return the named engine, or the first one of another family than the author's."""
+    """Return the named engine, or the first verifier-level engine of another family than the author's."""
     if not author_family:
         raise ValueError(f"the author's family is unknown: set `author_family` in the unit's {units.BRIEF}")
-    named = [engine for engine in contract.engines if not name or engine.name == name]
-    for engine in named:
-        if engine.family.casefold() != author_family.casefold():
+    if name:
+        engine = next((engine for engine in contract.engines if engine.name == name), None)
+        if engine is None or engine.family.casefold() == author_family.casefold():
+            raise ValueError(f"no engine {name!r} of another family than {author_family!r}")
+        _need(engine)
+        return engine
+    others = [engine for engine in contract.engines if engine.family.casefold() != author_family.casefold()]
+    for engine in others:
+        if engine.level == "verifier":
+            _need(engine)
             return engine
+    if levelless := next((engine for engine in others if not engine.level), None):
+        _need(levelless)
     known = ", ".join(f"{engine.name} ({engine.family})" for engine in contract.engines) or "none"
+    if others:
+        raise ValueError(
+            f"no verifier-level engine of another family than {author_family!r}; "
+            f"a worker-level engine runs only when named with --engine; {study.FILE_NAME} declares: {known}"
+        )
     raise ValueError(f"no engine of another family than {author_family!r}; {study.FILE_NAME} declares: {known}")
+
+
+def _need(engine: study.Engine) -> None:
+    """Refuse an engine that lacks the lines a review runs with, showing them and the table to add them to."""
+    missing = []
+    if not engine.level:
+        missing.append('level = "verifier"')
+    if not engine.model:
+        missing.append('model = "the model id"')
+    if missing:
+        raise ValueError(
+            f"engine {engine.name} cannot review: add {', '.join(missing)} "
+            f"under [engines.{engine.name}] in {study.FILE_NAME}"
+        )
 
 
 def earlier_rounds(unit: units.Unit, root: Path, contract: study.Contract) -> int:
@@ -229,6 +277,7 @@ def review(material: Material, engine: study.Engine, work: Path, tell: Callable[
     if _digest(material) != material.digest:
         raise ValueError(f"running the code changed the files of {material.unit.id}; review it again")
     _build_copy(material, outputs, contract, work / "copy")
+    tell(_size_line(engine, work / "copy"))
     session = Session(engine, work)
     method = (resources.files("azvedi") / "method" / "review.md").read_text(encoding="utf-8")
     language = f"the language with code `{contract.language}`"
@@ -257,7 +306,14 @@ def review(material: Material, engine: study.Engine, work: Path, tell: Callable[
         "independence": "cross-family",
         "contaminated": "unknown",
         "author": {"engine": "", "family": plan.author_family if plan else "", "assumed": False},
-        "reviewer": {"engine": engine.name, "family": engine.family, "session": session.id},
+        "reviewer": {
+            "engine": engine.name,
+            "family": engine.family,
+            "session": session.id,
+            "level": engine.level,
+            "model": engine.model,
+            **({"effort": engine.effort} if engine.effort else {}),
+        },
         **({"self_check": {"attempt": _hash(attempt), "revealed_after_attempt": True}} if material.answers else {}),
         "span": [{"key": key, "locator": records.WHOLE, "sha256": c.sha256} for key, c in material.copies.items()],
         "rerun": [_rerun_row(output) for output in outputs],
@@ -270,6 +326,7 @@ def review(material: Material, engine: study.Engine, work: Path, tell: Callable[
         toml.dumps(result, "The reviewer's answer; triage adds [[disposition]] rows."), encoding="utf-8"
     )
     (folder / "report.md").write_text(_report(record, result, attempt), encoding="utf-8")
+    tell(_spend_line(session.calls))
     return folder
 
 

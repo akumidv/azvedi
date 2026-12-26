@@ -15,6 +15,7 @@ from azvedi.status import declared, digest
 DRAFT, VERIFIED = "draft", "verified"
 CHANGED, BASIS_CHANGED = "changed-after-review", "digest-basis-changed"
 _POINTER = re.compile(r"`([0-9a-f]{12})`\s*·\s*`([A-Za-z0-9][A-Za-z0-9_-]*)`")
+_KINDS = {"cross-family": "reviewed by an independent model", "same-family-clean": "reviewed in a new context"}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -92,7 +93,16 @@ def _own(unit: units.Unit, found: Sequence[units.Unit], root: Path, contract: st
     if stamp is None:
         return State(DRAFT, "the line says verified, but no stamp stands behind it", "no-stamp")
     if digest.digest(unit, found, stamp.basis) != stamp.digest:
-        return State(CHANGED, f"accepted in {stamp.run}", "edited", stamp)
+        return State(CHANGED, _accepted(stamp, root, contract), "edited", stamp)
     if digest.basis(unit.kind, contract).id != stamp.basis.id:
         return State(BASIS_CHANGED, "run `azvedi restamp --basis`", "basis", stamp)
-    return State(VERIFIED, f"accepted in {stamp.run}", "", stamp)
+    return State(VERIFIED, _accepted(stamp, root, contract), "", stamp)
+
+
+def _accepted(stamp: records.Stamp, root: Path, contract: study.Contract) -> str:
+    """The note of an accepted text: the run it came from and, in words, the kind of review behind it."""
+    try:
+        kind = _KINDS.get(records.load_run(run_folder(root, contract, stamp.run)).independence, "")
+    except schema.RecordError:
+        kind = "its run record cannot be read"
+    return f"accepted in {stamp.run} · {kind}" if kind else f"accepted in {stamp.run}"

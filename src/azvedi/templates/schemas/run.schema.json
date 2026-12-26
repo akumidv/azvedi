@@ -34,10 +34,14 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["engine", "family", "session"],
+      "description": "`level`, `model` and `effort` are optional so that records of earlier versions load; the driver always writes them, and a stamp refuses a run whose reviewer has no level.",
       "properties": {
         "engine": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$" },
         "family": { "type": "string", "minLength": 1 },
-        "session": { "type": "string" }
+        "session": { "type": "string" },
+        "level": { "type": "string", "enum": ["verifier", "worker"] },
+        "model": { "type": "string", "minLength": 1 },
+        "effort": { "type": "string", "minLength": 1 }
       }
     },
     "span": {

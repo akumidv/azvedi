@@ -20,11 +20,11 @@ copy = ["README.md"]
 independence = "cross-family"
 contaminated = "unknown"
 author = {{ engine = "pen", family = "x", assumed = true }}
-reviewer = {{ engine = "Lens", family = "y", session = "s" }}
+reviewer = {{ engine = "Lens", family = "y", session = "s", level = "verifier", model = "m1" }}
 """
 
 
-def stamp_unit(root: Path, unit_id: str, run: str = "run-1") -> str:
+def stamp_unit(root: Path, unit_id: str, run: str = "run-1", independence: str = "cross-family") -> str:
     """Stamp the unit as its text is now, with a run record and a report; return the digest."""
     contract = study.load(root / "study.toml")
     found = units.discover(root, contract)
@@ -35,7 +35,9 @@ def stamp_unit(root: Path, unit_id: str, run: str = "run-1") -> str:
     folder = root / contract.runs / run
     folder.mkdir(parents=True, exist_ok=True)
     (folder / records.STAMP).write_text(records.stamp_text(stamp), encoding="utf-8")
-    record = RUN.format(run=run, unit=unit_id, digest=current, basis=rests.id)
+    record = RUN.format(run=run, unit=unit_id, digest=current, basis=rests.id).replace(
+        'independence = "cross-family"', f'independence = "{independence}"'
+    )
     (folder / records.RUN).write_text(record, encoding="utf-8")
     (folder / "report.md").write_text("The review report.\n", encoding="utf-8")
     text = unit.article.read_text(encoding="utf-8")
@@ -80,6 +82,14 @@ def test_stamp_fields(project, capsys):
     [entry] = status_json(project.root, capsys)["units"]
     assert entry["state"] == "changed-after-review" and entry["reason"] == "edited"
     assert entry["stamp"]["run"] == "run-1" and entry["stamp"]["report"] == "docs/reviews/run-1/report.md"
+
+
+def test_independence_is_pinned(project, capsys):
+    """R12.15: `status --json` keeps its form and carries the independence of the review."""
+    stamp_unit(project.root, "units/bowline", "run-2", independence="same-family-clean")
+    [entry] = status_json(project.root, capsys)["units"]
+    assert entry["stamp"]["independence"] == "same-family-clean"
+    assert entry["stamp"]["reviewer"] == "Lens"
 
 
 def test_line_without_stamp(project, capsys):

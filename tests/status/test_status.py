@@ -1,4 +1,73 @@
 from azvedi import cli
+from azvedi.contract import study, units
+from azvedi.review import records
+from azvedi.status import declared, digest
+
+RUN = """schema = 1
+id = "{run}"
+mode = "full"
+unit = "{unit}"
+digest = "{digest}"
+basis = "{basis}"
+pack = "p"
+checklist = "c"
+method = "0.1"
+check_errors = 0
+copy = ["README.md"]
+independence = "{independence}"
+contaminated = "unknown"
+author = {{ engine = "pen", family = "x", assumed = true }}
+reviewer = {{ engine = "Lens", family = "y", session = "s", level = "verifier", model = "m1" }}
+"""
+
+
+def stamp_unit(root, unit_id: str, run: str, independence: str) -> None:
+    """Stamp the unit as its text is now, with a run record and a report."""
+    contract = study.load(root / "study.toml")
+    found = units.discover(root, contract)
+    unit = next(one for one in found if one.id == unit_id)
+    rests = digest.basis(unit.kind, contract)
+    current = digest.digest(unit, found, rests)
+    stamp = records.Stamp(run=run, date="2026-12-26", digest=current, basis=rests, covered=("README.md",), evidence={})
+    folder = root / contract.runs / run
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / records.STAMP).write_text(records.stamp_text(stamp), encoding="utf-8")
+    record = RUN.format(run=run, unit=unit_id, digest=current, basis=rests.id, independence=independence)
+    (folder / records.RUN).write_text(record, encoding="utf-8")
+    (folder / "report.md").write_text("The review report.\n", encoding="utf-8")
+    text = unit.article.read_text(encoding="utf-8")
+    lines = declared.status_lines(text, contract)
+    raw = text.split("\n")[lines[0].line - 1]
+    alias = contract.markers["status"][0]
+    word = contract.status_words["verified"]
+    unit.article.write_text(text.replace(raw, f"{alias} {word} · `{current[:12]}` · `{run}`"), encoding="utf-8")
+
+
+def status_row(root, capsys, unit_id: str) -> str:
+    assert cli.main(["status", "--root", str(root)]) == 0
+    rows = capsys.readouterr().out.splitlines()
+    return next(row for row in rows if f" {unit_id} " in row or row.endswith(f" {unit_id}"))
+
+
+def test_status_shows_independence(project, capsys):
+    """R12.15: a stamped unit shows the kind of review behind it, in words, next to its present note."""
+    stamp_unit(project.root, "units/bowline", "run-cross", "cross-family")
+    row = status_row(project.root, capsys, "units/bowline")
+    assert row.startswith("verified ") and "accepted in run-cross" in row
+    assert "reviewed by an independent model" in row
+    project.write("units/loop/README.md", "# Loop\n\n**Status:** draft\n")
+    project.write("units/loop/brief.md", "")
+    stamp_unit(project.root, "units/loop", "run-clean", "same-family-clean")
+    row = status_row(project.root, capsys, "units/loop")
+    assert "reviewed in a new context" in row
+
+
+def test_status_survives_a_lost_run_record(project, capsys):
+    """A stamp stands without its run record: the unit says so and the other rows stay."""
+    stamp_unit(project.root, "units/bowline", "run-lost", "cross-family")
+    (project.root / "docs/reviews/run-lost/run.toml").unlink()
+    row = status_row(project.root, capsys, "units/bowline")
+    assert row.startswith("verified ") and "accepted in run-lost · its run record cannot be read" in row
 
 
 def test_status_words_from_catalogue(consumer, capsys):

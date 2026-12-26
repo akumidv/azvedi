@@ -144,3 +144,24 @@ Decision-ID: DEC-0007/D05 · Code: D-REVIEW-LEVELS
   narrow checks of `mixed` are written from the reference's measurement, not before it.
 - **Reconsider if:** the measurement shows that the worker-level pass adds no accepted findings to the clean-context one.
 - **Links:** design §7; spec [R12](../specs/azvedi.spec.md).
+
+<a id="d06"></a>
+### D06 — A review is split into passes, and who does a pass is decided by measurement
+
+Decision-ID: DEC-0007/D06 · Code: D-REVIEW-PASSES, D-REVIEW-MIXED
+
+- **Scope:** how the work of one review is divided between the tool and models of different levels.
+- **Premises:** the spend of a review comes from reading a large context again and again; a weak model compared quotes and
+  numbers but noticed 1 of 18 known major errors ([measurement](../measurements/review.md)).
+- **Choice:** four passes. (1) The tool runs the code, compares the numbers and checks that quotes are verbatim. (2) A
+  worker-level model finds the place in each source, copies the quote, and compares code with text; it gives no verdict.
+  (3) A verifier-level model reads the unit alone and looks for errors of reasoning. (4) A verifier-level model judges
+  from the quotes whether they support the claims. Which model takes passes 2 to 4, and whether `mixed`
+  ([D05](#d05)) is built, is decided from records in `docs/measurements/`: each names the exact model id, the effort and
+  the harness version. The measurements are made in azvedi on units of a consuming project, and their findings go back to it.
+- **Alternatives rejected:** (b) sources and code given to a worker-level model with the verdict — at 1 of 18 the major
+  errors there would pass; one full pass by a strong model — the spend; `mixed` built without a measurement.
+- **Consequences:** engines and models are named in the contract, never in the method; a wrongly chosen quote may mislead
+  pass 4, so the share of right quotes is measured before pass 2 is trusted.
+- **Reconsider if:** the logic pass over whole units finds clearly less than a full review.
+- **Links:** design §7, §16; [D05](#d05), [0002 D03](0002-evidence.md#d03).

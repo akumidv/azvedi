@@ -20,6 +20,6 @@ questions stay in the design, [azvedi.md](../design/azvedi.md) (§ Decisions tak
 - [0007 — Scope and review independence](0007-scope-and-review-independence.md): D01 scope as a verifier-level
   separate task with a package preamble · D02 review independence, same-family clean-context fallback (owner
   directive) · D03 D-OUTLINE-ACCEPT · D04 D-OUTLINE-DUAL ·
-  D05 D-REVIEW-LEVELS
+  D05 D-REVIEW-LEVELS · D06 D-REVIEW-PASSES, D-REVIEW-MIXED
 - [0008 — Identity and language](0008-identity-and-language.md): D01 D-UNIT-PATHS
 - [0009 — The local library](0009-library.md): D01 D-LIB-HOME · D02 D-LIB-KEY · D03 D-LIB-SCOPE · D04 D-LIB-PLACES

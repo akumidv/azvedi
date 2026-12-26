@@ -410,6 +410,12 @@ accept a `pre-check` run or a run inside the author's context.
   `unit tests/review/test_stamp.py::test_worker_level_run_cannot_stamp`.
 - **R12.15 — The kind is visible.** GIVEN a verified unit · WHEN `status` runs · THEN its line shows the independence of the
   review, and `status --json` carries the same value. Test: `unit tests/status/test_status.py::test_status_shows_independence`.
+- **R12.17 — Model and effort of a run.** GIVEN an engine with `model` and `effort` · WHEN `review` runs · THEN the adapter
+  gets both, the run record carries both, and an engine without `model` is refused before any model call. Test:
+  `unit tests/review/test_driver.py::test_model_and_effort_are_passed_and_recorded`.
+- **R12.18 — Size and spend.** GIVEN a review · WHEN it runs · THEN before the first model call it prints the engine, the
+  model, the effort and the size of the review copy, and at the end the input, cached and output tokens, marked as
+  estimated when the adapter reported none. Test: `unit tests/review/test_driver.py::test_size_and_spend_are_printed`.
 - **R12.16 — Mixed review.** GIVEN a `same-family-clean` run and a worker-level cross-family run on one digest · WHEN `stamp`
   is given both · THEN the stamp is `mixed`; different digests, or an unsettled `contradicts` of the worker-level run,
   are refused. Test: `unit tests/review/test_stamp.py::test_mixed_needs_two_runs_on_one_digest`.

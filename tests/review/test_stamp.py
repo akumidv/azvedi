@@ -114,6 +114,24 @@ def test_findings_need_triage(reviewed, capsys, finding, disposition, reason):
     assert reason in printed
 
 
+def test_worker_level_run_cannot_stamp(reviewed, capsys):
+    """R12.14: a worker-level run never stamps; the refusal names the engine and its level."""
+    reviewed.edit_run('level = "verifier"', 'level = "worker"')
+    code, printed = stamp(reviewed, capsys)
+    assert code == 1
+    assert "worker-level" in printed and "Lens" in printed
+    assert not (reviewed.root / reviewed.folder / "stamp.toml").exists()
+
+
+def test_run_without_reviewer_level_cannot_stamp(reviewed, capsys):
+    """R12.14: a run record without a reviewer's level never stamps."""
+    reviewed.edit_run(', level = "verifier", model = "m1"', "")
+    code, printed = stamp(reviewed, capsys)
+    assert code == 1
+    assert "Lens" in printed and "level" in printed
+    assert not (reviewed.root / reviewed.folder / "stamp.toml").exists()
+
+
 def test_refuse_on_digest_mismatch(reviewed, capsys):
     reviewed.edit_article("It holds.", "It may hold.")
     code, printed = stamp(reviewed, capsys)

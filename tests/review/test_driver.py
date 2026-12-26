@@ -18,11 +18,16 @@ state = pathlib.Path(__file__).with_name("state.json")
 steps = json.loads(state.read_text()) if state.exists() else []
 copy = pathlib.Path(request["copy"])
 files = sorted(str(p.relative_to(copy)) for p in copy.rglob("*") if p.is_file())
-steps.append({"files": files, "prompt": request["prompt"], "session": request["session"]})
+row = {"files": files, "prompt": request["prompt"], "session": request["session"],
+       "model": request.get("model"), "effort": request.get("effort")}
+steps.append(row)
 state.write_text(json.dumps(steps))
 answers = json.loads(pathlib.Path(__file__).with_name("answers.json").read_text())
 pathlib.Path(request["answer"]).write_text(answers[len(steps) - 1])
-print(json.dumps({"session": "s1", "usage": {"input": 10, "cached": 4, "output": 2}}))
+reply = {"session": "s1"}
+if not pathlib.Path(__file__).with_name("nouse").exists():
+    reply["usage"] = {"input": 10, "cached": 4, "output": 2}
+print(json.dumps(reply))
 """
 RESULT = {
     "schema": 1,
@@ -48,7 +53,8 @@ def desk(reviewed, tmp_path_factory):
     (tools / "engine.py").write_text(ADAPTER, encoding="utf-8")
     command = json.dumps([sys.executable, str(tools / "engine.py")])
     study = (project.root / "study.toml").read_text(encoding="utf-8")
-    project.write("study.toml", f'{study}\n[engines.lens]\nfamily = "y"\ncommand = {command}\n')
+    engine = f'[engines.lens]\nfamily = "y"\nlevel = "verifier"\nmodel = "m1"\ncommand = {command}\n'
+    project.write("study.toml", f"{study}\n{engine}")
     project.edit("units/bowline/README.md", "It holds.", "It holds `web:knots`.")
     project.edit("units/bowline/README.md", "A line.", "A line takes 2.5. <!-- azvedi:claim strength -->")
     project.edit("units/bowline/brief.md", "python load.py", f"{sys.executable} units/bowline/load.py")
@@ -84,6 +90,88 @@ def test_review_then_stamp(desk, capsys):
     assert "solution.md" not in run.copied
     assert "I loop it." in (folder / "report.md").read_text(encoding="utf-8")
     assert cli.main(["stamp", "bowline-1", "--root", str(desk.root)]) == 0, capsys.readouterr().err
+
+
+def add_engine(project, name: str, family: str, lines: str) -> None:
+    text = (project.root / "study.toml").read_text(encoding="utf-8")
+    project.write("study.toml", f'{text}\n[engines.{name}]\nfamily = "{family}"\n{lines}')
+
+
+def test_engine_level_decides_who_reviews(desk, capsys):
+    """R12.13: without --engine the verifier-level engine of another family runs, in the order of the contract."""
+    command = json.dumps([sys.executable, str(desk.tools / "engine.py")])
+    add_engine(desk, "worker", "z", f'level = "worker"\nmodel = "w1"\ncommand = {command}\n')
+    add_engine(desk, "nolevel", "w", f'model = "n1"\ncommand = {command}\n')
+    code, printed = review(desk, capsys)
+    assert code == 0, printed
+    run = tomllib.loads((desk.root / "docs/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
+    assert run["reviewer"]["engine"] == "lens"  # the verifier-level one, not the worker or the levelless one
+
+
+def test_worker_engine_runs_only_when_named(desk, capsys):
+    """R12.13: a worker-level engine runs only when named; its report is kept and gives no stamp."""
+    command = json.dumps([sys.executable, str(desk.tools / "engine.py")])
+    base = (desk.root / "study.toml").read_text(encoding="utf-8").split("\n[engines.lens]")[0]
+    worker = f'[engines.worker]\nfamily = "y"\nlevel = "worker"\nmodel = "w1"\ncommand = {command}\n'
+    desk.write("study.toml", f"{base}\n{worker}")
+    code, printed = review(desk, capsys, "--engine", "worker")
+    assert code == 0, printed
+    assert "its report is kept and gives no stamp" in printed
+    assert "azvedi stamp" not in printed  # the closing hint does not advise a stamp
+    run = tomllib.loads((desk.root / "docs/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
+    assert run["reviewer"]["level"] == "worker"
+    code, printed = review(desk, capsys)  # without --engine the worker is not chosen
+    assert code == 2 and "only when named" in printed
+    assert not (desk.root / "docs/reviews/bowline-2").exists()
+
+
+def test_engine_without_level_refused_with_the_line_to_add(desk, capsys):
+    """R12.13: an engine without a level is refused before any model call; the message shows the line to add."""
+    command = json.dumps([sys.executable, str(desk.tools / "engine.py")])
+    add_engine(desk, "nolevel", "w", f'model = "n1"\ncommand = {command}\n')
+    code, printed = review(desk, capsys, "--engine", "nolevel")
+    assert code == 2
+    assert 'level = "verifier"' in printed and "[engines.nolevel]" in printed
+    assert not (desk.tools / "state.json").exists()  # no model call
+
+
+def test_engine_without_model_refused(desk, capsys):
+    """R12.17: an engine without a model is refused before any model call."""
+    command = json.dumps([sys.executable, str(desk.tools / "engine.py")])
+    add_engine(desk, "nomodel", "w", f'level = "verifier"\ncommand = {command}\n')
+    code, printed = review(desk, capsys, "--engine", "nomodel")
+    assert code == 2
+    assert "model" in printed and "[engines.nomodel]" in printed
+    assert not (desk.tools / "state.json").exists()
+
+
+def test_model_and_effort_are_passed_and_recorded(desk, capsys):
+    """R12.17: the adapter gets model and effort; the run record carries both."""
+    desk.edit("study.toml", 'model = "m1"', 'model = "m1"\neffort = "medium"')
+    code, printed = review(desk, capsys)
+    assert code == 0, printed
+    assert [(row["model"], row["effort"]) for row in desk.steps()] == [("m1", "medium")] * 2
+    run = tomllib.loads((desk.root / "docs/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
+    assert (run["reviewer"]["model"], run["reviewer"]["effort"]) == ("m1", "medium")
+
+
+def test_size_and_spend_are_printed(desk, capsys):
+    """R12.18: before the first call the engine, model, effort and copy size; at the end the token sums."""
+    desk.edit("study.toml", 'model = "m1"', 'model = "m1"\neffort = "medium"')
+    code, printed = review(desk, capsys)
+    assert code == 0, printed
+    for part in ("lens", "m1", "medium", "files", "KB"):
+        assert part in printed
+    assert "input 20" in printed and "cached 8" in printed and "output 4" in printed
+    assert "estimated" not in printed  # the adapter reported its usage
+
+
+def test_spend_marked_estimated_when_adapter_reports_none(desk, capsys):
+    """R12.18: the sums are marked estimated when the adapter reported no usage."""
+    (desk.tools / "nouse").write_text("", encoding="utf-8")
+    code, printed = review(desk, capsys)
+    assert code == 0, printed
+    assert "spend:" in printed and "estimated" in printed
 
 
 def test_findings_recorded_and_next_number(desk, capsys):
@@ -192,7 +280,8 @@ def test_failed_engine_is_not_replaced(desk, capsys):
     study = study.replace(
         json.dumps([sys.executable, str(desk.tools / "engine.py")]), json.dumps([sys.executable, str(broken)])
     )
-    study += f'\n[engines.other]\nfamily = "z"\ncommand = {json.dumps([sys.executable, str(other)])}\n'
+    other_command = json.dumps([sys.executable, str(other)])
+    study += f'\n[engines.other]\nfamily = "z"\nlevel = "verifier"\nmodel = "o1"\ncommand = {other_command}\n'
     desk.write("study.toml", study)
     before = (desk.root / "units/bowline/README.md").read_bytes()
     for options in ([], ["--engine", "lens"]):  # chosen by the driver, and named

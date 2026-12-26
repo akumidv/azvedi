@@ -149,6 +149,9 @@ def _review(root: Path, contract: study.Contract, args: argparse.Namespace) -> i
     material = driver.prepare(args.unit, root, contract)
     author_family = material.plan.author_family if material.plan else ""
     engine = driver.choose(contract, author_family, args.engine)
+    worker = engine.level == "worker"
+    if worker:
+        print(f"engine {engine.name} is worker-level: its report is kept and gives no stamp", flush=True)
     if rounds := driver.earlier_rounds(material.unit, root, contract):
         print(driver.round_note(rounds, contract.max_rounds), flush=True)
     work = Path(tempfile.mkdtemp(prefix="azvedi-review-"))
@@ -156,7 +159,10 @@ def _review(root: Path, contract: study.Contract, args: argparse.Namespace) -> i
     folder = driver.review(material, engine, work, lambda text: print(text, flush=True))
     shutil.rmtree(work)
     print(f"review {(folder / 'report.md').relative_to(root)}")
-    print(f"next: decide on the findings in {records.RESULT}, then `azvedi stamp {folder.name}`")
+    hint = f"next: decide on the findings in {records.RESULT}"
+    if not worker:
+        hint += f", then `azvedi stamp {folder.name}`"
+    print(hint)
     return 0
 
 

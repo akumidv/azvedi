@@ -54,6 +54,10 @@ def _run(run: records.Run, current: str) -> Iterator[str]:
         yield f"(1) a `{run.mode}` run cannot stamp; expected {' or '.join(STAMPING_MODES)}"
     if run.digest != current:
         yield f"(2) the review saw digest {run.digest[:12]}, the text now has {current[:12]}"
+    if run.reviewer_level == "worker":
+        yield f"(3) the worker-level reviewer {run.reviewer!r} never stamps"
+    elif run.reviewer_level != "verifier":
+        yield f"(3) the reviewer {run.reviewer!r} has no level in the run record; a run without a level never stamps"
     is_same_family = run.author_family.casefold() == run.reviewer_family.casefold()
     if is_same_family and run.independence == "cross-family":
         yield f"(3) the run says cross-family, but author and reviewer are both {run.author_family!r}"

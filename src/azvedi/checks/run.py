@@ -80,6 +80,11 @@ def run(
         for name in ("status", *articles.REQUIRED_PARTS)
         if name not in contract.markers
     ]
+    findings += [
+        Finding(study.FILE_NAME, 0, f"engine {engine.name} lacks {' and '.join(missing)}", is_note=True)
+        for engine in contract.engines
+        if (missing := [word for word, value in (("level", engine.level), ("model", engine.model)) if not value])
+    ]
     scope = articles.Scope(root, known, contract.aliases)
     tally = Tally(say=say)
     for unit in chosen:

@@ -42,3 +42,26 @@ def test_every_problem_is_listed():
 
 def test_language_without_catalogue_gets_no_english_markers():
     assert study.parse({**MINIMAL, "language": {"texts": "ru"}}).markers == {}
+
+
+def test_engine_carries_level_model_and_effort():
+    engines = {"lens": {"family": "y", "level": "verifier", "model": "m1", "effort": "medium", "command": ["run"]}}
+    (engine,) = study.parse({**MINIMAL, "engines": engines}).engines
+    assert (engine.name, engine.family, engine.level, engine.model, engine.effort) == (
+        "lens",
+        "y",
+        "verifier",
+        "m1",
+        "medium",
+    )
+
+
+def test_engine_level_model_effort_are_empty_when_absent():
+    (engine,) = study.parse({**MINIMAL, "engines": {"lens": {"family": "y", "command": ["run"]}}}).engines
+    assert (engine.level, engine.model, engine.effort) == ("", "", "")
+
+
+def test_engine_with_a_foreign_level_refused():
+    engines = {"lens": {"family": "y", "level": "strong", "command": ["run"]}}
+    with pytest.raises(schema.RecordError, match="level"):
+        study.parse({**MINIMAL, "engines": engines})

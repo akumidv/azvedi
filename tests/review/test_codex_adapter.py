@@ -62,3 +62,49 @@ def test_the_event_message_is_not_cut(tmp_path, monkeypatch):
 def test_stderr_without_an_event_is_shown(tmp_path, monkeypatch):
     done = run_adapter(tmp_path, monkeypatch, "not an event", "the only reason")
     assert done.stderr.strip() == "the only reason"
+
+
+def run_recording(tmp_path, monkeypatch, session: str, model: str = "gpt-x", effort: str = "medium") -> list[str]:
+    """Run the adapter against a fake `codex` that records its arguments; return them."""
+    bin_folder = tmp_path / "bin"
+    bin_folder.mkdir()
+    codex = bin_folder / "codex"
+    argv = tmp_path / "argv.json"
+    script = (
+        f"#!{sys.executable}\nimport json, sys\n"
+        f"json.dump(sys.argv[1:], open({str(argv)!r}, 'w'))\n"
+        "print(json.dumps({'thread_id': 't1'}))\n"
+    )
+    codex.write_text(script, encoding="utf-8")
+    codex.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_folder) + os.pathsep + os.environ["PATH"])
+    work = tmp_path / "work"
+    work.mkdir()
+    request = {
+        "prompt": "p",
+        "copy": str(work),
+        "answer": str(work / "a.md"),
+        "log": str(work / "log"),
+        "session": session,
+        "model": model,
+        "effort": effort,
+    }
+    done = subprocess.run(
+        [sys.executable, str(ADAPTER)], input=json.dumps(request), capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    return json.loads(argv.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("session", ["", "old-session"])  # a new session and a resumed one
+def test_model_and_effort_reach_codex(tmp_path, monkeypatch, session):
+    """R12.17: the adapter passes model and effort as -m MODEL and --effort EFFORT."""
+    argv = run_recording(tmp_path, monkeypatch, session)
+    assert argv[argv.index("-m") + 1] == "gpt-x"
+    assert argv[argv.index("--effort") + 1] == "medium"
+
+
+def test_empty_model_and_effort_pass_nothing(tmp_path, monkeypatch):
+    """An empty model or effort passes nothing to the command."""
+    argv = run_recording(tmp_path, monkeypatch, "", model="", effort="")
+    assert "-m" not in argv and "--effort" not in argv

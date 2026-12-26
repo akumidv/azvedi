@@ -1,9 +1,10 @@
 """Run one review step in the Codex CLI. Extra command-line arguments go to `codex exec`.
 
 Standard input holds a JSON request: `prompt` (text), `copy` (folder the engine works in), `answer` (file for its last
-message), `log` (file for its events), `session` (empty for a new one). Standard output gets a JSON reply: `session` and
-`usage` with `input`, `cached` and `output` tokens. Shown capabilities: a fresh process, the copy as working folder, a
-session id, usage. There is no complete log of what was read.
+message), `log` (file for its events), `session` (empty for a new one), `model` and `effort` (each empty when the
+engine names none; they reach `codex exec` as `-m MODEL` and `--effort EFFORT`). Standard output gets
+a JSON reply: `session` and `usage` with `input`, `cached` and `output` tokens. Shown capabilities: a fresh process, the
+copy as working folder, a session id, usage. There is no complete log of what was read.
 """
 
 import json
@@ -21,10 +22,15 @@ def main() -> int:
     """Run Codex read-only in the copy and report the session and its tokens."""
     request = json.load(sys.stdin)
     shared = ["--skip-git-repo-check", "--json", "-o", request["answer"], *sys.argv[1:], "-"]
+    model = []
+    if request.get("model"):
+        model += ["-m", request["model"]]
+    if request.get("effort"):
+        model += ["--effort", request["effort"]]
     if request["session"]:
-        command = ["codex", "exec", "resume", request["session"], "-c", 'sandbox_mode="read-only"', *shared]
+        command = ["codex", "exec", "resume", request["session"], "-c", 'sandbox_mode="read-only"', *model, *shared]
     else:
-        command = ["codex", "exec", "-C", request["copy"], "-s", "read-only", *shared]
+        command = ["codex", "exec", "-C", request["copy"], "-s", "read-only", *model, *shared]
     done = subprocess.run(
         command, input=request["prompt"], capture_output=True, text=True, cwd=request["copy"], check=False
     )

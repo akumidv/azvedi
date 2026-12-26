@@ -45,6 +45,9 @@ class Run:
     spans: frozenset[tuple[str, str]]
     has_attempt_before_reveal: bool
     reruns: tuple[Rerun, ...]
+    reviewer_level: str = ""
+    reviewer_model: str = ""
+    reviewer_effort: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -123,6 +126,9 @@ def load_run(folder: Path) -> Run:
         author_family=record["author"]["family"],
         reviewer=record["reviewer"]["engine"],
         reviewer_family=record["reviewer"]["family"],
+        reviewer_level=record["reviewer"].get("level", ""),
+        reviewer_model=record["reviewer"].get("model", ""),
+        reviewer_effort=record["reviewer"].get("effort", ""),
         spans=frozenset((span["key"], span["locator"]) for span in record["span"]),
         has_attempt_before_reveal=record.get("self_check", {}).get("revealed_after_attempt", False),
         reruns=tuple(

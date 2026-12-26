@@ -15,3 +15,13 @@ mode = "remind"            # off | remind | enforce: the hook holds the main ses
 # author = "..."           # the agent or model for writing units (the author level)
 # remind_kb = 60           # reading since the last delegation: one reminder
 # ask_kb = 160             # then a request to confirm; must be larger than remind_kb
+
+# Reviewing engines for `azvedi review`; the owner sets each one's level, azvedi never guesses it:
+# a stamp needs a verifier-level engine of another family; a worker-level engine runs only when
+# named with --engine, its report is kept and gives no stamp.
+# [engines.example]
+# family = "the-vendor"            # vendor of the model; must differ from author_family of the unit's brief.md
+# level = "verifier"               # verifier | worker
+# model = "the-exact-model-id"     # every run of this engine names it
+# effort = "medium"                # optional reasoning effort; empty passes nothing to the adapter
+# command = ["{adapters}/codex.py"]  # the adapter that runs one review step
