@@ -42,10 +42,40 @@
         }
       }
     },
+    "impact_bounded": { "type": "boolean", "description": "A change run only: false when a full review is needed." },
+    "hunk": {
+      "type": "array",
+      "default": [],
+      "description": "A change run only: one row per hunk of the pack; `finding` is required with outcome `finding`.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "outcome"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^H[0-9]+$" },
+          "outcome": { "enum": ["accepted", "finding"] },
+          "finding": { "type": "string", "description": "A finding id of this answer, or a P-id of an earlier finding." }
+        }
+      }
+    },
+    "previous": {
+      "type": "array",
+      "default": [],
+      "description": "A change run only: one row per P-id of the pack; no answer on a rejected or deferred one keeps it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "outcome"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^P[0-9]+$" },
+          "outcome": { "enum": ["resolved", "open", "obsolete"] }
+        }
+      }
+    },
     "disposition": {
       "type": "array",
       "default": [],
-      "description": "The triage of findings.",
+      "description": "The triage of findings; `finding = \"P1\"` is a new decision on an earlier finding.",
       "items": {
         "type": "object",
         "additionalProperties": false,

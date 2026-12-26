@@ -6,7 +6,10 @@ stopping.
 1. **Decide on every finding** before changing the text: accept it, or reject it with a reason. The one who decides is not
    the agent that wrote the unit.
 2. **Fix by narrowing.** Correct or remove what is wrong. Add a new fact only when the finding asks for it, with its source.
-3. **Have the changes checked again.** One round is one repeated check with the fixes that follow it.
+3. **Have the changes checked again.** One round is one repeated check with the fixes that follow it:
+   `azvedi review <unit> --mode change` reviews only what changed since the base run or the stamp; when the reviewer
+   answers that the impact is not bounded, run `--mode full`. Decisions on the earlier findings it lists go under
+   their P-ids (`[[disposition]] finding = "P1"`).
 4. **Stop after three rounds** (`review.max_rounds` in `study.toml`; a project may set another number). What is left then:
    - *A wrong fact, an unsupported required claim or any `blocking` finding* is never waived. Remove or narrow the statement; if
      the unit loses its outcome without it, the unit stays a draft and the owner decides ([questions.md](questions.md)).

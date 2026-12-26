@@ -194,8 +194,13 @@ shows the reviewer's attempt recorded before the answer was served (R12); (10) i
 hunk has a disposition, the impact set was in the pack and the reviewer answered `impact_bounded = yes`.
 A chain SHALL start with a `full` run or a stamped one, and each change run's base digest SHALL equal the digest reviewed
 by the run before it. Conditions 1, 3, 4, 9 and 10 SHALL hold for every run of the chain, whose independence is the lowest
-in it; conditions 5 to 8 are judged on the whole: a claim takes its row and rerun from the latest run that has one, and
-`fixed` is proven by a later run that does not report the finding again.
+in it; conditions 5 to 8 are judged on the whole: a claim takes its row and rerun from the latest run that has one, but a
+claim in the impact set of a run takes no row from before that run. `fixed` is proven only by a later run of the chain
+that says so: a change run SHALL give the reviewer every unsettled earlier finding under an id of its own, and the reviewer
+answers `resolved`, `open` or `obsolete` (what it speaks of is gone). Silence proves nothing. The latest disposition of an
+earlier finding counts, and a blocking one is settled only by `resolved` or `obsolete`.
+A stamp in the data file counts only when the chain starts with it: a later `full` run stands on its own. An earlier run
+without an attempt meets condition 9 when the unit had no answer file then.
 `coverage_confirmed` SHALL be reported, not gated. `stamp` SHALL record date, unit id, generation, digest,
 basis hash, covered paths, run id, pack digest, independence, author and reviewer engine and family, base digest,
 evidence ids per claim and method version; every run SHALL store the normalised covered content it reviewed as a
@@ -209,7 +214,7 @@ no review file, or whose digits differ from the recorded digest, is no stamp.
   refuses naming the finding. Test: `unit tests/review/test_stamp.py::test_refuse_untriaged_major` · A17.3.
 - **R6.3 — Hunk dispositions.** GIVEN a change run whose tool-computed hunks include one without a disposition · WHEN
   `stamp` runs · THEN it refuses naming the hunk. Test:
-  `unit tests/review/test_stamp.py::test_refuse_hunk_without_disposition` · A17.18.
+  `unit tests/review/test_stamp.py::test_refuse_hunk_without_disposition` · A17.5.
 - **R6.4 — Record fields.** GIVEN an accepted run · WHEN `stamp` runs · THEN the stamp record carries every listed
   field, including run id, pack digest, basis hash, independence and both engines and families, and the snapshot
   addressed by the digest is stored. Test: `unit tests/review/test_stamp.py::test_stamp_record_complete` · A17.3.
@@ -237,7 +242,7 @@ no review file, or whose digits differ from the recorded digest, is no stamp.
   A17.3.
 - **R6.13 — Impact not bounded.** GIVEN a change run whose result answers `impact_bounded = no` · WHEN `stamp` runs ·
   THEN it refuses and names a `full` review as required. Test:
-  `unit tests/review/test_stamp.py::test_refuse_unbounded_impact` · A17.18.
+  `unit tests/review/test_stamp.py::test_refuse_unbounded_impact` · A17.5.
 - **R6.14 — Editorial batch element off base.** GIVEN an editorial run whose `run.toml` lists two
   `(unit id, base, target)` elements, and one unit whose stamped digest differs from its element's base · WHEN
   `restamp --editorial` runs · THEN it refuses only that unit, naming condition 2 and both digests, and rebinds the
@@ -260,6 +265,12 @@ no review file, or whose digits differ from the recorded digest, is no stamp.
 - **R6.20 — Independence of a chain.** GIVEN a `cross-family` full run followed by a `same-family-clean` change run ·
   WHEN `stamp` runs · THEN the stamp records `same-family-clean`. Test:
   `unit tests/review/test_stamp.py::test_chain_takes_lowest_independence` · A17.5.
+- **R6.21 — Silence about a fixed finding.** GIVEN a major finding marked `fixed` and a change run whose result has no
+  answer on it, and separately one that answers `open` · WHEN `stamp` runs · THEN both are refused naming the finding and
+  the run that made it. Test: `unit tests/review/test_stamp.py::test_fixed_finding_needs_an_answer` · A17.5.
+- **R6.22 — Affected claim without a new row.** GIVEN a change run whose impact set holds a required claim and whose result
+  has no row for it, while the run before has one · WHEN `stamp` runs · THEN it refuses naming the claim; an unaffected
+  claim keeps its earlier row. Test: `unit tests/review/test_stamp.py::test_affected_claim_needs_a_new_row` · A17.5.
 
 ### R7 — Editorial and basis restamps are bounded · ADDED (D-EDITORIAL (a), D-DIGEST (a), amended) · A17.3, A17.18
 
@@ -427,6 +438,10 @@ accept a `pre-check` run or a run inside the author's context.
 - **R12.17 — Model and effort of a run.** GIVEN an engine with `model` and `effort` · WHEN `review` runs · THEN the adapter
   gets both, the run record carries both, and an engine without `model` is refused before any model call. Test:
   `unit tests/review/test_driver.py::test_model_and_effort_are_passed_and_recorded`.
+- **R12.19 — Effort by the kind of review.** GIVEN an engine with `effort = "high"` and `effort_by_mode = { change = "medium" }`
+  · WHEN a `full` and a `change` review run · THEN the adapter gets `high` and `medium`, and each run records the effort it
+  used; a mode that is not named takes `effort`. Test:
+  `unit tests/review/test_driver.py::test_effort_depends_on_the_mode`.
 - **R12.18 — Size and spend.** GIVEN a review · WHEN it runs · THEN before the first model call it prints the engine, the
   model, the effort and the size of the review copy, and at the end the input, cached and output tokens, marked as
   estimated when the adapter reported none. Test: `unit tests/review/test_driver.py::test_size_and_spend_are_printed`.
@@ -832,7 +847,7 @@ digest.
 `pack` SHALL assemble every model input deterministically with stable parts first and list uncarded claims; it SHALL
 build the requested mode (`full`, `change`, `evidence`, `upgrade`, `editorial`, `pre-check`), a `change` pack holding
 the base snapshot, tool-computed hunks over normalised content, the tool-computed impact set and the previous findings
-and dispositions extracted verbatim, and a `pre-check` pack holding the unit's files, its skeleton and claim inventory,
+and dispositions extracted verbatim (in a unit with an answer file, its hunks and every earlier finding only after the attempt), and a `pre-check` pack holding the unit's files, its skeleton and claim inventory,
 the tool results with every check warning and only the checklist's mechanical part; it SHALL refuse a pack for a
 stamped digest only in `full` or `change` mode at the same or lower independence with no new signal — a new signal
 being a changed method or checklist digest, a changed bound evidence id, a finding the owner opened against the
@@ -849,7 +864,7 @@ refuse an outcome-required row whose `access` is below the D-CARDS minimum for i
   A17.5.
 - **R24.4 — Change scope.** GIVEN a reviewed unit, stamped or not, with a base snapshot and one edited section · WHEN a `change` pack is
   built · THEN it holds the tool-computed hunks, the impact set, the previous findings and dispositions verbatim and the
-  cards of affected claims only. Test: `unit tests/review/test_pack.py::test_change_pack_scoped` · A17.18.
+  cards of affected claims only. Test: `unit tests/review/test_pack.py::test_change_pack_scoped` · A17.5.
 - **R24.5 — No re-review at the same independence.** GIVEN a unit whose current digest is stamped `cross-family` · WHEN
   a `full` pack at `cross-family` is requested with no new signal · THEN it is refused as already verified. Test:
   `unit tests/review/test_pack.py::test_stamped_digest_not_repacked` · A17.5.
@@ -864,10 +879,10 @@ refuse an outcome-required row whose `access` is below the D-CARDS minimum for i
   `unit tests/review/test_pack.py::test_evidence_pack_scoped` · A17.18.
 - **R24.9 — Impact through `depends_on`.** GIVEN a change to premise claim P and an unchanged claim C with
   `depends_on = [P]` · WHEN the `change` pack is built · THEN its impact set holds C and the outcome, example and
-  self-check sections. Test: `unit tests/review/test_pack.py::test_impact_set_follows_depends_on` · A17.18.
+  self-check sections. Test: `unit tests/review/test_pack.py::test_impact_set_follows_depends_on` · A17.5.
 - **R24.10 — No base snapshot.** GIVEN a changed unit none of whose runs stored a snapshot · WHEN a `change` pack
   is requested · THEN it is refused naming `full` as the required mode. Test:
-  `unit tests/review/test_pack.py::test_change_without_snapshot_refused` · A17.18.
+  `unit tests/review/test_pack.py::test_change_without_snapshot_refused` · A17.5.
 - **R24.11 — Changed checklist is a new signal.** GIVEN a unit whose current digest is stamped `cross-family` and an
   installed method whose checklist digest differs from the one the stamp's run recorded · WHEN a `full` pack at
   `cross-family` is requested · THEN it is built, not refused. Test:
@@ -876,6 +891,15 @@ refuse an outcome-required row whose `access` is below the D-CARDS minimum for i
   the unit's files, its skeleton and claim inventory, the tool results with both warnings and only the checklist's
   mechanical part, and `stamp` refuses a run made from it. Test:
   `unit tests/review/test_pack.py::test_precheck_pack_contents` · A17.5.
+- **R24.13 — Changed answer stays hidden.** GIVEN a base run and an edited `solution.md` · WHEN a `change` review runs · THEN
+  no file the reviewer sees before its attempt holds the edit or names its text, and the hunk is served after the attempt.
+  Test: `unit tests/review/test_pack.py::test_answer_hunk_served_after_attempt` · A17.5.
+- **R24.14 — Base text from git.** GIVEN a stamped unit whose run folder is gone and whose accepted text is in an earlier
+  commit · WHEN a `change` review runs · THEN the base is that text, found by its digest, and the working tree and the
+  index are untouched. Test: `unit tests/review/test_pack.py::test_base_text_from_git` · A17.5.
+- **R24.15 — Text that did not change.** GIVEN a unit whose digest is the one of its latest run · WHEN a `change` review is
+  requested · THEN it is refused before any model call. Test:
+  `unit tests/review/test_pack.py::test_change_of_unchanged_text_refused` · A17.5.
 
 ### R25 — Escalation is on signal and budgets are reserved · ADDED (ADR 0006 D03, amended) · A17.5, A17.18
 
@@ -1392,6 +1416,9 @@ unit or of another one in the same folder; any other TOML file stays covered. Ru
   `unit tests/review/test_review_file.py::test_remarks_are_kept`.
 - **R41.6 — Carried to the next stamp.** GIVEN a stamped unit with kept remarks · WHEN a later run is stamped · THEN the new file
   still lists them. Test: `unit tests/review/test_review_file.py::test_remarks_are_carried_over`.
+- **R41.11 — Obsolete remark.** GIVEN a stamped unit with two kept remarks and a change run that answers `obsolete` on one ·
+  WHEN that run is stamped · THEN the new file keeps only the other. Test:
+  `unit tests/review/test_review_file.py::test_obsolete_remark_is_dropped` · A17.5.
 - **R41.9 — Other tables.** GIVEN a data file with a top-level table besides `[review]` · WHEN `stamp` and `restamp --basis` run, and
   when that table changes · THEN its values stay, and the unit stays `verified` with `check` green. Test:
   `unit tests/review/test_review_file.py::test_other_tables_are_kept`.
@@ -1407,7 +1434,7 @@ unit or of another one in the same folder; any other TOML file stays covered. Ru
 | A17.2 contract, markers, discovery, work levels, machine-record schemas (first deliverable, owner-accepted) | R1, R2, R3, R22.1, R22.2 |
 | A17.3 digest, status, stamp, restamp, stamp gate | R4, R6.1, R6.2, R5.1–R5.10, R6.4–R6.12, R6.15–R6.17, R7.1–R7.5 |
 | A17.4 sources, manifest, claim inventory, quote cards, evidence gate, freshness | R8, R9, R10, R23.1–R23.4, R23.6–R23.10, R27.1, R29, R32.1–R32.5 |
-| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.18–R6.20 |
+| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15 |
 | A17.6 mechanical checks | R5.11, R13 |
 | A17.7 reference adoption through shims and first stamps | R21.2–R21.5 |
 | A17.8 graph, study, author and revision plans | R14, R15, R16, R21.6, R28.1–R28.3, R32.6 |
@@ -1420,7 +1447,7 @@ unit or of another one in the same folder; any other TOML file stays covered. Ru
 | A17.15 version pin with a synthetic consumer | R19.3 (rerun on the pinned wheel) |
 | A17.16 shim removal in the reference | R21.2 retired |
 | A17.17 outline packs and two-pass merge, basis-mapping coverage and outline acceptance | R26.1–R26.5, R27.2–R27.10, R27.12–R27.14, R28.5–R28.10 |
-| A17.18 change, evidence, editorial and upgrade modes, snapshots and impact set, budgets with reservation and escalation | R6.3, R6.13, R6.14, R7.6, R24.4, R24.7–R24.10, R25.1–R25.3, R25.5, R25.7–R25.9 |
+| A17.18 change, evidence, editorial and upgrade modes, snapshots and impact set, budgets with reservation and escalation | R6.14, R7.6, R24.7, R24.8, R25.1–R25.3, R25.5, R25.7–R25.9 |
 | A17.20 local library: catalogue, places, update, duplicates, folder hints, full text, `lib:` keys | R34, R37 |
 | A17.21 sources gathered with the learner | R38 |
 | A17.22 delegation: method text and the hook | R40 |

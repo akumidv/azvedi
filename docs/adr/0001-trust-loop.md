@@ -126,7 +126,8 @@ Decision-ID: DEC-0001/D04 · Code: D-STAMP-GATE
   before it, and the last reviewed digest is the current one. Conditions 1, 3, 4, 9 and 10 hold for every run of the
   chain, and its independence is the lowest in it; conditions 5 to 8 are judged on the chain as a whole: a claim takes
   its row and its rerun from the latest run that has one, and a finding marked `fixed` is proven by a later run of the
-  chain that does not report it again.
+  chain that is given it and answers that it is resolved or obsolete; silence proves nothing. A claim in the impact set of
+  a run takes no row from before that run.
 - **Alternatives rejected:** (b) the earlier gate (digest match plus presence of rows and dispositions) — a deferred
   blocking finding, a `partial` row or a hand-made report could stamp; (c) the reviewer's verdict decides — a model,
   not the tool, would decide the stamp. For the place of the record: a separate tree of stamps — it has to follow every

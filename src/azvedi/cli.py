@@ -92,6 +92,12 @@ def _parser() -> argparse.ArgumentParser:
     reviewing = commands.add_parser("review", help="have a unit reviewed by an engine of another family")
     reviewing.add_argument("unit", help="unit id")
     reviewing.add_argument("--engine", default="", help="engine of study.toml; default: the first of another family")
+    reviewing.add_argument(
+        "--mode",
+        choices=("full", "change"),
+        default="full",
+        help="full: the whole unit; change: only what changed since the base run or the stamp",
+    )
     reviewing.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
     reviewing.set_defaults(run=_review)
     stamping = commands.add_parser("stamp", help="mark a unit verified on the strength of a review run")
@@ -144,9 +150,14 @@ def _status(root: Path, contract: study.Contract, args: argparse.Namespace) -> i
 
 
 def _review(root: Path, contract: study.Contract, args: argparse.Namespace) -> int:
-    from azvedi.review import driver
+    from azvedi.review import chain, driver
 
     material = driver.prepare(args.unit, root, contract)
+    plan = None
+    if args.mode == "change":
+        plan = chain.start(material)
+    elif chain.has_base(root, contract, material.unit):
+        print("a base exists: --mode change would review only the changes", flush=True)
     author_family = material.plan.author_family if material.plan else ""
     engine = driver.choose(contract, author_family, args.engine)
     worker = engine.level == "worker"
@@ -156,7 +167,7 @@ def _review(root: Path, contract: study.Contract, args: argparse.Namespace) -> i
         print(driver.round_note(rounds, contract.max_rounds), flush=True)
     work = Path(tempfile.mkdtemp(prefix="azvedi-review-"))
     print(f"scratch folder {work} (kept if the review fails)", flush=True)
-    folder = driver.review(material, engine, work, lambda text: print(text, flush=True))
+    folder = driver.review(material, engine, work, lambda text: print(text, flush=True), plan)
     shutil.rmtree(work)
     print(f"review {(folder / 'report.md').relative_to(root)}")
     hint = f"next: decide on the findings in {records.RESULT}"

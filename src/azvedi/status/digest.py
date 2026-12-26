@@ -89,6 +89,12 @@ def _files(folder: Path, top: Path, nested: set[Path], excluded: Sequence[str], 
                 yield path
 
 
+def leaves_out(path: str, patterns: Sequence[str]) -> bool:
+    """Whether the patterns leave out the file or a folder above it."""
+    parts = path.split("/")
+    return any(is_excluded("/".join(parts[:end]), patterns) for end in range(1, len(parts) + 1))
+
+
 def is_excluded(path: str, patterns: Sequence[str]) -> bool:
     """Match a pattern with a slash against the whole path, any other against the last name in it."""
     name = path.rpartition("/")[2]

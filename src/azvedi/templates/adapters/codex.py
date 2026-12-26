@@ -34,25 +34,43 @@ def main() -> int:
     done = subprocess.run(
         command, input=request["prompt"], capture_output=True, text=True, cwd=request["copy"], check=False
     )
-    with Path(request["log"]).open("a", encoding="utf-8") as log:
+    log_file = Path(request["log"])
+    earlier = log_file.read_text(encoding="utf-8") if request["session"] and log_file.is_file() else ""
+    with log_file.open("a", encoding="utf-8") as log:
         log.write(done.stdout + done.stderr)
     if done.returncode:
         _failure(done.stdout, done.stderr)
         return done.returncode
-    session, usage = request["session"], {"input": 0, "cached": 0, "output": 0}
-    for line in done.stdout.splitlines():
+    session = request["session"]
+    for event in _events(done.stdout):
+        session = event.get("thread_id") or session
+    # Codex counts a resumed session from its start, so this step is the new total less the one before it.
+    total, before = _total(done.stdout), _total(earlier)
+    is_running_total = all(total[name] >= before[name] for name in total)
+    usage = {name: total[name] - before[name] for name in total} if is_running_total else total
+    print(json.dumps({"session": session, "usage": usage}))
+    return 0
+
+
+def _events(text: str) -> list[dict]:
+    """The JSON events among the lines."""
+    events = []
+    for line in text.splitlines():
         try:
             event = json.loads(line)
         except json.JSONDecodeError:
             continue
-        session = event.get("thread_id") or session
-        spent = event.get("usage") if event.get("type") == "turn.completed" else None
-        if spent:
-            usage["input"] += spent.get("input_tokens", 0)
-            usage["cached"] += spent.get("cached_input_tokens", 0)
-            usage["output"] += spent.get("output_tokens", 0)
-    print(json.dumps({"session": session, "usage": usage}))
-    return 0
+        if isinstance(event, dict):
+            events.append(event)
+    return events
+
+
+def _total(text: str) -> dict[str, int]:
+    """The tokens the last finished turn reported."""
+    spent = [event["usage"] for event in _events(text) if event.get("type") == "turn.completed" and event.get("usage")]
+    last = spent[-1] if spent else {}
+    names = {"input": "input_tokens", "cached": "cached_input_tokens", "output": "output_tokens"}
+    return {name: last.get(field, 0) for name, field in names.items()}
 
 
 def _failure(out: str, err: str) -> None:

@@ -19,7 +19,7 @@ after the context was compacted.
    an engine in `study.toml` of another family than `author_family` of `brief.md`, and a local copy of every cited source.
    Each engine `[engines.NAME]` sets `level = "verifier"` (a stamp needs one; a `"worker"` engine runs only when named
    with `--engine`, its report is kept and gives no stamp), `model = "the exact model id"` and, optionally,
-   `effort = "medium"`; `azvedi check` notes an engine that lacks `level` or `model`, and `review` refuses it before any
+   `effort = "high"` with `effort_by_mode = { change = "medium" }`; `azvedi check` notes an engine that lacks `level` or `model`, and `review` refuses it before any
    model call. It calls that engine, which costs money or quota, and runs the commands of `[[execution]]` in the project.
    When the engine fails, the review stops with its reason: start another engine only when the project's owner says so.
 2. **Read** `report.md` in the run folder it prints.
@@ -35,11 +35,11 @@ after the context was compacted.
    ```
 
    Their reasons stay in the unit's data file; the next reviewer gets them as `remarks.md`.
-4. **Fix by narrowing.** Changed text needs a new review: a run only stamps the text it saw. A `blocking` finding stops
-   the stamp however it is decided, and so does a `major` one marked `fixed` in the run that found it.
+4. **Fix by narrowing.** A run only stamps the text it saw, so after fixes run `azvedi review <unit id> --mode change`: it
+   reviews what changed; run `--mode full` when it says that the impact is not bounded. A `blocking` finding, or a `major`
+   one marked `fixed`, stops the stamp until a later run answers `resolved`. Decide again on an earlier one by its P-id.
 5. **Rounds:** `review` says `round N of M`; at the last one stop as `revise.md` says.
 6. **Mark verified:** `azvedi stamp <run folder name>`: a stamp and the word `verified` are never written by hand. It
    writes the `[review]` table into `README.toml` beside the article — commit it with the unit; the run folders git ignores.
 
-`azvedi restamp <unit id> --basis` moves a stamp when `azvedi status` says `digest-basis-changed`: the contract's digest
-settings changed, the text did not.
+`azvedi restamp <unit id> --basis` moves a stamp when `azvedi status` says `digest-basis-changed`: digest settings changed, text did not.

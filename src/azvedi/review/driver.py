@@ -9,7 +9,6 @@ import json
 import os
 import re
 import subprocess
-import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from importlib import resources
 from pathlib import Path
@@ -19,7 +18,7 @@ import azvedi
 from azvedi.checks import run as checks
 from azvedi.contract import schema, skeleton, study, units
 from azvedi.library import keys as book_keys
-from azvedi.review import records, rerun, toml
+from azvedi.review import chain, changes, records, rerun, toml
 from azvedi.sources import grammar, library
 from azvedi.status import derived, digest
 
@@ -62,6 +61,44 @@ End your reply with one JSON block of exactly this shape, and nothing after it:
 - `outcome`: `supports` only if you opened the place and it says what the article says, under the same conditions;
   otherwise `partial`, `contradicts` or `not-opened`.
 - `severity`: `major` or `minor`; `blocking` true or false. Empty lists are allowed.
+"""
+_REVIEW_CHANGE = """
+
+# This step
+
+{answers}Do the whole review now. Write the texts of findings in {language}.
+End your reply with one JSON block of exactly this shape, and nothing after it:
+
+```json
+{{
+  "schema": 1,
+  "inventory_complete": true,
+  "coverage_confirmed": true,
+  "impact_bounded": true,
+  "source": [
+    {{"claim": "ID from brief.md", "evidence": "E1", "key": "source key as in sources/INDEX.md",
+      "locator": "section, page or equation", "outcome": "supports"}},
+    {{"claim": "ID of a claim that rests on code", "evidence": "E5", "outcome": "supports"}}
+  ],
+  "finding": [
+    {{"id": "short-id", "severity": "major", "blocking": false, "place": "README.md:120", "text": "what, why, fix"}}
+  ],
+  "hunk": [
+    {{"id": "H1", "outcome": "accepted"}},
+    {{"id": "H2", "outcome": "finding", "finding": "id of a finding you report, or a P-id"}}
+  ],
+  "previous": [
+    {{"id": "P1", "outcome": "resolved"}}
+  ]
+}}
+```
+
+- `inventory_complete`, `coverage_confirmed`, `source` and `finding`: as the review method says.
+- `impact_bounded`: false when the change reaches further than changes.md lists; a false answer needs a full review.
+- `hunk`: one row per hunk of changes.md; `outcome` is `accepted` or `finding`, and with `finding` it names a finding
+  of this answer or a P-id of an earlier finding.
+- `previous`: one row per P-id of changes.md; `outcome` is `resolved`, `open` or `obsolete`. No answer on a rejected
+  or deferred one keeps it.
 """
 _RETRY = """The JSON block does not fit: {problem}
 
@@ -159,6 +196,10 @@ class Material:
     copies: Mapping[str, library.Copy]
     review: records.ReviewFile | None = None
 
+    def is_answer(self, name: str) -> bool:
+        """Whether the file is an answer file by the contract, one deleted from the unit included."""
+        return any(fnmatch.fnmatchcase(name, pattern) for pattern in self.contract.answers(self.unit.kind))
+
 
 def prepare(path: str, root: Path, contract: study.Contract, environ: Mapping[str, str] | None = None) -> Material:
     """Collect the unit's files and sources; refuse a unit that could not be stamped anyway."""
@@ -246,31 +287,16 @@ def named_run(unit: units.Unit) -> str:
 
 def earlier_rounds(unit: units.Unit, root: Path, contract: study.Contract) -> int:
     """Count the runs of the unit after the one its `[review]` table names: the round a new run would be."""
-    current = _slug(unit.id)
+    current = chain.slug(unit.id)
     named = named_run(unit)
-    target = _order(named, current) if named else None
+    target = chain.order(named, current) if named else None
     count = 0
     for record in (root / contract.runs).glob(f"*/{records.RUN}"):
-        if _unit_of(record, contract) != unit.id:
+        if chain.unit_of(record, contract) != unit.id:
             continue
-        if target is None or _order(record.parent.name, current) > target:
+        if target is None or chain.order(record.parent.name, current) > target:
             count += 1
     return count
-
-
-def _order(name: str, current: str) -> tuple[bool, int, str]:
-    slug, _, number = name.rpartition("-")
-    # A run has no time of its own: the counter orders the runs, and another slug is from before a rename.
-    return (slug == current, int(number) if number.isdecimal() else 0, name)
-
-
-def _unit_of(record: Path, contract: study.Contract) -> str:
-    """Return the unit a run record names; empty for a record that cannot be read, which counts for no unit."""
-    try:
-        name = tomllib.loads(record.read_text(encoding="utf-8")).get("unit")
-    except (OSError, ValueError):
-        return ""
-    return units.resolve(name, contract.aliases) if isinstance(name, str) else ""
 
 
 def round_note(number: int, limit: int) -> str:
@@ -285,46 +311,70 @@ def round_note(number: int, limit: int) -> str:
     )
 
 
-def review(material: Material, engine: study.Engine, work: Path, tell: Callable[[str], None]) -> Path:
-    """Run the review and write its folder; `work` is an empty scratch folder outside the project."""
+def review(
+    material: Material, engine: study.Engine, work: Path, tell: Callable[[str], None], plan: chain.Start | None = None
+) -> Path:
+    """Run the review and write its folder; `work` is an empty scratch folder outside the project.
+
+    A `plan` carries what `chain.start` computed before any model call: the base, the hunks, the impact set and the
+    earlier findings; its presence is the change mode. Every run stores its snapshot, so a later change run can
+    continue from it.
+    """
     root, contract = material.root, material.contract
-    plan = material.plan
-    needed = [claim.execution for claim in plan.claims if claim.planned_evidence == "E5"] if plan else []
+    mode = "change" if plan is not None else "full"
+    planned = material.plan
+    needed = [claim.execution for claim in planned.claims if claim.planned_evidence == "E5"] if planned else []
     names = list(dict.fromkeys(needed))
+    engine = engine.for_mode(mode)
     tell(f"running the code again: {len(names)}")
-    outputs = rerun.run(names, plan, root) if plan else []
+    outputs = rerun.run(names, planned, root) if planned else []
     if _digest(material) != material.digest:
         raise ValueError(f"running the code changed the files of {material.unit.id}; review it again")
-    _build_copy(material, outputs, contract, work / "copy")
+    snapshot = changes.snapshot(material.unit, material.files, digest.basis(material.unit.kind, contract))
+    split = _split(material, plan)
+    _build_copy(material, outputs, work / "copy", plan, split)
     tell(_size_line(engine, work / "copy"))
     session = Session(engine, work)
     method = (resources.files("azvedi") / "method" / "review.md").read_text(encoding="utf-8")
+    changes_method = ""
+    if mode == "change":
+        changes_method = (resources.files("azvedi") / "method" / "review-changes.md").read_text(encoding="utf-8")
+    template = _REVIEW_CHANGE if mode == "change" else _REVIEW
     language = f"the language with code `{contract.language}`"
     attempt, answers = "", ""
     if material.answers:
         tell(f"{engine.name}: solving the self-check")
-        attempt = session.ask(method + _ATTEMPT.format(language=language))
+        attempt = session.ask(method + changes_method + _ATTEMPT.format(language=language))
         _copy_files(material, work / "copy", material.answers)
         answers = f"The reference answer is now in your folder: {', '.join('unit/' + a for a in material.answers)}.\n"
+        if plan is not None:
+            (work / "copy" / "changes-answers.md").write_text(
+                changes.changes_text(split[0], None, split[1], "Changed answer files and earlier findings"),
+                encoding="utf-8",
+            )
+        else:
+            _write_remarks(material, work / "copy")
     tell(f"{engine.name}: reviewing")
-    ask = _REVIEW.format(answers=answers, language=language)
-    result = _result(session, ask if session.id else method + ask)
+    ask = template.format(answers=answers, language=language)
+    result = _result(session, ask if session.id else method + changes_method + ask, mode, plan)
     folder = _new_folder(material.unit, root, contract)
+    (folder / records.SNAPSHOT).write_text(snapshot, encoding="utf-8")
     record = {
         "schema": 1,
         "id": folder.name,
-        "mode": "full",
+        "mode": mode,
         "unit": material.unit.id,
         "digest": material.digest,
         "basis": material.basis,
-        "pack": _hash(method + _ATTEMPT + _REVIEW + _tree(work / "copy")),
-        "checklist": _hash(method),
+        "snapshot": _hash(snapshot),
+        "pack": _hash(method + changes_method + _ATTEMPT + template + _tree(work / "copy")),
+        "checklist": _hash(method + changes_method),
         "method": azvedi.__version__,
         "check_errors": 0,
         "copy": [name for name, _ in material.files if name not in material.answers],
         "independence": "cross-family",
         "contaminated": "unknown",
-        "author": {"engine": "", "family": plan.author_family if plan else "", "assumed": False},
+        "author": {"engine": "", "family": planned.author_family if planned else "", "assumed": False},
         "reviewer": {
             "engine": engine.name,
             "family": engine.family,
@@ -334,6 +384,10 @@ def review(material: Material, engine: study.Engine, work: Path, tell: Callable[
             **({"effort": engine.effort} if engine.effort else {}),
         },
         **({"self_check": {"attempt": _hash(attempt), "revealed_after_attempt": True}} if material.answers else {}),
+        **({"base": {"run": plan.base_run, "digest": plan.base_digest}} if plan else {}),
+        **({"hunk": [_hunk_row(hunk) for hunk in plan.hunks]} if plan else {}),
+        **({"impact": {"sections": list(plan.impact.sections), "claims": list(plan.impact.claims)}} if plan else {}),
+        **({"previous": [_previous_row(row) for row in plan.previous]} if plan else {}),
         "span": [{"key": key, "locator": records.WHOLE, "sha256": c.sha256} for key, c in material.copies.items()],
         "rerun": [_rerun_row(output) for output in outputs],
         "call": session.calls,
@@ -343,9 +397,51 @@ def review(material: Material, engine: study.Engine, work: Path, tell: Callable[
     (folder / records.RESULT).write_text(
         toml.dumps(result, "The reviewer's answer; triage adds [[disposition]] rows."), encoding="utf-8"
     )
-    (folder / "report.md").write_text(_report(record, result, attempt), encoding="utf-8")
+    (folder / "report.md").write_text(_report(record, result, attempt, plan), encoding="utf-8")
     tell(_spend_line(session.calls))
     return folder
+
+
+def _split(
+    material: Material, plan: chain.Start | None
+) -> tuple[tuple[records.Hunk, ...], tuple[records.PreviousRow, ...]]:
+    """What is served only after the reviewer's attempt: the hunks of the answer files and every earlier finding.
+
+    A finding about any place may name the right answer, so none is shown before the attempt.
+    """
+    if plan is None or not material.answers:
+        return (), ()
+    return tuple(hunk for hunk in plan.hunks if material.is_answer(hunk.file)), plan.previous
+
+
+def _hunk_row(hunk: records.Hunk) -> dict[str, Any]:
+    return {
+        key: value
+        for key, value in (
+            ("id", hunk.id),
+            ("file", hunk.file),
+            ("section", hunk.section),
+            ("old", hunk.old),
+            ("new", hunk.new),
+        )
+        if value
+    }
+
+
+def _previous_row(row: records.PreviousRow) -> dict[str, Any]:
+    note = row.finding
+    return {
+        "id": row.id,
+        **({"run": row.run} if row.run else {}),
+        "finding": {
+            "severity": note.severity,
+            "blocking": note.blocking,
+            "place": note.place,
+            "text": note.text,
+            **({"decision": note.decision} if note.decision else {}),
+            **({"reason": note.reason} if note.reason else {}),
+        },
+    }
 
 
 def _digest(material: Material) -> str:
@@ -353,7 +449,14 @@ def _digest(material: Material) -> str:
     return digest.digest(material.unit, found, digest.basis(material.unit.kind, material.contract))
 
 
-def _build_copy(material: Material, outputs: Sequence[rerun.Output], contract: study.Contract, copy: Path) -> None:
+def _build_copy(
+    material: Material,
+    outputs: Sequence[rerun.Output],
+    copy: Path,
+    plan: chain.Start | None = None,
+    split: tuple[tuple[records.Hunk, ...], tuple[records.PreviousRow, ...]] = ((), ()),
+) -> None:
+    contract = material.contract
     _copy_files(material, copy, [name for name, _ in material.files if name not in material.answers])
     (copy / "sources").mkdir(parents=True)
     index = ["# Sources: key = file"]
@@ -366,6 +469,22 @@ def _build_copy(material: Material, outputs: Sequence[rerun.Output], contract: s
     for output in outputs:
         text = f"exit status {output.exit_status}\n\n{output.text}"
         (copy / "rerun" / f"{output.execution}.txt").write_text(text, encoding="utf-8")
+    if plan is not None:
+        (copy / "changes.md").write_text(
+            changes.changes_text(
+                tuple(hunk for hunk in plan.hunks if hunk not in split[0]),
+                plan.impact,
+                tuple(row for row in plan.previous if row not in split[1]),
+                f"What changed since {plan.base_run}",
+            ),
+            encoding="utf-8",
+        )
+    elif not material.answers:
+        _write_remarks(material, copy)
+
+
+def _write_remarks(material: Material, copy: Path) -> None:
+    """Give the reviewer the kept remarks; with an answer file only after the attempt, as they may name the answer."""
     if material.review is not None and (material.review.rejected or material.review.deferred):
         (copy / "remarks.md").write_text(_remarks_text(material.review), encoding="utf-8")
 
@@ -394,24 +513,53 @@ def _copy_files(material: Material, copy: Path, names: Sequence[str]) -> None:
             target.write_bytes(file.read_bytes())
 
 
-def _result(session: Session, prompt: str) -> dict[str, Any]:
+def _result(session: Session, prompt: str, mode: str, plan: chain.Start | None) -> dict[str, Any]:
     """Ask for the review; an answer of the wrong form gets one chance to correct the form."""
+    known = (
+        ({hunk.id for hunk in plan.hunks}, {row.id for row in plan.previous}) if plan is not None else (set(), set())
+    )
     try:
-        return _parsed(session.ask(prompt))
+        return _parsed(session.ask(prompt), mode, *known)
     except ValueError as error:
-        return _parsed(session.ask(_RETRY.format(problem=error)))
+        return _parsed(session.ask(_RETRY.format(problem=error)), mode, *known)
 
 
-def _parsed(answer: str) -> dict[str, Any]:
+def _parsed(answer: str, mode: str, hunk_ids: set[str], previous_ids: set[str]) -> dict[str, Any]:
     blocks = _JSON_BLOCK.findall(answer)
     raw = json.loads(blocks[-1] if blocks else answer)
     if not isinstance(raw, dict) or raw.get("disposition"):
         raise ValueError("expected an object without `disposition`: the triage is not the reviewer's")
+    if mode == "full" and any(key in raw for key in ("impact_bounded", "hunk", "previous")):
+        raise ValueError("a full answer carries no impact_bounded, hunk or previous rows")
     try:
         record = schema.validated(raw, "result", "the reviewer's answer")
     except schema.RecordError as error:
         raise ValueError(str(error)) from error
-    return {key: value for key, value in record.items() if key != "disposition"}  # triage appends its own tables
+    # triage appends its own tables, so the file must not close them with an empty inline array
+    record = {
+        key: value
+        for key, value in record.items()
+        if key != "disposition" and not (isinstance(value, list) and not value)
+    }
+    if mode != "full":
+        _known_ids(record.get("hunk", []), hunk_ids, "hunk")
+        _known_ids(record.get("previous", []), previous_ids, "earlier finding")
+        named = {row["id"] for row in record.get("finding", [])} | previous_ids
+        for row in record.get("hunk", []):
+            if row["outcome"] == "finding" and row.get("finding") not in named:
+                raise ValueError(f"hunk {row['id']} must name a finding of this answer or a P-id")
+    return record
+
+
+def _known_ids(rows: Sequence[Mapping[str, Any]], known: set[str], what: str) -> None:
+    """An unknown or repeated id in the answer goes to the retry; a missing one does not (the gate names it)."""
+    seen: set[str] = set()
+    for row in rows:
+        if row["id"] not in known:
+            raise ValueError(f"the answer has an unknown {what} {row['id']}")
+        if row["id"] in seen:
+            raise ValueError(f"the answer repeats {what} {row['id']}")
+        seen.add(row["id"])
 
 
 def _rerun_row(output: rerun.Output) -> dict[str, Any]:
@@ -430,7 +578,7 @@ def _new_folder(unit: units.Unit, root: Path, contract: study.Contract) -> Path:
     continues from the accepted one. A runs folder the driver creates holds a `.gitignore` that ignores all of it;
     an existing folder gets none.
     """
-    slug = _slug(unit.id)
+    slug = chain.slug(unit.id)
     runs = root / contract.runs
     fresh = not runs.is_dir()
     accepted = named_run(unit).removeprefix(f"{slug}-")
@@ -444,14 +592,7 @@ def _new_folder(unit: units.Unit, root: Path, contract: study.Contract) -> Path:
     return folder
 
 
-def _slug(unit_id: str) -> str:
-    """Return the unit's theme and the numbers of its folders, as the name of its runs starts."""
-    parts = [part for part in unit_id.split("/") if part not in ("questions", "units")]
-    short = [match[1] if index and (match := re.match(r"(\d+)_", part)) else part for index, part in enumerate(parts)]
-    return re.sub(r"[^A-Za-z0-9_-]+", "-", "_".join(short)).strip("-_") or "unit"
-
-
-def _report(record: Mapping[str, Any], result: Mapping[str, Any], attempt: str) -> str:
+def _report(record: Mapping[str, Any], result: Mapping[str, Any], attempt: str, plan: chain.Start | None = None) -> str:
     reviewer = record["reviewer"]
     lines = [
         f"# Review {record['id']}",
@@ -463,7 +604,7 @@ def _report(record: Mapping[str, Any], result: Mapping[str, Any], attempt: str) 
         "",
         "## Findings",
         "",
-        *(map(_finding_line, result["finding"]) if result["finding"] else ["None."]),
+        *(map(_finding_line, result["finding"]) if result.get("finding") else ["None."]),
         "",
         "## Claims",
         "",
@@ -471,12 +612,37 @@ def _report(record: Mapping[str, Any], result: Mapping[str, Any], attempt: str) 
         "|---|---|---|---|",
         *(
             f"| {row['claim']} | {row['evidence']} | {row.get('key', '')} {row.get('locator', '')} | {row['outcome']} |"
-            for row in result["source"]
+            for row in result.get("source", [])
         ),
     ]
+    if plan is not None:
+        lines += _changes_section(plan, result)
     if attempt:
         lines += ["", "## The reviewer's own solution of the self-check", "", attempt.strip()]
     return "\n".join(lines) + "\n"
+
+
+def _changes_section(plan: chain.Start, result: Mapping[str, Any]) -> list[str]:
+    """The base, the hunks with their outcome and the earlier findings with theirs (change mode)."""
+    hunks = {row["id"]: row for row in result.get("hunk", [])}
+    earlier = {row["id"]: row for row in result.get("previous", [])}
+    lines = [
+        "",
+        "## Changes",
+        "",
+        f"- base: {plan.base_run} · digest `{plan.base_digest[:12]}`",
+        f"- impact bounded: {'yes' if result.get('impact_bounded') else 'no'}",
+        "",
+    ]
+    lines += [f"- hunk {hunk.id}: {_outcome(hunks.get(hunk.id))}" for hunk in plan.hunks]
+    lines += [f"- earlier {row.id}: {_outcome(earlier.get(row.id))}" for row in plan.previous]
+    return lines
+
+
+def _outcome(row: Mapping[str, Any] | None) -> str:
+    if row is None:
+        return "no answer"
+    return row["outcome"] + (f" ({row['finding']})" if row.get("finding") else "")
 
 
 def _finding_line(row: Mapping[str, Any]) -> str:

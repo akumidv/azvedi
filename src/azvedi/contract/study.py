@@ -53,6 +53,11 @@ class Engine:
     level: str = ""
     model: str = ""
     effort: str = ""
+    effort_by_mode: Mapping[str, str] = dataclasses.field(default_factory=dict)
+
+    def for_mode(self, mode: str) -> Engine:
+        """The engine with the effort of this kind of review."""
+        return dataclasses.replace(self, effort=self.effort_by_mode.get(mode, self.effort))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -140,6 +145,7 @@ def parse(raw: Mapping[str, object], source: str = FILE_NAME) -> Contract:
                 engine.get("level", ""),
                 engine.get("model", ""),
                 engine.get("effort", ""),
+                engine.get("effort_by_mode", {}),
             )
             for name, engine in record["engines"].items()
         ),

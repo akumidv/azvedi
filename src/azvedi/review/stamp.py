@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import dataclasses
 import fnmatch
-import hashlib
-import json
 import re
 import tomllib
 from collections.abc import Mapping, Sequence
@@ -13,10 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from azvedi.contract import schema, skeleton, study, units
-from azvedi.review import driver, gate, records
-from azvedi.status import canonical, declared, derived, digest
-
-SNAPSHOT = "snapshot.json"
+from azvedi.review import chain, driver, gate, records
+from azvedi.status import declared, derived, digest
 
 
 class RefusedError(Exception):
@@ -28,11 +24,14 @@ class RefusedError(Exception):
 
 
 def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> units.Unit:
-    """Accept a review run: write its `[review]` table, the snapshot and the article's status line; return the unit."""
+    """Accept a review chain: write its `[review]` table and the article's status line; return the unit.
+
+    The snapshot was written by the driver with the run; the stamp writes nothing into the run folder.
+    """
     folder = derived.run_folder(root, contract, run_id)
     if not (folder / records.RUN).is_file():
         raise RefusedError([f"(1) {folder.relative_to(root)} has no {records.RUN}: the run was not made by the driver"])
-    run, result = records.load_run(folder), records.load_result(folder)
+    run = records.load_run(folder)
     found = units.discover(root, contract)
     unit = _unit(run.unit, found, contract)
     rests_on = digest.basis(unit.kind, contract)
@@ -40,9 +39,12 @@ def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> unit
     current = digest.digest(unit, found, rests_on)
     plan = skeleton.load(unit.brief) if unit.brief.is_file() else None
     answers = [path for path, _ in files if _matches(path, contract.answers(unit.kind))]
-    reasons = gate.refusals(run, result, plan, answers, current)
-    if run.basis != rests_on.id:
+    built = chain.build(root, contract, unit, folder)
+    reasons = gate.refusals(built, plan, answers, current)
+    if built.runs and built.runs[0].run.basis != rests_on.id:
         reasons.append("(2) the digest settings in the contract changed since the review")
+    if built.stamp is not None and built.stamp.basis.id != rests_on.id:
+        reasons.append("(2) the digest settings in the contract changed since the stamp")
     if unit.kind == "unit" and plan is None:
         reasons.append(f"(5) the unit has no {units.BRIEF}, so its claims are not listed")
     if reasons:
@@ -50,6 +52,7 @@ def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> unit
     text = _article_with_line(unit, contract, f"{today} · {run.reviewer} · `{current[:12]}`")
     others, previous = _other_tables(unit), _previous(unit)
     is_repeated = previous is not None and previous.run == run.id
+    rejected, deferred = _numbered(*chain.kept(built, previous))
     accepted = records.ReviewFile(
         run=run.id,
         date=today,
@@ -59,17 +62,16 @@ def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> unit
         rounds=previous.rounds if is_repeated else max(1, driver.earlier_rounds(unit, root, contract)),
         method=run.method,
         checklist=run.checklist,
-        independence=run.independence,
+        independence=gate.independence(built),
         author_family=run.author_family,
         reviewer=records.Reviewer(
             run.reviewer, run.reviewer_family, run.reviewer_level, run.reviewer_model, run.reviewer_effort
         ),
-        evidence=_evidence(result, plan, run),
-        rejected=_rejected(result),
-        deferred=_deferred(result),
+        evidence=_evidence(built, plan),
+        rejected=rejected,
+        deferred=deferred,
     )
-    _write(folder / SNAPSHOT, _snapshot(unit, files, rests_on))
-    _write(unit.data, records.article_text(_carried(previous, accepted), others))
+    _write(unit.data, records.article_text(accepted, others))
     _write(unit.article, text)
     return unit
 
@@ -127,77 +129,35 @@ def _article_with_line(unit: units.Unit, contract: study.Contract, details: str)
     return "\n".join(lines)
 
 
-def _snapshot(unit: units.Unit, files: Sequence[tuple[str, Path]], rests_on: digest.Basis) -> str:
-    """Render the accepted text: one JSON file, so that no tool takes the copy for study material."""
-    copies = {}
-    for path, file in files:
-        raw = digest.content(file, unit, rests_on)
-        is_text = canonical.text_of(raw) is not None
-        copies[path] = {"text": raw.decode("utf-8")} if is_text else {"sha256": hashlib.sha256(raw).hexdigest()}
-    return json.dumps(copies, ensure_ascii=False, indent=1) + "\n"
-
-
-def _evidence(
-    result: records.Result, plan: skeleton.Skeleton | None, run: records.Run
-) -> tuple[records.EvidenceRow, ...]:
+def _evidence(built: chain.Chain, plan: skeleton.Skeleton | None) -> tuple[records.EvidenceRow, ...]:
+    """The accepted rows of the whole chain, each with the sha256 of the source the run that gave it served."""
     rows = []
-    for row in gate.accepted_evidence(result, plan):
-        sha = ""
-        if row.key:
-            sha = run.span_sha.get((row.key, row.locator)) or run.span_sha.get((row.key, records.WHOLE), "")
+    for row, giver in gate.chain_evidence(built, plan):
+        place = (row.key, row.locator)
+        if giver is not None:
+            sha = (giver.span_sha.get(place) or giver.span_sha.get((row.key, records.WHOLE), "")) if row.key else ""
+        else:
+            kept = built.stamp.evidence if built.stamp else ()
+            sha = next((old.sha256 for old in kept if (old.claim, old.key, old.locator) == (row.claim, *place)), "")
         rows.append(records.EvidenceRow(row.claim, row.evidence, row.key, row.locator, sha))
     return tuple(rows)
 
 
-def _rejected(result: records.Result) -> tuple[records.Remark, ...]:
-    return tuple(
-        records.Remark(
-            finding.id, finding.severity, finding.place, finding.text, result.dispositions[finding.id].reason
-        )
-        for finding in result.findings
-        if (disposition := result.dispositions.get(finding.id)) is not None and disposition.decision == "rejected"
-    )
+def _numbered(
+    rejected: tuple[records.Remark, ...], deferred: tuple[records.Remark, ...]
+) -> tuple[tuple[records.Remark, ...], tuple[records.Remark, ...]]:
+    """One id in the file at most: a remark whose id is taken keeps the earlier one and gets the suffix -2, -3."""
+    taken: set[str] = set()
 
-
-def _deferred(result: records.Result) -> tuple[records.Remark, ...]:
-    return tuple(
-        records.Remark(
-            finding.id,
-            finding.severity,
-            finding.place,
-            finding.text,
-            result.dispositions[finding.id].reason if finding.id in result.dispositions else "",
-        )
-        for finding in result.findings
-        if not ((disposition := result.dispositions.get(finding.id)) is not None and disposition.decision == "rejected")
-    )
-
-
-def _carried(previous: records.ReviewFile | None, accepted: records.ReviewFile) -> records.ReviewFile:
-    """Keep the previous remarks; one made again counts once, as decided now; a repeated id gets the suffix -2, -3."""
-    if previous is None:
-        return accepted
-    again = {(remark.place, remark.text) for remark in (*accepted.rejected, *accepted.deferred)}
-    rejected, deferred = (
-        [remark for remark in kept if (remark.place, remark.text) not in again]
-        for kept in (previous.rejected, previous.deferred)
-    )
-    taken = {remark.id for remark in (*rejected, *deferred)}
-
-    def numbered(remark: records.Remark) -> records.Remark:
-        base = remark.id
-        number = 2
+    def fix(remark: records.Remark) -> records.Remark:
+        base, number = remark.id, 2
         while remark.id in taken:
             remark = dataclasses.replace(remark, id=f"{base}-{number}")
             number += 1
         taken.add(remark.id)
         return remark
 
-    return dataclasses.replace(
-        accepted,
-        rejected=(*rejected, *(numbered(remark) for remark in accepted.rejected)),
-        deferred=(*deferred, *(numbered(remark) for remark in accepted.deferred)),
-    )
+    return tuple(map(fix, rejected)), tuple(map(fix, deferred))
 
 
 def _previous(unit: units.Unit) -> records.ReviewFile | None:

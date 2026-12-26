@@ -1,4 +1,3 @@
-import hashlib
 import json
 import shutil
 import sys
@@ -6,6 +5,7 @@ import tempfile
 import tomllib
 
 import pytest
+from support import GOOD, RESULT, add_engine, fresh_answers, make_desk, review
 
 from azvedi import cli
 from azvedi.contract import skeleton, study
@@ -13,76 +13,18 @@ from azvedi.review import driver, records, rerun
 from azvedi.sources import library
 from azvedi.status import digest
 
-ADAPTER = """
-import json, pathlib, sys
-request = json.load(sys.stdin)
-state = pathlib.Path(__file__).with_name("state.json")
-steps = json.loads(state.read_text()) if state.exists() else []
-copy = pathlib.Path(request["copy"])
-files = sorted(str(p.relative_to(copy)) for p in copy.rglob("*") if p.is_file())
-row = {"files": files, "prompt": request["prompt"], "session": request["session"],
-       "model": request.get("model"), "effort": request.get("effort")}
-steps.append(row)
-state.write_text(json.dumps(steps))
-answers = json.loads(pathlib.Path(__file__).with_name("answers.json").read_text())
-pathlib.Path(request["answer"]).write_text(answers[len(steps) - 1])
-reply = {"session": "s1"}
-if not pathlib.Path(__file__).with_name("nouse").exists():
-    reply["usage"] = {"input": 10, "cached": 4, "output": 2}
-print(json.dumps(reply))
-"""
-RESULT = {
-    "schema": 1,
-    "inventory_complete": True,
-    "coverage_confirmed": True,
-    "source": [
-        {"claim": "holds", "evidence": "E1", "key": "web:knots", "locator": "p. 1", "outcome": "supports"},
-        {"claim": "strength", "evidence": "E5", "outcome": "supports"},
-    ],
-    "finding": [],
-}
-GOOD = f"Done.\n\n```json\n{json.dumps(RESULT)}\n```\n"
-PAGE = "<p>A bowline holds.</p>"
-
 
 @pytest.fixture
 def desk(reviewed, tmp_path_factory):
     """A reviewed-like project without any run, with a source copy, article code and a fake engine."""
-    project, tools = reviewed.project, tmp_path_factory.mktemp("tools")
-    for name in ("run.toml", "result.toml"):
-        (project.root / reviewed.folder / name).unlink()
-    (project.root / reviewed.folder).rmdir()
-    (tools / "engine.py").write_text(ADAPTER, encoding="utf-8")
-    command = json.dumps([sys.executable, str(tools / "engine.py")])
-    study = (project.root / "study.toml").read_text(encoding="utf-8")
-    engine = f'[engines.lens]\nfamily = "y"\nlevel = "verifier"\nmodel = "m1"\ncommand = {command}\n'
-    project.write("study.toml", f"{study}\n{engine}")
-    project.edit("units/bowline/README.md", "It holds.", "It holds `web:knots`.")
-    project.edit("units/bowline/README.md", "A line.", "A line takes 2.5. <!-- azvedi:claim strength -->")
-    project.edit("units/bowline/brief.md", "python load.py", f"{sys.executable} units/bowline/load.py")
-    project.edit("units/bowline/brief.md", 'outcome = "tie', 'author_family = "x"\noutcome = "tie')
-    project.write("units/bowline/load.py", 'print("load = 2.5")\n')
-    project.write("sources/web/knots.html", PAGE)
-    row = {"key": "web:knots", "path": "web/knots.html", "sha256": hashlib.sha256(PAGE.encode()).hexdigest()}
-    project.write("sources/manifest.json", json.dumps([row]))
-    project.tools = tools
-    project.answers = lambda *texts: (tools / "answers.json").write_text(json.dumps(texts))
-    project.steps = lambda: json.loads((tools / "state.json").read_text())
-    project.answers("I loop it.", GOOD)
-    return project
-
-
-def review(project, capsys, *options):
-    code = cli.main(["review", "units/bowline", "--root", str(project.root), *options])
-    printed = capsys.readouterr()
-    return code, printed.out + printed.err
+    return make_desk(reviewed, tmp_path_factory)
 
 
 def test_review_then_stamp(desk, capsys):
     code, printed = review(desk, capsys)
     assert code == 0, printed
     folder = desk.root / ".azvedi/reviews/bowline-1"
-    assert sorted(path.name for path in folder.iterdir()) == ["report.md", "result.toml", "run.toml"]
+    assert sorted(path.name for path in folder.iterdir()) == ["report.md", "result.toml", "run.toml", "snapshot.json"]
     first, second = desk.steps()
     assert "unit/solution.md" not in first["files"]
     assert "unit/solution.md" in second["files"]
@@ -92,11 +34,6 @@ def test_review_then_stamp(desk, capsys):
     assert "solution.md" not in run.copied
     assert "I loop it." in (folder / "report.md").read_text(encoding="utf-8")
     assert cli.main(["stamp", "bowline-1", "--root", str(desk.root)]) == 0, capsys.readouterr().err
-
-
-def add_engine(project, name: str, family: str, lines: str) -> None:
-    text = (project.root / "study.toml").read_text(encoding="utf-8")
-    project.write("study.toml", f'{text}\n[engines.{name}]\nfamily = "{family}"\n{lines}')
 
 
 def test_runs_folder_ignores_itself(desk, capsys):
@@ -436,3 +373,16 @@ def test_library_book_in_the_review_copy(desk, bookshelf, capsys):
     run = tomllib.loads((desk.root / ".azvedi/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
     assert [(row["key"], row["sha256"]) for row in run["span"]] == [("lib:knot-book", copy.sha256)]
     assert bookshelf.extractor.read_count() == 1
+
+
+def test_effort_depends_on_the_mode(desk, capsys):
+    """R12.19: `effort_by_mode` names the effort of a kind of review; the run records the one it used."""
+    desk.edit("study.toml", 'model = "m1"', 'model = "m1"\neffort = "high"\neffort_by_mode = { change = "medium" }')
+    assert review(desk, capsys)[0] == 0
+    assert {step["effort"] for step in desk.steps()} == {"high"}
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    fresh_answers(desk, "I loop it.", GOOD)
+    assert review(desk, capsys, "--mode", "change")[0] == 0
+    assert {step["effort"] for step in desk.steps()} == {"medium"}
+    used = [records.load_run(desk.root / f".azvedi/reviews/bowline-{number}").reviewer_effort for number in (1, 2)]
+    assert used == ["high", "medium"]

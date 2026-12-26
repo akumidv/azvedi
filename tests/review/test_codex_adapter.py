@@ -108,3 +108,26 @@ def test_empty_model_and_effort_pass_nothing(tmp_path, monkeypatch):
     """An empty model or effort passes nothing to the command."""
     argv = run_recording(tmp_path, monkeypatch, "", model="", effort="")
     assert "-m" not in argv and "--effort" not in argv
+
+
+def test_a_resumed_session_reports_its_own_step(tmp_path, monkeypatch):
+    """Codex counts a resumed session from its start; the adapter reports what this step added."""
+    bin_folder = tmp_path / "bin"
+    bin_folder.mkdir()
+    codex = bin_folder / "codex"
+    script = (
+        f"#!{sys.executable}\nimport json, sys\nmore = 90 if 'resume' in sys.argv else 0\n"
+        "print(json.dumps({'thread_id': 't1'}))\n"
+        "usage = {'input_tokens': 10 + more, 'cached_input_tokens': 4 + more, 'output_tokens': 2 + more}\n"
+        "print(json.dumps({'type': 'turn.completed', 'usage': usage}))\n"
+    )
+    codex.write_text(script, encoding="utf-8")
+    codex.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_folder) + os.pathsep + os.environ["PATH"])
+    request = {"prompt": "p", "copy": str(tmp_path), "answer": str(tmp_path / "a.md"), "log": str(tmp_path / "log")}
+    spent = []
+    for session in ("", "t1"):
+        text = json.dumps({**request, "session": session})
+        done = subprocess.run([sys.executable, str(ADAPTER)], input=text, capture_output=True, text=True, check=True)
+        spent.append(json.loads(done.stdout)["usage"])
+    assert spent == [{"input": 10, "cached": 4, "output": 2}, {"input": 90, "cached": 90, "output": 90}]

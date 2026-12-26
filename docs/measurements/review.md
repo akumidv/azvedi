@@ -37,29 +37,96 @@ value lags behind the last answer, and Codex showed 95 % left right after the ru
 `gpt-6.3-astra`, `xhigh`, with the repository and tools, took 38 % by the logs (10.2M input tokens, 9.9M of them cached);
 the same lag may make this figure too low.
 
+## Whole and change reviews of working units
+
+Reviews the reference project made for its own work, with its own tool `content_review.py` unless said otherwise: a working
+folder with the repository, network and shell. Not counted against a list: `Reported` is major + minor, `Rejected` is what
+the triage refused. `Limit` is the share of the five-hour limit of Codex between the start of this session and the start of
+the next one; the last session of a row of runs has only a lower bound. Harness: Codex CLI 0.180.0 for runs 19 to 28, not
+recorded for 15 to 18, 29 and 30; Qwen Code 0.30.6 for 31 to 34, not recorded for 35 and 36. Dates are in 2026.
+
+| # | Date | Model | Effort | Kind | Unit | Reported | Rejected | Input | Output | Time | Limit |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 15 | 12-05 | `gpt-6.2-sol` | xhigh | whole | ai 06.05 | 7 + 7 | 0 of the 7 major | 2.7M | 18.8k | not recorded | not recorded |
+| 16 | 12-05 | `gpt-6.2-sol` | xhigh | whole | backtesting 03.01 | 11 + 5 | 0 of the 11 major | 5.4M | 20.8k | not recorded | not recorded |
+| 17 | 12-05 | `gpt-6.2-sol` | xhigh | whole section, 4 units | backtesting 01 | 10 + 10 | not triaged | 6.2M | 21.5k | 533 s | not recorded |
+| 18 | 12-05 | `gpt-6.2-sol` | medium | the same as 17 | backtesting 01 | 6 + 14 | not triaged | 5.9M | 14.5k | 384 s | not recorded |
+| 19 | 12-26 | `gpt-6.2-sol` | medium | whole | ai 06.06 | 2 + 9 | 1 minor | 2.3M | 12.2k | 446 s | ≥ 6 % |
+| 20 | 12-26 | `gpt-6.2-sol` | high | whole | backtesting 04.01 | 2 + 12 | 0 | 5.8M | 16.3k | 460 s | 13 % |
+| 21 | 12-26 | `gpt-6.2-sol` | high | whole | backtesting 04.02 | 3 + 11 | 0 | 5.8M | 14.3k | 444 s | 12 % |
+| 22 | 12-26 | `gpt-6.2-sol` | high | whole | ds 03.05 | 6 + 11 | 1 major, 1 minor | 1.8M | 10.7k | 283 s | 6 % |
+| 23 | 12-26 | `gpt-6.2-sol` | medium | change, after 29 | ai 06.05 | 1 + 7 | 0 | 5.5M | 14.5k | 647 s | 10 % |
+| 24 | 12-26 | `gpt-6.2-sol` | medium | change, after 30 | backtesting 03.01 | 1 + 7 | 0 | 4.4M | 12.5k | 527 s | 9 % |
+| 25 | 12-26 | `gpt-6.2-sol` | medium | change, after 19 | ai 06.06 | 0 + 7 | 0 | 1.8M | 9.4k | 249 s | 5 % |
+| 26 | 12-26 | `gpt-6.2-sol` | medium | change, after 20 | backtesting 04.01 | 2 + 7 | 0 | 5.4M | 13.1k | 418 s | 12 % |
+| 27 | 12-26 | `gpt-6.2-sol` | medium | change, after 21 | backtesting 04.02 | 2 + 6 | 0 | 14.4M | 29.2k | 1000 s | 23 % |
+| 28 | 12-26 | `gpt-6.2-sol` | medium | change, after 22 | ds 03.05 | 3 + 7 | 0 | 1.9M | 10.4k | 278 s | ≥ 6 % |
+| 29 | 12-26 | `gpt-6.3-astra` | xhigh | change since 15 | ai 06.05 | 4 + 14 | 0 | 10.1M | 23.9k | not recorded | ≤ 39 %, overlaps other runs |
+| 30 | 12-26 | `gpt-6.3-astra` | xhigh | change since 16 | backtesting 03.01 | 6 + 10 | 0 | 10.2M | 20.0k | not recorded | 38 % |
+| 31 | 12-26 | `qwen4-35b-a3b-swift` | not reported | change since 15 | ai 06.05 | 0 + 2 | see note | not recorded | not recorded | not recorded | — |
+| 32 | 12-26 | `qwen4-35b-a3b-swift` | not reported | change since 15 | ai 06.05 | 0 + 1 | 0 | not recorded | not recorded | not recorded | — |
+| 33 | 12-26 | `qwen4-35b-a3b-swift` | not reported | change, after 29 | ai 06.05 | 0 + 2 | not triaged | not recorded | not recorded | not recorded | — |
+| 34 | 12-26 | `qwen4-35b-a3b-swift` | not reported | change since 16 | backtesting 03.01 | 0 + 1 | see note | not recorded | not recorded | not recorded | — |
+| 35 | 12-05 | `qwen`, exact id not recorded | not reported | whole | ai 06.05 | 1 + 7 | the 1 major | 5.6M | 84.2k | not recorded | — |
+| 36 | 12-05 | `qwen`, exact id not recorded | not reported | whole | backtesting 03.01 | 0 + 9 | 0 | not recorded | not recorded | not recorded | — |
+| 37 | 12-25 | `gpt-6.2-sol` | medium | whole, by `azvedi review`, Codex CLI 0.179.0 | backtesting 04.01 | 10 + 0, two blocking | 0 | 0.26M | 3.0k | 78 s | not recorded |
+
+Notes. The triage of runs 31 and 34 holds one refused row each, counted there together with remarks outside the findings.
+The model of 31 to 34 is the one the session of runs 3, 4 and 11 used on the same day; their reports name only the harness.
+Runs 15 and 16 made the reference list of runs 1 to 14. Between runs 37 and 20 the text was fixed, so they do not compare.
+
+**`medium` against `xhigh`, one text each time, same prompt** (`gpt-6.2-sol`, 2026-12-05):
+
+| Object | xhigh, major + minor | medium, major + minor | Uncached input | Output |
+|---|---|---|---|---|
+| a design document of a process | 11 + 4 | 10 + 2 | 274k against 153k | 14.6k against 9.5k |
+| section backtesting 01, runs 17 and 18 | 10 + 10 | 6 + 14 | 271k against 223k | 21.5k against 14.5k |
+
+On the document both found nearly the same. On the section with calculations `medium` missed four major errors of logic and
+mathematics that `xhigh` had, and found two that `xhigh` had missed or called minor.
+
+**What the change reviews found.** The six repeated reviews by `gpt-6.2-sol` (23 to 28) reported 9 major findings. By the
+reviewer's own labels 8 of them were brought in or made worse by the fixes, one was older and stood in a paragraph that
+the fix touched. Two of the 9 stood in the summary of the theme, not in the unit's folder.
+
+**Earlier reviews, 2026-11-28 to 12-04.** 17 sections, 321 findings, 156 of them major (Codex; model, effort and version not
+recorded; without network). Accepted 302, refused 15, unknown 4; all refusals were about procedure. Kinds: mathematics
+and logic 34 %, edge cases of code and engine logic 17 %, text or chart against code 16 %, agreement between files 8 %, format 8 %, depth for a beginner
+6 %, sources 5 %, market conventions 5 %. A lost condition or a too general statement is the most frequent error, 65 of 321.
+
 ## What it says so far
 
 1. A strong model of the author's family in a clean context is useful and does not replace another family: it noticed 9 of
    the 18.
-2. The weak model added no major finding to the strong one's (runs 3, 4, 11). It confirms quotes and numbers; its "no
-   findings" proves nothing.
+2. The weak model added no major finding to the strong one's (runs 3, 4, 11), and its reviews 31 to 36 reported one major
+   finding, a false one. It confirms quotes and numbers; its "no findings" proves nothing.
 3. On the excerpts about as many findings were noticed as in the full review, for a small part of the tokens.
-4. `xhigh` was not better than `medium`: 4.3 against 5 of 11 on average, within the spread.
+4. **Effort.** On short excerpts `xhigh` and `max` gave no more than `medium` (runs 5 to 10, 12 to 14). On a whole section with
+   calculations `medium` missed four major errors that `xhigh` had (runs 17, 18). So `medium` is supported for changes, short
+   passes and documents, not for the first review of a whole unit. `high` was never compared with another effort on one text.
 5. On the excerpts the models of the other family noticed more than `claude-opus-5-6`: 8 to 9 of 11 against 4 to 6. The list
    comes from `gpt-6.2-sol`, so part of the gap may be the bias of the list.
-6. `gpt-6.3-astra` at `max` gave one finding more than at `medium` and as many as `gpt-6.2-sol` at `medium`, for seven times
-   the output of its own `medium` run. Nothing here speaks for more than `medium` in the logic pass.
+6. **False findings are rare at a strong model.** Runs 19 to 30 of the two Codex models: 140 findings, 3 refused, each because of a
+   project rule and none as wrong. The triage was made by the session that led the writing, so this is a record of
+   decisions, not an independent measure of precision.
+7. **Fixes bring new errors.** Five of six repeated reviews found a new major one, nearly always in the changed text. That speaks
+   for a review of changes after every fix, and for its scope: the changed places and what depends on them.
+8. **Reading the repository is what costs.** A review with the reference's tool read 1.8M to 14.4M tokens, 5 to 23 % of the
+   five-hour limit; the one `azvedi review` over a prepared copy read 0.26M (run 37). They are different texts and tasks, so this is an
+   order of magnitude, not a comparison of quality.
 
 ## Limits
 
 Two units, one weak model; repeats only for runs 5 to 10, so a difference of one or two findings may be chance. The excerpts were chosen knowing where the errors are, and their
-task was another one than in the full review, so point 3 overstates the gain. Findings outside the list are not
-triaged yet, so the share of false findings is unknown for every run.
+task was another one than in the full review, so point 3 overstates the gain. Findings of runs 1 to 14 outside the list are not
+triaged yet. Runs 15 to 37 were made for work, not for comparison: texts, prompts and efforts differ between them.
 
 ## Open
 
 - The logic pass over a whole unit, chosen without knowledge of its errors.
-- The share of false findings: triage of what runs 5 to 14 reported outside the list.
+- The triage of what runs 5 to 14 reported outside the list.
+- `high` against `medium` on one whole unit: `high` is in use for first reviews and rests on no comparison.
+- Errors in files that repeat the unit's statements (a theme's summary): the review copy of azvedi does not hold them.
 - Who finds the right place in a source better, `claude-sonnet-5-6` or `qwen4-35b-a3b-swift`: the share of claims with the
   right quote, and the errors that a strong model judging only the quotes then misses.
 - The `mixed` kind (ADR 0007 D05) on another sample: does the weak model add accepted findings to the strong one's.

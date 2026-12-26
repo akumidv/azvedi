@@ -5,10 +5,17 @@ import shutil
 import tomllib
 
 import pytest
+from support import answer_with, fresh_answers, make_desk, review, stamp
 
 from azvedi import cli
 from azvedi.contract import schema
 from azvedi.review import records
+
+
+@pytest.fixture
+def desk(reviewed, tmp_path_factory):
+    return make_desk(reviewed, tmp_path_factory)
+
 
 REVIEW = "units/bowline/README.toml"
 FINDINGS = (
@@ -170,6 +177,38 @@ def test_other_tables_are_kept(reviewed, capsys):
     raw = path.read_text(encoding="utf-8")
     assert 'used = "by hand"' in raw and "added = 2026-12-26" in raw
     assert status_row(reviewed, capsys).startswith("verified ")
+
+
+def test_obsolete_remark_is_dropped(desk, capsys):
+    """R41.11: a change run that answers obsolete on one kept remark: the new file keeps only the other."""
+    assert review(desk, capsys)[0] == 0
+    result = desk.root / ".azvedi/reviews/bowline-1/result.toml"
+    result.write_text(
+        result.read_text(encoding="utf-8")
+        + '\n[[finding]]\nid = "f1"\nseverity = "major"\nblocking = false\nplace = "README.md:3"\ntext = "wrong"\n'
+        + '\n[[disposition]]\nfinding = "f1"\ndecision = "rejected"\nreason = "it is right"\nby = "verifier"\n'
+        + '\n[[finding]]\nid = "f2"\nseverity = "major"\nblocking = false\nplace = "README.md:5"\ntext = "later"\n'
+        + '\n[[disposition]]\nfinding = "f2"\ndecision = "deferred"\nreason = "next round"\nby = "verifier"\n',
+        encoding="utf-8",
+    )
+    assert stamp(desk, capsys)[0] == 0
+    written = records.load_review(desk.root / "units/bowline/README.toml")
+    assert [row.id for row in written.rejected] == ["f1"]
+    assert [row.id for row in written.deferred] == ["f2"]
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    fresh_answers(
+        desk,
+        "I loop it.",
+        answer_with(
+            impact_bounded=True,
+            hunk=[{"id": "H1", "outcome": "accepted"}],
+            previous=[{"id": "P1", "outcome": "obsolete"}, {"id": "P2", "outcome": "open"}],
+        ),
+    )
+    assert review(desk, capsys, "--mode", "change")[0] == 0
+    assert stamp(desk, capsys, "bowline-2")[0] == 0
+    written = records.load_review(desk.root / "units/bowline/README.toml")
+    assert not written.rejected and [row.id for row in written.deferred] == ["f2"]
 
 
 def test_stamp_moves_with_the_unit(reviewed, capsys):

@@ -1,7 +1,9 @@
 import json
 import re
+import tomllib
 
 import pytest
+from support import GOOD, RESULT, answer_with, fresh_answers, make_desk, review
 
 from azvedi import cli
 from azvedi.review import records
@@ -10,10 +12,41 @@ FINDING = '\n[[finding]]\nid = "f1"\nseverity = "{}"\nblocking = {}\nplace = "RE
 DISPOSITION = '\n[[disposition]]\nfinding = "f1"\ndecision = "{}"\nreason = "r"\nby = "{}"\n'
 
 
-def stamp(reviewed, capsys):
-    code = cli.main(["stamp", "bowline-1", "--root", str(reviewed.root)])
+def stamp(reviewed, capsys, run: str = "bowline-1"):
+    code = cli.main(["stamp", run, "--root", str(reviewed.root)])
     printed = capsys.readouterr()
     return code, printed.out + printed.err
+
+
+@pytest.fixture
+def desk(reviewed, tmp_path_factory):
+    return make_desk(reviewed, tmp_path_factory)
+
+
+def run_record(desk, name: str) -> dict:
+    return tomllib.loads((desk.root / ".azvedi/reviews" / name / "run.toml").read_text(encoding="utf-8"))
+
+
+def change(desk, capsys, **extra):
+    """One change review of the edited text, answering every hunk and the earlier findings as given."""
+    fresh_answers(desk, "I loop it.", answer_with(impact_bounded=True, **extra))
+    return review(desk, capsys, "--mode", "change")
+
+
+FIXED_FINDING = """
+[[finding]]
+id = "f1"
+severity = "major"
+blocking = false
+place = "README.md:3"
+text = "wrong"
+
+[[disposition]]
+finding = "f1"
+decision = "fixed"
+reason = "narrowed"
+by = "verifier"
+"""
 
 
 def status(reviewed, capsys, *options):
@@ -44,7 +77,7 @@ def test_stamp_record_complete(reviewed, capsys):
     ("old", "new", "reason"),
     [
         ('mode = "full"', 'mode = "pre-check"', "(1) a `pre-check` run"),
-        ('mode = "full"', 'mode = "change"', "(1) a `change` run"),
+        ('mode = "full"', 'mode = "editorial"', "(1) a `editorial` run"),
         ('family = "y"', 'family = "X"', "(3) the run says cross-family"),
         ('contaminated = "unknown"', 'contaminated = "yes"', "(3) the reviewer read files"),
         ('independence = "cross-family"', 'independence = "same-family-clean"', "(3) contaminated = unknown"),
@@ -218,6 +251,110 @@ def test_restamp_basis_refused_on_content_change(reviewed, capsys):
     reviewed.edit_article("It holds.", "It may hold.")
     assert cli.main(["restamp", "units/bowline", "--basis", "--root", str(reviewed.root)]) == 1
     assert "the text changed since the review" in capsys.readouterr().err
+
+
+def test_refuse_hunk_without_disposition(desk, capsys):
+    """R6.3: a change run whose tool-computed hunks include one without a disposition is refused naming the hunk."""
+    assert review(desk, capsys)[0] == 0
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    fresh_answers(desk, "I loop it.", GOOD)  # the answer carries no hunk row
+    assert review(desk, capsys, "--mode", "change")[0] == 0
+    code, printed = stamp(desk, capsys, "bowline-2")
+    assert code == 1 and "(10) the hunk H1 (README.md) has no disposition" in printed
+
+
+def test_refuse_unbounded_impact(desk, capsys):
+    """R6.13: a change run whose result answers impact_bounded = no is refused, naming a full review."""
+    assert review(desk, capsys)[0] == 0
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    fresh_answers(desk, "I loop it.", answer_with(impact_bounded=False, hunk=[{"id": "H1", "outcome": "accepted"}]))
+    assert review(desk, capsys, "--mode", "change")[0] == 0
+    code, printed = stamp(desk, capsys, "bowline-2")
+    assert code == 1 and "(10)" in printed and "full" in printed
+
+
+def test_stamp_rests_on_a_chain_of_runs(desk, capsys):
+    """R6.18: a full run at X with a major finding marked fixed, and a change run to Y answering it.
+
+    The stamp rests on the chain.
+    """
+    assert review(desk, capsys)[0] == 0
+    result = desk.root / ".azvedi/reviews/bowline-1/result.toml"
+    result.write_text(result.read_text(encoding="utf-8") + FIXED_FINDING, encoding="utf-8")
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    code, printed = change(
+        desk, capsys, hunk=[{"id": "H1", "outcome": "accepted"}], previous=[{"id": "P1", "outcome": "resolved"}]
+    )
+    assert code == 0, printed
+    code, printed = stamp(desk, capsys, "bowline-2")
+    assert code == 0, printed
+    written = records.load_review(desk.root / "units/bowline/README.toml")
+    assert written.digest == run_record(desk, "bowline-2")["digest"]
+    assert not written.rejected and not written.deferred  # the fixed finding is settled, not kept
+
+
+def test_refuse_broken_chain(desk, capsys):
+    """R6.19: a change run whose base digest no earlier run reviewed is refused, naming condition 2 and the digest."""
+    assert review(desk, capsys)[0] == 0
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    assert change(desk, capsys, hunk=[{"id": "H1", "outcome": "accepted"}])[0] == 0
+    path = desk.root / ".azvedi/reviews/bowline-2/run.toml"
+    text = path.read_text(encoding="utf-8")
+    head, sep, tail = text.partition("[base]\n")
+    base = records.load_run(desk.root / ".azvedi/reviews/bowline-1").digest
+    path.write_text(head + sep + tail.replace(f'digest = "{base}"', f'digest = "{"0" * 64}"', 1), encoding="utf-8")
+    code, printed = stamp(desk, capsys, "bowline-2")
+    assert code == 1 and "(2)" in printed and "000000000000" in printed
+
+
+def test_chain_takes_lowest_independence(desk, capsys):
+    """R6.20: a cross-family full run followed by a same-family-clean change run.
+
+    The stamp records same-family-clean, the lowest in the chain.
+    """
+    assert review(desk, capsys)[0] == 0
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    assert change(desk, capsys, hunk=[{"id": "H1", "outcome": "accepted"}])[0] == 0
+    path = desk.root / ".azvedi/reviews/bowline-2/run.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8")
+        .replace('independence = "cross-family"', 'independence = "same-family-clean"')
+        .replace('contaminated = "unknown"', 'contaminated = "no"'),
+        encoding="utf-8",
+    )
+    assert stamp(desk, capsys, "bowline-2")[0] == 0
+    assert records.load_review(desk.root / "units/bowline/README.toml").independence == "same-family-clean"
+
+
+@pytest.mark.parametrize("answer", [None, "open"])
+def test_fixed_finding_needs_an_answer(desk, capsys, answer):
+    """R6.21: a major finding marked fixed needs a later run that answers it resolved or obsolete.
+
+    Silence and an `open` answer both refuse.
+    """
+    assert review(desk, capsys)[0] == 0
+    result = desk.root / ".azvedi/reviews/bowline-1/result.toml"
+    result.write_text(result.read_text(encoding="utf-8") + FIXED_FINDING, encoding="utf-8")
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    extra = {} if answer is None else {"previous": [{"id": "P1", "outcome": answer}]}
+    code, printed = change(desk, capsys, hunk=[{"id": "H1", "outcome": "accepted"}], **extra)
+    assert code == 0, printed
+    code, printed = stamp(desk, capsys, "bowline-2")
+    assert code == 1 and "'f1'" in printed and "bowline-1" in printed
+
+
+def test_affected_claim_needs_a_new_row(desk, capsys):
+    """R6.22: a claim in the impact set of the change run needs a row of that run.
+
+    An unaffected claim keeps its earlier row.
+    """
+    assert review(desk, capsys)[0] == 0
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    weaker = {**RESULT, "source": [row for row in RESULT["source"] if row["claim"] == "strength"]}
+    fresh_answers(desk, "I loop it.", "```json\n" + json.dumps(weaker) + "\n```\n")
+    assert review(desk, capsys, "--mode", "change")[0] == 0
+    code, printed = stamp(desk, capsys, "bowline-2")
+    assert code == 1 and "the claim 'holds'" in printed and "claim 'strength'" not in printed
 
 
 def test_section_requires_all_children(reviewed, capsys):

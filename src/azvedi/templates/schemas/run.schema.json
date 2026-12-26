@@ -15,6 +15,70 @@
     "pack": { "type": "string", "minLength": 1, "description": "Digest of the pack given to the reviewer." },
     "checklist": { "type": "string", "minLength": 1 },
     "method": { "type": "string", "minLength": 1, "description": "Version of azvedi whose method was applied." },
+    "snapshot": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "sha256 of snapshot.json, the normalised text the run reviewed; every run stores it." },
+    "base": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run", "digest"],
+      "description": "A change run only: the run it continues and the digest it reviewed.",
+      "properties": {
+        "run": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$" },
+        "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "hunk": {
+      "type": "array",
+      "default": [],
+      "description": "A change run only: the tool-computed changed places, in order of file and place.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "file"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^H[0-9]+$" },
+          "file": { "type": "string", "minLength": 1 },
+          "section": { "type": "string", "description": "The heading the hunk stands under, Markdown." },
+          "old": { "type": "string", "description": "The text before; a binary file, its sha256. Empty for an added file." },
+          "new": { "type": "string", "description": "The text after; a binary file, its sha256. Empty for a deleted file." }
+        }
+      }
+    },
+    "impact": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A change run only: the sections and claims the change reaches.",
+      "properties": {
+        "sections": { "type": "array", "default": [], "items": { "type": "string" } },
+        "claims": { "type": "array", "default": [], "items": { "type": "string" } }
+      }
+    },
+    "previous": {
+      "type": "array",
+      "default": [],
+      "description": "A change run only: the earlier findings given to the reviewer, verbatim, under P-ids.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "finding"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^P[0-9]+$" },
+          "run": { "type": "string", "description": "The run that found it; empty for a remark of the data file." },
+          "finding": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["severity", "blocking", "place", "text"],
+            "properties": {
+              "severity": { "enum": ["major", "minor"] },
+              "blocking": { "type": "boolean" },
+              "place": { "type": "string" },
+              "text": { "type": "string", "minLength": 1 },
+              "decision": { "type": "string", "description": "Its latest decision: fixed, rejected or deferred." },
+              "reason": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
     "check_errors": { "type": "integer", "minimum": 0, "description": "Errors of `azvedi check` at the reviewed digest." },
     "check_findings": { "type": "array", "default": [], "items": { "type": "string" }, "description": "Those errors, as printed." },
     "copy": { "type": "array", "default": [], "items": { "type": "string" }, "description": "Files of the review copy, by path from the unit folder." },

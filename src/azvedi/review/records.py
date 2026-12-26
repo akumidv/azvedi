@@ -14,7 +14,7 @@ from azvedi.contract import schema, units
 from azvedi.review import toml
 from azvedi.status import digest
 
-RUN, RESULT = "run.toml", "result.toml"
+RUN, RESULT, SNAPSHOT = "run.toml", "result.toml", "snapshot.json"
 WHOLE = "*"  # locator of a source served in full
 HEADING = "Technical data of the article. The [review] table is written by azvedi; do not edit it."
 
@@ -26,6 +26,38 @@ class Rerun:
     execution: str
     exit_status: int
     values: Mapping[str, float]
+
+
+@dataclasses.dataclass(frozen=True)
+class Hunk:
+    """One changed place of the unit, as the tool computed it; `old`/`new` are shown texts, binary ones the sha256."""
+
+    id: str
+    file: str
+    section: str = ""
+    old: str = ""
+    new: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class FindingNote:
+    """An earlier finding or kept remark as the reviewer is given it, verbatim, with its last decision."""
+
+    severity: str
+    blocking: bool
+    place: str
+    text: str
+    decision: str = ""
+    reason: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class PreviousRow:
+    """One earlier finding given to the reviewer under an id of its own (`P1`, `P2`, ...)."""
+
+    id: str
+    run: str = ""
+    finding: FindingNote | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -54,6 +86,13 @@ class Run:
     method: str = ""
     checklist: str = ""
     span_sha: Mapping[tuple[str, str], str] = dataclasses.field(default_factory=dict)
+    snapshot: str = ""
+    base_run: str = ""
+    base_digest: str = ""
+    hunks: tuple[Hunk, ...] = ()
+    impact_sections: tuple[str, ...] = ()
+    impact_claims: frozenset[str] = frozenset()
+    previous: tuple[PreviousRow, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -98,6 +137,23 @@ class Disposition:
 
 
 @dataclasses.dataclass(frozen=True)
+class HunkAnswer:
+    """The reviewer's answer on one tool-computed hunk; `finding` names a finding of this answer or a P-id."""
+
+    id: str
+    outcome: str
+    finding: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class PreviousAnswer:
+    """The reviewer's answer on one earlier finding."""
+
+    id: str
+    outcome: str
+
+
+@dataclasses.dataclass(frozen=True)
 class Result:
     """What the reviewer answered; `dispositions` is keyed by finding id."""
 
@@ -106,6 +162,9 @@ class Result:
     sources: tuple[SourceRow, ...]
     findings: tuple[ReviewFinding, ...]
     dispositions: Mapping[str, Disposition]
+    impact_bounded: bool | None = None
+    hunk_rows: tuple[HunkAnswer, ...] = ()
+    previous_rows: tuple[PreviousAnswer, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -169,6 +228,8 @@ def load_run(folder: Path) -> Run:
     record = schema.validated(_read(path), "run", str(path))
     if record["id"] != folder.name:
         raise schema.RecordError(f"{path} says id = {record['id']!r}, but its folder is {folder.name!r}")
+    if record["mode"] == "change" and "base" not in record:
+        raise schema.RecordError(f"{path} is a change run without [base]: a broken record")
     return Run(
         id=record["id"],
         mode=record["mode"],
@@ -195,6 +256,30 @@ def load_run(folder: Path) -> Run:
         method=record["method"],
         checklist=record["checklist"],
         span_sha={(span["key"], span["locator"]): span["sha256"] for span in record["span"] if "sha256" in span},
+        snapshot=record.get("snapshot", ""),
+        base_run=record.get("base", {}).get("run", ""),
+        base_digest=record.get("base", {}).get("digest", ""),
+        hunks=tuple(
+            Hunk(row["id"], row["file"], row.get("section", ""), row.get("old", ""), row.get("new", ""))
+            for row in record.get("hunk", [])
+        ),
+        impact_sections=tuple(record.get("impact", {}).get("sections", [])),
+        impact_claims=frozenset(record.get("impact", {}).get("claims", [])),
+        previous=tuple(
+            PreviousRow(
+                row["id"],
+                row.get("run", ""),
+                FindingNote(
+                    row["finding"]["severity"],
+                    row["finding"]["blocking"],
+                    row["finding"]["place"],
+                    row["finding"]["text"],
+                    row["finding"].get("decision", ""),
+                    row["finding"].get("reason", ""),
+                ),
+            )
+            for row in record.get("previous", [])
+        ),
     )
 
 
@@ -216,6 +301,11 @@ def load_result(folder: Path) -> Result:
         dispositions={
             row["finding"]: Disposition(row["decision"], row["by"], row["reason"]) for row in record["disposition"]
         },
+        impact_bounded=record.get("impact_bounded"),
+        hunk_rows=tuple(
+            HunkAnswer(row["id"], row["outcome"], row.get("finding", "")) for row in record.get("hunk", [])
+        ),
+        previous_rows=tuple(PreviousAnswer(row["id"], row["outcome"]) for row in record.get("previous", [])),
     )
 
 

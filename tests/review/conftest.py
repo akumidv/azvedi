@@ -1,8 +1,10 @@
+import hashlib
 import re
 
 import pytest
 
 from azvedi.contract import study, units
+from azvedi.review import changes
 from azvedi.status import digest
 
 RUN = """schema = 1
@@ -11,6 +13,7 @@ mode = "full"
 unit = "units/bowline"
 digest = "{digest}"
 basis = "{basis}"
+snapshot = "{snapshot}"
 pack = "p"
 checklist = "c"
 method = "0.1"
@@ -83,23 +86,31 @@ class Reviewed:
         self.record()
 
     def record(self) -> None:
-        """Write the run and its result for the text as it is now."""
-        self.project.write(f"{self.folder}/run.toml", self._run("units/bowline"))
+        """Write the run, its snapshot and its result for the text as it is now, as the driver would."""
+        text, snapshot = self._run("units/bowline")
+        self.project.write(f"{self.folder}/snapshot.json", snapshot)
+        self.project.write(f"{self.folder}/run.toml", text)
         self.project.write(f"{self.folder}/result.toml", RESULT)
 
     def record_section(self) -> None:
         """Write a run of the section `units`."""
-        text = self._run("units").replace("bowline-1", "knots-1")
-        self.project.write(".azvedi/reviews/knots-1/run.toml", text)
+        text, snapshot = self._run("units")
+        self.project.write(".azvedi/reviews/knots-1/snapshot.json", snapshot)
+        self.project.write(".azvedi/reviews/knots-1/run.toml", text.replace("bowline-1", "knots-1"))
         self.project.write(".azvedi/reviews/knots-1/result.toml", RESULT)
 
-    def _run(self, unit_id: str) -> str:
+    def _run(self, unit_id: str) -> tuple[str, str]:
         contract = study.load(self.root / "study.toml")
         found = units.discover(self.root, contract)
         unit = next(unit for unit in found if unit.id == unit_id)
         rests_on = digest.basis(unit.kind, contract)
-        values = {"digest": digest.digest(unit, found, rests_on), "basis": rests_on.id}
-        return RUN.format(**values).replace('unit = "units/bowline"', f'unit = "{unit_id}"')
+        snapshot = changes.snapshot(unit, digest.covered(unit, found, rests_on), rests_on)
+        values = {
+            "digest": digest.digest(unit, found, rests_on),
+            "basis": rests_on.id,
+            "snapshot": hashlib.sha256(snapshot.encode("utf-8")).hexdigest(),
+        }
+        return RUN.format(**values).replace('unit = "units/bowline"', f'unit = "{unit_id}"'), snapshot
 
     def edit_run(self, old, new):
         self.project.edit(f"{self.folder}/run.toml", old, new)

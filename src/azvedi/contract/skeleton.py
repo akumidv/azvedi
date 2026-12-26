@@ -49,14 +49,19 @@ class Skeleton:
 
 def load(path: Path) -> Skeleton:
     """Read and validate a skeleton file."""
-    block = _BLOCK.search(path.read_text(encoding="utf-8").replace("\r\n", "\n"))
+    return parse(path.read_text(encoding="utf-8"), path.name)
+
+
+def parse(text: str, name: str) -> Skeleton:
+    """Validate the skeleton in the text of a `brief.md`; `name` stands in the messages."""
+    block = _BLOCK.search(text.replace("\r\n", "\n"))
     if block is None:
-        raise schema.RecordError(f"{path.name} has no ```toml block")
+        raise schema.RecordError(f"{name} has no ```toml block")
     try:
         raw = tomllib.loads(block[1])
     except tomllib.TOMLDecodeError as error:
-        raise schema.RecordError(f"the block in {path.name} is not valid TOML: {error}") from error
-    record = schema.validated(raw, "skeleton", path.name)
+        raise schema.RecordError(f"the block in {name} is not valid TOML: {error}") from error
+    record = schema.validated(raw, "skeleton", name)
     return Skeleton(
         author_family=record.get("author_family", ""),
         prerequisites=tuple(record["prerequisites"]),
