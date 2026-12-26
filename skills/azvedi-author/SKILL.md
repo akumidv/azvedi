@@ -1,0 +1,33 @@
+---
+name: azvedi-author
+description: Writing study material in this project. Use it to write a topic, subtopic, article or study notes as a unit, or to rework an old unit, with its claims backed by sources.
+metadata:
+  owner: azvedi
+---
+
+# Author a unit
+
+Write `azvedi ...` commands the way this project runs azvedi (in a uv project `uv run azvedi ...`). The method is
+`author.md` in the folder printed by `azvedi path method`; read it before writing. The project's own rules (section
+order, style, extra blocks) win over this skill and over the method. `study.toml` names the language of the texts and
+where units live.
+
+**Before the first step read `delegate.md` in the method folder:** the main session directs and accepts, an economical model
+reads, a mid-level model writes. Read it again after the context was compacted.
+
+## Steps
+
+1. **New unit:** `azvedi new <unit path> --title "<title>"` writes `brief.md`, `README.md` and `solution.md` and never
+   overwrites a file. An old unit is reworked in place.
+2. **Brief first:** in `brief.md` set `author_family`, the outcome, the prerequisites, the example, the self-check and one
+   `[[claim]]` per statement the outcome depends on.
+3. **Sources before prose:** look in the learner's local library (`azvedi library find WORDS...`), then in the project's
+   source copies, then on the network. Cite only a place you opened; model memory is not evidence. A site that refuses you
+   goes to the skill `azvedi-sources`, not off the list. Narrow or drop a claim
+   you cannot support.
+4. **Write** the article and mark each claim with `<!-- azvedi:claim ID -->`.
+5. **Check:** `azvedi check <unit id>`; fix every `ERROR`, read every `note`. It does not run the unit's code: run it and
+   compare the numbers yourself.
+6. **State:** `azvedi status <unit id>`. Leave a new unit as a draft; only a review and `azvedi stamp` make it verified.
+
+When only the project's owner can decide something, ask as `questions.md` in the method folder says.

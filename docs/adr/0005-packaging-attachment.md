@@ -136,3 +136,23 @@ Decision-ID: DEC-0005/D07 · Code: D-RULES-LANG
   ([0008 D01](0008-identity-and-language.md#d01)).
 - **Reconsider if:** mixed-language rule sets cause agents to miss or misread rules in a consumer.
 - **Links:** design §4; spec [R2](../specs/azvedi.spec.md).
+
+<a id="d08"></a>
+### D08 — Skills have one source in `skills/`; a consumer gets stubs per provider
+
+Decision-ID: DEC-0005/D08 · Code: D-SKILL-MODEL (owner directive)
+
+- **Scope:** where azvedi's skills live and how a consuming project registers them.
+- **Premises:** akmon solves the same task: the source stays in the root `skills/`, and each harness folder holds a generated
+  stub, because a harness selects a skill by the frontmatter in its own folder.
+- **Choice:** the same notation. The source of a skill is `skills/<name>/SKILL.md` in the root of this repository and ships in the
+  wheel. `azvedi init` and `azvedi sync` write a stub for every declared provider: the source's frontmatter, a generated mark
+  and a pointer to the source, found through `azvedi path`. `[attach].providers` names providers, not folders:
+  `claude` is `.claude/skills`, `agents` is `.agents/skills`, `qwen` is `.qwen/skills`; default `claude` and `agents`.
+- **Alternatives rejected:** a full copy of the skill in each provider's folder — several copies of one instruction, stale after each
+  update of the package; a dependency on akmon for registration — a consumer of azvedi does not get akmon (design §1).
+- **Consequences:** an update of the package changes what a skill says without a new `sync`, unless its frontmatter
+  changed; `sync --check` reports that. Skills follow the commands that exist: `azvedi-library`, `azvedi-author`,
+  `azvedi-review`; the others of design §14 come with their tools.
+- **Reconsider if:** a provider cannot follow a pointer out of its folder.
+- **Links:** design §14; spec [R36](../specs/azvedi.spec.md).

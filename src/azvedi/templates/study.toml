@@ -1,0 +1,17 @@
+# The azvedi contract of this project: where the study material is and how it is written.
+schema = 1
+goal = { kind = $goal }          # learn | exam | interview | field-entry
+language = { texts = $language }        # language of the study material
+
+# Units are the README.md files under units/ unless [[units]] says otherwise.
+
+[attach]
+providers = ["claude", "agents"]   # claude | agents | qwen: the agents that get the skill stubs
+command = '"$$CLAUDE_PROJECT_DIR/.venv/bin/azvedi"'   # how the harness calls azvedi; the doubled dollar is the template escape
+
+[delegation]
+mode = "remind"            # off | remind | enforce: the hook holds the main session to its role
+# worker = "..."           # the agent or model for reading (the worker level)
+# author = "..."           # the agent or model for writing units (the author level)
+# remind_kb = 60           # reading since the last delegation: one reminder
+# ask_kb = 160             # then a request to confirm; must be larger than remind_kb

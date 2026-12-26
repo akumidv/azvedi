@@ -41,11 +41,14 @@ Decision-ID: DEC-0001/D01 · Code: D-DIGEST
   exists to avoid.
 - **Consequences:** the reference adopts v1 before its first stamp (§15 step 3); baseline outputs must match except
   the digest generation (spec R21); a new or removed file changes the digest; paths are unit-relative, so a move keeps
-  the digest but needs an alias-map entry and resolving links; a differing generation or basis derives
+  the digest and the stamp, while links must resolve and prerequisites naming the old id need an alias-map entry; a differing generation or basis derives
   `digest-basis-changed` — the package keeps every shipped generation, so `status` still compares under the recorded
   generation and aliases, and `restamp --basis` rebinds to the current basis without review only when the digest under
   the recorded basis matches; golden digests are pinned in tests; any later normalisation change is a new generation,
-  detectable rather than silent.
+  detectable rather than silent. D-A17-DIGEST-EXCLUDE (a): the exclusion globs are `digest_exclude` in each `[[units]]`
+  group; the package default leaves out hidden files and `__pycache__`, and a consumer adds rendered output its own code
+  makes (the reference: `charts/*.html`, `charts/*.png`), so a redraw never voids a review, at the price that a damaged
+  picture goes unnoticed by the digest.
 - **Reconsider if:** a stamp is ever written under the legacy `rev` before v1 lands — adoption is free only while no
   stamp exists.
 - **Links:** design §2, §6, §15; spec [R4, R5, R6.4, R21.1](../specs/azvedi.spec.md).
@@ -115,10 +118,13 @@ Decision-ID: DEC-0001/D04 · Code: D-STAMP-GATE
   every tool-computed hunk has a disposition, the impact set was in the pack and the reviewer answered
   `impact_bounded = yes`. `coverage_confirmed` is reported, not gated: an article that does not deliver its outcome
   fails through a blocking finding (6). `verified` is derived from the stamp record plus a digest match, never from
-  the written status line.
+  the written status line. D-A17-STAMP-PLACE (d): the record is `stamp.toml` in the accepted run's directory, and the
+  tool-written status line points to it (date, engine, first 12 digits of the digest, run id).
 - **Alternatives rejected:** (b) the earlier gate (digest match plus presence of rows and dispositions) — a deferred
   blocking finding, a `partial` row or a hand-made report could stamp; (c) the reviewer's verdict decides — a model,
-  not the tool, would decide the stamp.
+  not the tool, would decide the stamp. For the place of the record: a separate tree of stamps — it has to follow every
+  move of a unit; a hidden file in the unit folder — unseen by the reader and easily left out of a commit; front matter
+  — the status is written twice and shows as a table on GitHub.
 - **Consequences:** `stamp` names the first failing condition and the claim or finding it concerns; only `draft` is
   hand-written — `check` fails a `verified` word with no stamp record and any derived word in a status line, and warns
   when a stamped unit's line still says `verified` after a change; the E5 sandbox runs the command of the claim's
@@ -155,7 +161,10 @@ Decision-ID: DEC-0001/D05 · Code: D-REVIEW-RECORD
 - **Alternatives rejected:** (b) one model-written report with a self-reported header — a mistaken or fabricated
   header stamps; (c) a git worktree as the review copy — it carries prior reports, scratch areas and instruction files,
   and cannot show uncommitted edits.
-- **Consequences:** `stamp` accepts only a run the driver wrote; contamination is `no` when the adapter's log shows
+- **Consequences:** D-A17-RUN-FIELDS (a): `run.toml` (the driver), `result.toml` (the reviewer and the triage),
+  `stamp.toml` (what was accepted) and `snapshot.json`, a copy of the accepted text for a later change review, kept in
+  one file so that no tool takes it for material; `[review].runs` names the folder, `docs/reviews` by default. `stamp`
+  accepts only a run the driver wrote; contamination is `no` when the adapter's log shows
   only reads inside the copy, `yes` on a forbidden read and `unknown` when the adapter keeps no read log; `unknown`
   refuses a `same-family-clean` stamp and is recorded for `cross-family`
   ([0007 D02](0007-scope-and-review-independence.md#d02)); schema files for every machine record ship in
@@ -221,3 +230,18 @@ Decision-ID: DEC-0001/D07 · Code: D-ENGINE-ADAPTER
   through the driver and an adapter, so no harness is required (§16).
 - **Reconsider if:** no supported harness can show `fresh_process` and `cwd_confined`.
 - **Links:** design §7, §14, §16; spec [R33](../specs/azvedi.spec.md).
+
+<a id="d08"></a>
+### D08 — Fixing after a review stops after three rounds
+
+Decision-ID: DEC-0001/D08 · Code: D-REVIEW-ROUNDS
+
+- **Choice:** the method gives consumers a common stopping rule (`method/revise.md`): at most three repeated checks, after
+  which minor findings become open questions; a wrong fact or a `blocking` finding is never waived. `review.max_rounds`
+  in the contract changes the number, default 3.
+- **Alternatives rejected:** a rule in each consumer — every project would rediscover it; two rounds — the reference's
+  pilot needed a third; no limit — each fix adds text, and new text adds small findings.
+- **Consequences:** `review` says which round it runs and points to the rule at the last one; it does not refuse a run,
+  and the stamp gate is unchanged.
+- **Reconsider if:** measured rounds show that a third check rarely finds a real error.
+- **Links:** spec [R35](../specs/azvedi.spec.md).

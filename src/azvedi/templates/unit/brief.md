@@ -1,0 +1,26 @@
+# $title: brief
+
+```toml
+schema = 1
+# author_family = ""  # who writes the text: the vendor of the model, or "human"
+outcome = ""
+prerequisites = []  # unit ids, for example "theme/questions/01_section/02_unit"
+example = ""
+self_check = ""
+practice = []
+exclusions = []
+
+# One block per key claim; the article marks it with <!-- azvedi:claim ID -->.
+# [[claim]]
+# id = "early-exercise"
+# kind = "definition"
+# outcome_required = true
+# planned_evidence = "E1"
+# section = "explanation"
+
+# A run that prints a number of the article; the claim names it: execution = "table".
+# [[execution]]
+# id = "table"
+# command = "uv run python theme/questions/01_section/02_unit/module.py"
+# expect = [{ label = "total =", value = 6.09, tolerance = 0.01 }]
+```

@@ -1,0 +1,382 @@
+"""Running one full review of a unit by an engine of another family and recording it."""
+
+from __future__ import annotations
+
+import dataclasses
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import subprocess
+import tomllib
+from collections.abc import Callable, Mapping, Sequence
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+import azvedi
+from azvedi.checks import run as checks
+from azvedi.contract import schema, skeleton, study, units
+from azvedi.library import keys as book_keys
+from azvedi.review import records, rerun, toml
+from azvedi.sources import library
+from azvedi.status import derived, digest
+
+ENGINE_TIMEOUT = 3600
+_JSON_BLOCK = re.compile(r"```json[ \t]*\n(.*?)\n```", re.DOTALL)
+_ATTEMPT = """
+
+# This step
+
+Read the article and solve its self-check task from the article alone. The reference answer is withheld from your
+folder and comes in the next step. Reply with your solution only, in {language}; no review yet.
+"""
+_REVIEW = """
+
+# This step
+
+{answers}Do the whole review now. Write the texts of findings in {language}.
+End your reply with one JSON block of exactly this shape, and nothing after it:
+
+```json
+{{
+  "schema": 1,
+  "inventory_complete": true,
+  "coverage_confirmed": true,
+  "source": [
+    {{"claim": "ID from brief.md", "evidence": "E1", "key": "source key as in sources/INDEX.md",
+      "locator": "section, page or equation", "outcome": "supports"}},
+    {{"claim": "ID of a claim that rests on code", "evidence": "E5", "outcome": "supports"}}
+  ],
+  "finding": [
+    {{"id": "short-id", "severity": "major", "blocking": false, "place": "README.md:120", "text": "what, why, fix"}}
+  ]
+}}
+```
+
+- `inventory_complete`: brief.md lists every claim the outcome rests on. `coverage_confirmed`: the article delivers it.
+- `source`: at least one row for every claim of brief.md. `evidence`: E1 original, E2 identical copy, E3 excerpt,
+  E4 derivation shown in the text, E5 code whose output is in `rerun/`; `key` and `locator` for E1 to E3 only.
+- `outcome`: `supports` only if you opened the place and it says what the article says, under the same conditions;
+  otherwise `partial`, `contradicts` or `not-opened`.
+- `severity`: `major` or `minor`; `blocking` true or false. Empty lists are allowed.
+"""
+_RETRY = """The JSON block does not fit: {problem}
+
+Reply with the corrected JSON block only. Change the form, not your judgement."""
+
+
+@dataclasses.dataclass
+class Session:
+    """A conversation with the engine: every step continues the previous one."""
+
+    engine: study.Engine
+    work: Path
+    id: str = ""
+    calls: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+
+    def ask(self, prompt: str) -> str:
+        """Run one step through the adapter and return the engine's last message."""
+        answer = self.work / f"answer-{len(self.calls) + 1}.md"
+        request = {
+            "prompt": prompt,
+            "copy": str(self.work / "copy"),
+            "answer": str(answer),
+            "log": str(self.work / "engine.log"),
+            "session": self.id,
+        }
+        reply, text = self._step(request, answer)
+        self.id = reply["session"]
+        usage = reply.get("usage")
+        spent = usage or {"input": len(prompt) // 3, "output": answer.stat().st_size // 3}
+        row = {"level": "verifier", "engine": self.engine.name, **spent}
+        self.calls.append({**row, "source": "reported" if usage else "estimated"})
+        return text
+
+    def _step(self, request: Mapping[str, str], answer: Path) -> tuple[dict[str, Any], str]:
+        """Call the adapter; every way it can fail is a failure of the engine, not of the review's form."""
+        failed = f"the engine {self.engine.name} failed"
+        try:
+            done = subprocess.run(
+                self.engine.command,
+                input=json.dumps(request),
+                capture_output=True,
+                text=True,
+                timeout=ENGINE_TIMEOUT,
+                check=False,
+            )
+            if done.returncode or not answer.is_file():
+                reason = done.stderr.strip()[-1500:] or "it wrote no answer"
+                raise schema.RecordError(f"{failed}: {reason}")
+            reply = json.loads(done.stdout)
+            text = answer.read_text(encoding="utf-8")
+        except (OSError, subprocess.TimeoutExpired, ValueError) as error:
+            raise schema.RecordError(f"{failed}: {error}") from error
+        if not isinstance(reply, dict) or not reply.get("session"):
+            raise schema.RecordError(f"the adapter of {self.engine.name} reported no session")
+        return reply, text
+
+
+@dataclasses.dataclass(frozen=True)
+class Material:
+    """Everything a review of one unit needs, checked before any model is called."""
+
+    root: Path
+    contract: study.Contract
+    unit: units.Unit
+    files: tuple[tuple[str, Path], ...]
+    answers: tuple[str, ...]
+    digest: str
+    basis: str
+    plan: skeleton.Skeleton | None
+    copies: Mapping[str, library.Copy]
+
+
+def prepare(path: str, root: Path, contract: study.Contract, environ: Mapping[str, str] | None = None) -> Material:
+    """Collect the unit's files and sources; refuse a unit that could not be stamped anyway."""
+    environ = os.environ if environ is None else environ
+    found = units.discover(root, contract)
+    unit_id = units.resolve(path, contract.aliases)
+    unit = next((unit for unit in found if unit.id == unit_id), None)
+    if unit is None:
+        raise ValueError(f"no unit {unit_id!r}")
+    plan = skeleton.load(unit.brief) if unit.brief.is_file() else None
+    if unit.kind == "unit" and plan is None:
+        raise ValueError(f"{unit_id} has no {units.BRIEF}: a review needs its outcome and claims")
+    report = checks.run(root, contract, [unit_id], environ)
+    errors = [str(finding) for finding in report.findings if not finding.is_note]
+    if errors:
+        raise ValueError("`azvedi check` fails, fix it first:\n" + "\n".join(errors))
+    keys = library.cited(unit.article.read_text(encoding="utf-8"))
+    shelf = book_keys.shelf(environ) if any(key.startswith("lib:") for key in keys) else None
+    copies = library.copies(keys, root, contract, shelf)
+    if missing := [key for key in keys if key not in copies]:
+        raise ValueError(f"no local copy in {contract.sources.manifest} for: {', '.join(missing)}")
+    rests_on = digest.basis(unit.kind, contract)
+    files = tuple(digest.covered(unit, found, rests_on))
+    patterns = contract.answers(unit.kind)
+    answers = tuple(name for name, _ in files if any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns))
+    return Material(
+        root, contract, unit, files, answers, digest.digest(unit, found, rests_on), rests_on.id, plan, copies
+    )
+
+
+def choose(contract: study.Contract, author_family: str, name: str) -> study.Engine:
+    """Return the named engine, or the first one of another family than the author's."""
+    if not author_family:
+        raise ValueError(f"the author's family is unknown: set `author_family` in the unit's {units.BRIEF}")
+    named = [engine for engine in contract.engines if not name or engine.name == name]
+    for engine in named:
+        if engine.family.casefold() != author_family.casefold():
+            return engine
+    known = ", ".join(f"{engine.name} ({engine.family})" for engine in contract.engines) or "none"
+    raise ValueError(f"no engine of another family than {author_family!r}; {study.FILE_NAME} declares: {known}")
+
+
+def earlier_rounds(unit: units.Unit, root: Path, contract: study.Contract) -> int:
+    """Count the runs of the unit since its last stamped one: the round a new run would be."""
+    current = _slug(unit.id)
+    runs = []
+    for record in (root / contract.runs).glob(f"*/{records.RUN}"):
+        if _unit_of(record, contract) != unit.id:
+            continue
+        slug, _, number = record.parent.name.rpartition("-")
+        # A run has no time of its own: the counter orders the runs, and another slug is from before a rename.
+        order = (slug == current, int(number) if number.isdecimal() else 0, record.parent.name)
+        runs.append((order, (record.parent / records.STAMP).is_file()))
+    count = 0
+    for _, is_stamped in sorted(runs):
+        count = 0 if is_stamped else count + 1
+    return count
+
+
+def _unit_of(record: Path, contract: study.Contract) -> str:
+    """Return the unit a run record names; empty for a record that cannot be read, which counts for no unit."""
+    try:
+        name = tomllib.loads(record.read_text(encoding="utf-8")).get("unit")
+    except (OSError, ValueError):
+        return ""
+    return units.resolve(name, contract.aliases) if isinstance(name, str) else ""
+
+
+def round_note(number: int, limit: int) -> str:
+    """Say which round a repeated review is, and from the last one where the stopping rule is."""
+    note = f"round {number} of {limit}"
+    if number < limit:
+        return note
+    rule = resources.files("azvedi") / "method" / "revise.md"
+    return (
+        f"{note}: stop fixing after this one, as {rule} says: minor findings become open questions of the unit, "
+        "but a wrong fact or a blocking finding is never waived"
+    )
+
+
+def review(material: Material, engine: study.Engine, work: Path, tell: Callable[[str], None]) -> Path:
+    """Run the review and write its folder; `work` is an empty scratch folder outside the project."""
+    root, contract = material.root, material.contract
+    plan = material.plan
+    needed = [claim.execution for claim in plan.claims if claim.planned_evidence == "E5"] if plan else []
+    names = list(dict.fromkeys(needed))
+    tell(f"running the code again: {len(names)}")
+    outputs = rerun.run(names, plan, root) if plan else []
+    if _digest(material) != material.digest:
+        raise ValueError(f"running the code changed the files of {material.unit.id}; review it again")
+    _build_copy(material, outputs, contract, work / "copy")
+    session = Session(engine, work)
+    method = (resources.files("azvedi") / "method" / "review.md").read_text(encoding="utf-8")
+    language = f"the language with code `{contract.language}`"
+    attempt, answers = "", ""
+    if material.answers:
+        tell(f"{engine.name}: solving the self-check")
+        attempt = session.ask(method + _ATTEMPT.format(language=language))
+        _copy_files(material, work / "copy", material.answers)
+        answers = f"The reference answer is now in your folder: {', '.join('unit/' + a for a in material.answers)}.\n"
+    tell(f"{engine.name}: reviewing")
+    ask = _REVIEW.format(answers=answers, language=language)
+    result = _result(session, ask if session.id else method + ask)
+    folder = _new_folder(material.unit, root, contract)
+    record = {
+        "schema": 1,
+        "id": folder.name,
+        "mode": "full",
+        "unit": material.unit.id,
+        "digest": material.digest,
+        "basis": material.basis,
+        "pack": _hash(method + _ATTEMPT + _REVIEW + _tree(work / "copy")),
+        "checklist": _hash(method),
+        "method": azvedi.__version__,
+        "check_errors": 0,
+        "copy": [name for name, _ in material.files if name not in material.answers],
+        "independence": "cross-family",
+        "contaminated": "unknown",
+        "author": {"engine": "", "family": plan.author_family if plan else "", "assumed": False},
+        "reviewer": {"engine": engine.name, "family": engine.family, "session": session.id},
+        **({"self_check": {"attempt": _hash(attempt), "revealed_after_attempt": True}} if material.answers else {}),
+        "span": [{"key": key, "locator": records.WHOLE, "sha256": c.sha256} for key, c in material.copies.items()],
+        "rerun": [_rerun_row(output) for output in outputs],
+        "call": session.calls,
+    }
+    schema.validated(record, "run", records.RUN)
+    folder.mkdir(parents=True)
+    (folder / records.RUN).write_text(toml.dumps(record, "Written by azvedi; do not edit."), encoding="utf-8")
+    (folder / records.RESULT).write_text(
+        toml.dumps(result, "The reviewer's answer; triage adds [[disposition]] rows."), encoding="utf-8"
+    )
+    (folder / "report.md").write_text(_report(record, result, attempt), encoding="utf-8")
+    return folder
+
+
+def _digest(material: Material) -> str:
+    found = units.discover(material.root, material.contract)
+    return digest.digest(material.unit, found, digest.basis(material.unit.kind, material.contract))
+
+
+def _build_copy(material: Material, outputs: Sequence[rerun.Output], contract: study.Contract, copy: Path) -> None:
+    _copy_files(material, copy, [name for name, _ in material.files if name not in material.answers])
+    (copy / "sources").mkdir(parents=True)
+    index = ["# Sources: key = file"]
+    for number, (key, source) in enumerate(material.copies.items(), 1):
+        name = f"{number:02}.txt"
+        (copy / "sources" / name).write_text(library.text_of(source, contract.sources.pdf_text), encoding="utf-8")
+        index.append(f"- `{key}` = {name}")
+    (copy / "sources" / "INDEX.md").write_text("\n".join(index) + "\n", encoding="utf-8")
+    (copy / "rerun").mkdir()
+    for output in outputs:
+        text = f"exit status {output.exit_status}\n\n{output.text}"
+        (copy / "rerun" / f"{output.execution}.txt").write_text(text, encoding="utf-8")
+
+
+def _copy_files(material: Material, copy: Path, names: Sequence[str]) -> None:
+    for name, file in material.files:
+        if name in names:
+            target = copy / "unit" / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(file.read_bytes())
+
+
+def _result(session: Session, prompt: str) -> dict[str, Any]:
+    """Ask for the review; an answer of the wrong form gets one chance to correct the form."""
+    try:
+        return _parsed(session.ask(prompt))
+    except ValueError as error:
+        return _parsed(session.ask(_RETRY.format(problem=error)))
+
+
+def _parsed(answer: str) -> dict[str, Any]:
+    blocks = _JSON_BLOCK.findall(answer)
+    raw = json.loads(blocks[-1] if blocks else answer)
+    if not isinstance(raw, dict) or raw.get("disposition"):
+        raise ValueError("expected an object without `disposition`: the triage is not the reviewer's")
+    try:
+        record = schema.validated(raw, "result", "the reviewer's answer")
+    except schema.RecordError as error:
+        raise ValueError(str(error)) from error
+    return {key: value for key, value in record.items() if key != "disposition"}  # triage appends its own tables
+
+
+def _rerun_row(output: rerun.Output) -> dict[str, Any]:
+    values = [
+        {"label": row.label, "expected": row.value, "got": got, "ok": rerun.is_within(got, row)}
+        for row in output.expected
+        if (got := output.values.get(row.label)) is not None
+    ]
+    return {"execution": output.execution, "exit_status": output.exit_status, "values": values}
+
+
+def _new_folder(unit: units.Unit, root: Path, contract: study.Contract) -> Path:
+    """Name the run after the unit, then a counter."""
+    slug = _slug(unit.id)
+    number = 1
+    while (folder := derived.run_folder(root, contract, f"{slug}-{number}")).exists():
+        number += 1
+    return folder
+
+
+def _slug(unit_id: str) -> str:
+    """Return the unit's theme and the numbers of its folders, as the name of its runs starts."""
+    parts = [part for part in unit_id.split("/") if part not in ("questions", "units")]
+    short = [match[1] if index and (match := re.match(r"(\d+)_", part)) else part for index, part in enumerate(parts)]
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", "_".join(short)).strip("-_") or "unit"
+
+
+def _report(record: Mapping[str, Any], result: Mapping[str, Any], attempt: str) -> str:
+    reviewer = record["reviewer"]
+    lines = [
+        f"# Review {record['id']}",
+        "",
+        f"`{record['unit']}` · digest `{record['digest'][:12]}` · {reviewer['engine']} ({reviewer['family']})",
+        "",
+        f"- list of claims complete: {'yes' if result['inventory_complete'] else 'no'}",
+        f"- outcome delivered: {'yes' if result['coverage_confirmed'] else 'no'}",
+        "",
+        "## Findings",
+        "",
+        *(map(_finding_line, result["finding"]) if result["finding"] else ["None."]),
+        "",
+        "## Claims",
+        "",
+        "| claim | evidence | place | outcome |",
+        "|---|---|---|---|",
+        *(
+            f"| {row['claim']} | {row['evidence']} | {row.get('key', '')} {row.get('locator', '')} | {row['outcome']} |"
+            for row in result["source"]
+        ),
+    ]
+    if attempt:
+        lines += ["", "## The reviewer's own solution of the self-check", "", attempt.strip()]
+    return "\n".join(lines) + "\n"
+
+
+def _finding_line(row: Mapping[str, Any]) -> str:
+    weight = f"{'blocking, ' if row['blocking'] else ''}{row['severity']}"
+    return f"- **{row['id']}** ({weight}), {row['place']}: {row['text']}"
+
+
+def _tree(folder: Path) -> str:
+    files = sorted(path for path in folder.rglob("*") if path.is_file())
+    return "".join(f"{path.relative_to(folder)}\0{hashlib.sha256(path.read_bytes()).hexdigest()}\n" for path in files)
+
+
+def _hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()

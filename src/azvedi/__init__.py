@@ -1,7 +1,7 @@
 """azvedi — pluggable study-material engine.
 
-Design stage: this package holds no mechanics yet. The engine method, tools and reader
-arrive through the staged migration described in docs/design/initial-design.md §5.
+Built so far: the authoring slice (contract, unit discovery, `status`, `check`, `new`) and the stamp with its gate. The
+review driver, evidence and plan tools follow the plan in docs/design/azvedi.md §15.
 """
 
 __version__ = "0.0.0"

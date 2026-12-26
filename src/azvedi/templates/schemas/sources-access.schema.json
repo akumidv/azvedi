@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "access.json",
+  "description": "What is known about the sources of a project that have no registered copy, or one nobody read; written by azvedi only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema"],
+  "properties": {
+    "schema": { "const": 1 },
+    "sources": {
+      "type": "object",
+      "default": {},
+      "description": "Source key = what was found out about it.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": { "enum": ["needs-human", "paywalled", "dead"] },
+          "note": { "type": "string" },
+          "read": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 } }
+        }
+      }
+    }
+  }
+}

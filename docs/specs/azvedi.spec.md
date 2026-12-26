@@ -99,7 +99,7 @@ content. Content SHALL be UTF-8, NFC, BOM removed, with LF line endings; Markdow
 collapse intra-paragraph whitespace runs to one space outside inline code spans, keep a hard line break as one
 canonical marker and keep fenced code exactly; code and data SHALL keep their exact bytes after LF; binary files SHALL
 be hashed raw. Only the single status line found through `marker.status` and blocks between
-`<!-- azvedi:generated -->` markers SHALL be removed. The stamp SHALL record the generation `d1` and a basis hash over
+`<!-- azvedi:generated -->` and `<!-- /azvedi:generated -->` markers SHALL be removed. The stamp SHALL record the generation `d1` and a basis hash over
 the digest-relevant contract keys.
 
 - **R4.1 — Golden values.** GIVEN the fixture units, including a binary companion and a non-ASCII path · WHEN digested ·
@@ -124,9 +124,9 @@ the digest-relevant contract keys.
   globs, and separately a file matching them · THEN the first changes the digest and `status` reports
   `changed-after-review`, and the second leaves both unchanged. Test:
   `unit tests/status/test_digest.py::test_new_companion_changes_digest`.
-- **R4.10 — Move with alias.** GIVEN a stamped unit folder moved with an alias-map entry and every link resolving ·
-  WHEN digested · THEN the digest is unchanged and the stamp holds; without the alias-map entry `check` fails naming the
-  old id. Test: `unit tests/status/test_digest.py::test_move_with_alias_keeps_digest`.
+- **R4.10 — Move.** GIVEN a stamped unit folder moved with every link resolving · WHEN `status` runs · THEN the digest
+  is unchanged and the unit is still `verified`, with or without an alias-map entry. Test:
+  `unit tests/status/test_digest.py::test_move_keeps_digest`.
 
 ### R5 — Status is derived, never typed · ADDED (azvedi §6, D-STAMP-GATE, D-FRESHNESS) · A17.3, A17.6
 
@@ -187,14 +187,16 @@ allows, with `access` meeting D-CARDS, and R4 `web:` lines checked online — `p
 never accept: the claim is narrowed and re-reviewed; (6) no blocking finding (one the reviewer marks as affecting the
 outcome or an outcome-required claim) is open — it is `fixed`, proven by a later change review; every major finding
 has a disposition `fixed|rejected|deferred` with a reason, written by the verifier-level triage and never by the
-author engine; (7) every computed claim has a passing E5 rerun record (R31), the execution of record; (8) the offline
+author engine; (7) every claim planned at E5 has a passing rerun record (R31), the execution of record; (8) the offline
 conditions (R11) hold; (9) no answer-bearing file was in the review copy, and where the unit has one, the driver's log
 shows the reviewer's attempt recorded before the answer was served (R12); (10) in a change mode, every tool-computed
 hunk has a disposition, the impact set was in the pack and the reviewer answered `impact_bounded = yes`.
 `coverage_confirmed` SHALL be reported, not gated. `stamp` SHALL record date, unit id, generation, digest,
 basis hash, covered paths, run id, pack digest, independence, author and reviewer engine and family, base digest,
 evidence ids per claim and method version, and SHALL store the normalised covered content as a snapshot addressed by
-the digest.
+the digest. The record is `stamp.toml` in the run's directory, which refers to `run.toml` for what that file already
+holds; `stamp` then writes the status line with the date, the reviewer engine, the first 12 digits of the digest and the
+run id. A status line whose run has no `stamp.toml`, or whose digits differ from the recorded digest, is no stamp.
 
 - **R6.1 — Digest mismatch.** GIVEN a run for digest X and a unit at Y · WHEN `stamp` runs · THEN it refuses naming X
   and Y. Test: `unit tests/review/test_stamp.py::test_refuse_on_digest_mismatch` · A17.3.
@@ -326,7 +328,7 @@ R4 line), `sha8` being display only.
   the evidence condition accepts, and the article's `label.corroborated` is enforced through gate condition 4 (`check`
   green at the reviewed digest), so an article without it is refused naming that condition. Test:
   `unit tests/review/test_evidence_gate.py::test_definition_corroborated`.
-- **R10.5 — Reproduction tolerance.** GIVEN a computed output value outside the tolerance its `[execution.<id>]` record
+- **R10.5 — Reproduction tolerance.** GIVEN a computed output value outside the tolerance its `[[execution]]` record
   declares for that output on rerun · WHEN `stamp` runs · THEN it refuses naming the claim, the output and both values.
   Test:
   `unit tests/review/test_evidence_gate.py::test_reproduction_out_of_tolerance`.
@@ -404,15 +406,15 @@ accept a `pre-check` run or a run inside the author's context.
 format, rule anchors, source keys, label coverage, exactly one status line per article outside code fences located
 through `marker.status`, the absence of aliases of different ids that collide after NFC and case folding, the rubric
 parts of design §5 located through their marker ids — a missing required part and a present part without its marker
-fail, and the goal practice part (`marker.practice`) is optional — and, for every computed claim, an `execution` id
-naming a declared `[execution.<id>]` record, on the contract's scopes, using the standard library only, and SHALL run
+fail, and the goal practice part (`marker.practice`) is optional — and, for every claim planned at E5, an `execution` id
+naming a declared `[[execution]]` record, on the contract's scopes, using the standard library only, and SHALL run
 without any extra installed.
 
 - **R13.1 — Broken anchor.** GIVEN a link to a missing heading anchor · WHEN `check` runs · THEN it fails with file,
   line and target. Test: `unit tests/checks/test_links.py::test_missing_anchor`.
 - **R13.2 — Core imports stdlib only.** GIVEN the core packages · WHEN every module is imported in a fresh interpreter ·
   THEN no module outside the standard library is loaded. Test:
-  `unit tests/test_core_stdlib.py::test_core_imports_stdlib_only`.
+  `unit tests/consumer/test_core_only.py::test_core_imports_stdlib_only`.
 - **R13.3 — Slug rules.** GIVEN headings with non-ASCII text and the default `[render].slug` · WHEN anchors are
   computed · THEN they match the GitHub slug rule, not case folding. Test:
   `unit tests/checks/test_links.py::test_unicode_slugs`.
@@ -425,17 +427,23 @@ without any extra installed.
   fails with file, line and anchor. Test: `unit tests/checks/test_rule_anchors.py::test_broken_rule_anchor`.
 - **R13.7 — One status line.** GIVEN an article with no status line, another with two, and a third with one plus a
   status-like line inside a code fence · WHEN `check` runs · THEN the first two fail naming the file and the count, and
-  the third passes. Test: `unit tests/checks/test_status_line.py::test_status_line_exactly_one`.
+  the third passes. Test: `unit tests/checks/test_articles.py::test_article_defect_fails`.
 - **R13.8 — Alias collision.** GIVEN aliases of two different marker ids equal after NFC and case folding · WHEN `check`
   runs · THEN it fails naming both ids and the alias. Test:
   `unit tests/contract/test_markers.py::test_alias_collision_fails`.
 - **R13.9 — Missing rubric part.** GIVEN an article with no self-check part · WHEN `check` runs · THEN it fails naming
-  the file and `marker.self-check`. Test: `unit tests/checks/test_rubric.py::test_missing_required_part_fails`.
+  the file and `marker.self-check`. Test: `unit tests/checks/test_articles.py::test_article_defect_fails`.
 - **R13.10 — Empty part.** GIVEN an article whose marker for a required rubric part is followed directly by the next
   marker · WHEN `check` runs · THEN it fails naming the file and the marker id. Test:
-  `unit tests/checks/test_rubric.py::test_empty_part_fails`.
+  `unit tests/checks/test_articles.py::test_article_defect_fails`.
 - **R13.11 — Goal practice optional.** GIVEN an article with every required part and no `marker.practice` part · WHEN
-  `check` runs · THEN it passes. Test: `unit tests/checks/test_rubric.py::test_practice_part_optional`.
+  `check` runs · THEN it passes. Test: `unit tests/checks/test_articles.py::test_complete_unit_passes_without_practice_part`.
+- **R13.13 — New unit without a skeleton.** GIVEN `[check].legacy_units` naming a list and a unit outside it with no
+  `brief.md` · WHEN `check` runs · THEN it fails naming the unit and the list. Test:
+  `unit tests/checks/test_articles.py::test_new_unit_outside_the_legacy_list_needs_a_brief`.
+- **R13.14 — Prerequisite not linked.** GIVEN a `brief.md` declaring an existing unit the article does not link · WHEN
+  `check` runs · THEN it fails naming the prerequisite; a declared unit that does not exist is a note. Test:
+  `unit tests/checks/test_articles.py::test_declared_prerequisite_must_be_linked`.
 
 ## Graph and plans
 
@@ -986,16 +994,16 @@ from a sources-checked row, whose rows reference `claim_id`.
 
 - **R29.1 — Inventory parsed.** GIVEN a brief with two `[[claim]]` entries and an article with both markers · WHEN
   `check` runs · THEN it passes and each claim carries its declared fields. Test:
-  `unit tests/checks/test_claims.py::test_inventory_parsed`.
+  `unit tests/checks/test_articles.py::test_complete_unit_passes_without_practice_part`.
 - **R29.2 — Marker without entry.** GIVEN an article marker naming an id absent from the inventory · WHEN `check` runs ·
-  THEN it fails naming the id, file and line. Test: `unit tests/checks/test_claims.py::test_marker_without_entry_fails`.
+  THEN it fails naming the id, file and line. Test: `unit tests/checks/test_articles.py::test_article_defect_fails`.
 - **R29.3 — Duplicate id.** GIVEN two `[[claim]]` entries with one id · WHEN `check` runs · THEN it fails naming the id.
-  Test: `unit tests/checks/test_claims.py::test_duplicate_claim_id_fails`.
+  Test: `unit tests/checks/test_articles.py::test_duplicate_claim_id_fails`.
 - **R29.4 — Dropped planned claim (formerly R28.4).** GIVEN an outcome-required inventory claim with no marker in the
   article · WHEN `check` runs · THEN it fails naming the claim id. Test:
-  `unit tests/checks/test_claims.py::test_dropped_planned_claim_reported`.
+  `unit tests/checks/test_articles.py::test_article_defect_fails`.
 - **R29.5 — Non-ASCII id.** GIVEN a claim id in Cyrillic · WHEN `check` runs · THEN it fails naming the id. Test:
-  `unit tests/checks/test_claims.py::test_claim_id_ascii_only`.
+  `unit tests/checks/test_articles.py::test_brief_defect_fails`.
 - **R29.6 — Inventory over row.** GIVEN an inventory claim with `outcome_required = true` and a row stating another kind
   and `outcome_required = false` · WHEN the stamp gate runs · THEN it uses the inventory's values and still requires a
   `supports` row. Test: `unit tests/review/test_evidence_gate.py::test_claim_fields_from_inventory`.
@@ -1004,9 +1012,9 @@ from a sources-checked row, whose rows reference `claim_id`.
   accepted outline · WHEN `check` runs · THEN the first fails naming the skeleton and the id, the second passes and is
   reported as unmapped, and the third fails naming the skeleton. Test:
   `unit tests/checks/test_claims.py::test_skeleton_unknown_outline_item_fails`.
-- **R29.8 — Execution record declared.** GIVEN a computed claim with no `execution` id, and another whose `execution`
-  id names no `[execution.<id>]` record · WHEN `check` runs · THEN both fail naming the claim and, for the second, the
-  id. Test: `unit tests/checks/test_claims.py::test_computed_claim_execution_declared`.
+- **R29.8 — Execution record declared.** GIVEN a claim planned at E5 with no `execution` id, and another whose `execution`
+  id names no `[[execution]]` record · WHEN `check` runs · THEN both fail naming the claim and, for the second, the
+  id. Test: `unit tests/checks/test_articles.py::test_computed_claim_names_its_run`.
 
 ### R30 — A review run is a driver record plus a validated result · ADDED (D-REVIEW-RECORD) · A17.5
 
@@ -1041,7 +1049,7 @@ row's `access` SHALL be derived from the served spans, never taken from the revi
 
 ### R31 — The E5 rerun runs in a sandbox and is the execution of record · ADDED (azvedi §8, D-STAMP-GATE) · A17.5
 
-The E5 rerun SHALL execute the command of the `[execution.<id>]` record a computed claim names (command, inputs, the
+The E5 rerun SHALL execute the command of the `[[execution]]` record a computed claim names (command, inputs, the
 outputs it produces, a tolerance per output value — absolute or relative —, timeout, environment, network policy; one
 record may serve several claims) in a temporary directory holding copies of the declared inputs, with the declared
 timeout and an environment cleared except declared variables, SHALL record the declared network policy without
@@ -1049,7 +1057,7 @@ enforcing it, and SHALL write into the run a record of execution id, command, in
 digest and each output value against its tolerance; only a record with exit status 0 within the timeout and every
 output value within its tolerance SHALL pass.
 
-- **R31.1 — Record.** GIVEN a computed claim naming a declared `[execution.<id>]` record · WHEN rerun · THEN the run
+- **R31.1 — Record.** GIVEN a computed claim naming a declared `[[execution]]` record · WHEN rerun · THEN the run
   holds the execution id, command, input digests, exit status, output digest, each output value against its tolerance
   and the network policy. Test:
   `unit tests/review/test_execution.py::test_rerun_record_complete`.
@@ -1124,6 +1132,178 @@ their capabilities stated, none of them required.
   WHEN `azvedi engines` runs · THEN it prints each engine's capabilities and the highest independence it can reach, and
   no file changes. Test: `unit tests/review/test_engine_adapter.py::test_engines_lists_capabilities_writes_nothing`.
 
+### R34 — One library catalogue over several places · ADDED (ADR 0009) · A17.20
+
+`azvedi library` SHALL keep one catalogue of the learner's files over any number of named places, SHALL identify a file
+by its sha256 and a work by a key that does not depend on a path, SHALL write only the catalogue, its tables of contents,
+the machine's configuration and cache, and SHALL never move, rename, change or delete a file of a place.
+
+- **R34.1 — Moved file.** GIVEN an accepted work whose file was moved to another folder · WHEN `library update --write`
+  runs · THEN only `at` changes and the key stays. Test: `unit tests/library/test_update.py::test_moved_file_keeps_key`.
+- **R34.2 — New file.** GIVEN a file with an unknown sha256 · WHEN `library update --write` runs · THEN a `proposed` work
+  with a unique ASCII key appears. Test: `unit tests/library/test_update.py::test_new_file_is_proposed`.
+- **R34.3 — Preview.** GIVEN any change on disk · WHEN `library update` runs without `--write` · THEN it reports the
+  change and no file is written but the cache. Test: `unit tests/library/test_update.py::test_preview_writes_nothing`.
+- **R34.4 — Absent place.** GIVEN a place whose folder is absent, and separately one that holds no book · WHEN `library
+  update --write` runs · THEN its rows are unchanged and a note names the place. Test:
+  `unit tests/library/test_update.py::test_absent_place_keeps_rows`.
+- **R34.5 — Replaced file.** GIVEN other bytes at a listed path · WHEN `library update --write` runs · THEN the new file
+  joins the same work and the work returns to `proposed`. Test:
+  `unit tests/library/test_update.py::test_replaced_file_reopens_work`.
+- **R34.6 — Human fields.** GIVEN an accepted work whose metadata differs from the file's · WHEN `library update --write`
+  runs · THEN its human fields are unchanged. Test: `unit tests/library/test_update.py::test_accepted_fields_kept`.
+- **R34.7 — Duplicates.** GIVEN two copies in one place, two formats with a common ISBN and similar titles, and two
+  unrelated books with a common ISBN · WHEN `library duplicates` runs · THEN the first two pairs are reported with their
+  signal and the third is not. Test: `unit tests/library/test_duplicates.py::test_signals`.
+- **R34.8 — Folder hint.** GIVEN a work whose main topic, the first of its list, belongs to one folder of the place and whose
+  other topics belong to another · WHEN `library hints` runs · THEN it names the folder of the main topic; between folders
+  that hold the main topic, the one that shares more topics. Test: `unit tests/library/test_hints.py::test_better_folder`.
+- **R34.9 — Consistency.** GIVEN a file row naming an unknown work, a duplicate key or old key, an undeclared topic or a
+  file with no copy left · WHEN `library check` runs · THEN each is reported and the command exits 1. Test:
+  `unit tests/library/test_catalogue.py::test_check_reports_inconsistencies`.
+- **R34.10 — No command from the catalogue.** GIVEN a catalogue with a command field · WHEN it is loaded · THEN it is
+  refused. Test: `unit tests/library/test_catalogue.py::test_command_in_catalogue_refused`.
+
+- **R34.11 — Find.** GIVEN words that occur together in a work's title, authors and topics, and separately in one heading
+  of its table of contents · WHEN `library find` runs with them · THEN the work is listed, and the heading with its file
+  and page. Test: `unit tests/library/test_find.py::test_title_and_heading`.
+
+- **R34.12 — Index once.** GIVEN two listed files, one of them already indexed · WHEN `library index` runs · THEN only the other
+  is read, and a failure on one file leaves the rest indexed. Test: `unit tests/library/test_text.py::test_index_is_incremental`.
+- **R34.13 — Page hit.** GIVEN an indexed file with the words on one page only · WHEN `library find` runs with them · THEN the
+  page number and a fragment are printed. Test: `unit tests/library/test_text.py::test_find_names_page`.
+- **R34.14 — Read pages.** GIVEN an indexed work · WHEN `library read KEY --pages 2-3` runs · THEN exactly these pages are printed
+  with their numbers and the file's sha256. Test: `unit tests/library/test_text.py::test_read_pages`.
+- **R34.15 — Index again.** GIVEN an indexed file · WHEN `library index --again --work KEY` runs · THEN its pages are replaced; when
+  the extraction fails, the old pages stay. Test: `unit tests/library/test_text.py::test_index_again_replaces_the_text`,
+  `::test_index_again_failure_keeps_the_old_pages`.
+- **R34.16 — Next copy.** GIVEN a file with two copies, the first one altered · WHEN `library index` runs · THEN the second is
+  read; when both are altered, the failure names both. Test: `unit tests/library/test_text.py::test_index_tries_the_next_copy`,
+  `::test_index_fails_when_every_copy_differs`.
+- **R34.17 — Too general.** GIVEN two works that hold the word, one with `general = true` · WHEN `library find --limit 1` runs ·
+  THEN the unmarked one is shown; `list --general` lists the marked one, and `update --write` keeps the mark of a moved or
+  replaced file. Test: `unit tests/library/test_text.py::test_find_puts_general_last`,
+  `unit tests/library/test_commands.py::test_list_general`, `unit tests/library/test_update.py::test_general_survives_update`.
+
+### R35 — A review says which round it is · ADDED (ADR 0001 D08) · A17.5
+
+`review` SHALL count the unit's runs since its last stamped run and SHALL name the round of a repeated run; at
+`review.max_rounds` and beyond it SHALL point to the stopping rule and still run.
+
+- **R35.1 — Last round.** GIVEN a unit with three unstamped runs and the default limit · WHEN `review` runs · THEN it
+  prints that this is round 3 of 3 and where the stopping rule is. Test:
+  `unit tests/review/test_driver.py::test_last_round_is_named`.
+- **R35.2 — First run.** GIVEN a unit whose last run is stamped · WHEN `review` runs · THEN no round is printed. Test:
+  `unit tests/review/test_driver.py::test_count_restarts_after_stamp`.
+
+### R36 — Skills are registered as stubs that point to one source · ADDED (ADR 0005 D08) · A17.10
+
+`init` and `sync` SHALL write, for each provider of `[attach].providers`, one marked stub per skill of the package: the
+source's frontmatter and a pointer to the source; SHALL refuse to replace a file without the mark; and `sync --check` SHALL
+write nothing and exit 1 on drift. `init` SHALL create `study.toml` only when it is absent. The rest of R19 is not built yet.
+
+- **R36.1 — Written and checked.** GIVEN a contract without `[attach]` · WHEN `sync`, then `sync --check` run · THEN every skill
+  has a stub for `claude` and `agents` and the check is clean. Test:
+  `unit tests/attach/test_skills.py::test_sync_then_check_clean`.
+- **R36.2 — Drift.** GIVEN a stub edited by hand · WHEN `sync --check` runs · THEN it exits 1 naming the file and changes nothing.
+  Test: `unit tests/attach/test_skills.py::test_drift_is_reported`.
+- **R36.3 — Foreign file.** GIVEN a file without the mark at a stub's path · WHEN `sync` runs · THEN it is refused and nothing
+  is written. Test: `unit tests/attach/test_skills.py::test_foreign_file_refused`.
+- **R36.4 — Stale stub.** GIVEN a marked stub of a skill the package no longer ships, or of a provider no longer declared ·
+  WHEN `sync --check`, then `sync` run · THEN the check names it, and `sync` removes that file and no other. Test:
+  `unit tests/attach/test_skills.py::test_stale_stub_removed`.
+- **R36.5 — Init.** GIVEN a folder without `study.toml`, and separately one that has it · WHEN `init` runs · THEN the first gets a
+  valid contract and the stubs, the second keeps its contract byte for byte and gets the stubs. Test:
+  `unit tests/attach/test_init.py::test_init_creates_contract_once`.
+- **R36.6 — Source found.** GIVEN the wheel built from this repository, and separately an editable install · WHEN `azvedi path`
+  runs · THEN the printed folder holds `skills/<name>/SKILL.md` for every stub. Test:
+  `unit tests/attach/test_path.py::test_sources_reachable`.
+
+### R37 — A `lib:` key resolves through the catalogue · ADDED (ADR 0009 D02) · A17.20
+
+`check` and `review` SHALL resolve `lib:<key>`, `lib:<key>@<format>` and old keys through the machine's catalogue, SHALL
+compare the file's sha256 with the catalogue before using it, and SHALL report the keys as skipped where no catalogue is configured.
+
+- **R37.1 — Old key.** GIVEN an article citing an old key · WHEN `review` prepares its copies · THEN the file of that key serves, with
+  its sha256. Test: `unit tests/sources/test_library.py::test_old_library_key_resolves`.
+- **R37.2 — Unknown key.** GIVEN a configured catalogue and a `lib:` key it does not hold · WHEN `check` runs · THEN it is an error
+  naming file and line. Test: `unit tests/checks/test_library_keys.py::test_unknown_key_reported`.
+- **R37.3 — No catalogue.** GIVEN no machine file · WHEN `check` runs · THEN `lib:` keys are counted as skipped and do not fail.
+  Test: `unit tests/checks/test_library_keys.py::test_skipped_without_catalogue`.
+- **R37.4 — Changed file.** GIVEN a file whose bytes differ from the catalogue · WHEN `review` prepares its copies · THEN it refuses
+  naming the key. Test: `unit tests/sources/test_library.py::test_changed_library_file_refused`.
+- **R37.5 — Proposed work.** GIVEN a citation of a work that is still `proposed` · WHEN `check` runs · THEN it prints a note that the
+  key may change. Test: `unit tests/checks/test_library_keys.py::test_proposed_key_noted`.
+
+### R38 — Source copies gathered with the learner · ADDED (sources-with-user design) · A17.21
+
+`sources todo` SHALL list the cited keys that still need a copy or a reading, SHALL write nothing; `sources mark` SHALL record the
+state of a key beside the manifest; `sources add` SHALL copy a file beside the manifest and add its row, and SHALL never
+overwrite a file that holds other bytes.
+
+- **R38.1 — List.** GIVEN a key cited in five units with no copy · WHEN `sources todo` runs · THEN one line gives its state, key,
+  address and at most three places with the number of the others. Test:
+  `unit tests/sources/test_sources.py::test_todo_prints_the_key_and_at_most_three_places`.
+- **R38.2 — Old copy kept.** GIVEN a registered copy · WHEN `sources add --replace` brings other bytes · THEN the row names the new
+  file and the old file keeps its bytes. Test:
+  `unit tests/sources/test_sources.py::test_add_never_overwrites_a_file_with_other_bytes`.
+- **R38.3 — Read needs a copy.** GIVEN a key without a received copy · WHEN `sources mark --read` runs · THEN it is refused naming the
+  state. Test: `unit tests/sources/test_sources.py::test_mark_read_requires_a_received_copy`.
+- **R38.4 — Letter case.** GIVEN one key cited in two spellings that differ in case · WHEN `todo`, `mark` and `add` run · THEN it is one
+  entry. Test: `unit tests/sources/test_sources.py::test_case_insensitive_keys`.
+
+### R39 — The status in machine-readable form · ADDED (azvedi §12) · A17.13
+
+`status --json` SHALL print one JSON document that a reader can show without parsing any article: for every chosen unit its id,
+kind, article, heading, own files, derived state, the state its line declares, the reason when the two differ, the stamp and
+the children count. It SHALL be the same derivation as the text output, SHALL write nothing, and SHALL not lose a line that
+says `verified` without a stamp: such a unit has the state `draft`, `declared = "verified"` and the reason `no-stamp`.
+
+- **R39.1 — One derivation.** GIVEN a tree with units in different states · WHEN `status` and `status --json` run · THEN the ids, their
+  order and the states are equal. Test: `unit tests/status/test_status_json.py::test_json_equals_text`.
+- **R39.2 — Stamped unit.** GIVEN a stamped unit, and separately the same unit edited afterwards · WHEN `status --json` runs · THEN both
+  carry the stamp's run, date, reviewer, independence and report path, and the second the state `changed-after-review`. Test:
+  `unit tests/status/test_status_json.py::test_stamp_fields`.
+- **R39.3 — Mark of another tool.** GIVEN a status line that says `verified` with a date and a report but without an azvedi stamp ·
+  WHEN `status --json` runs · THEN the entry has the reason `no-stamp` and the line's text as written. Test:
+  `unit tests/status/test_status_json.py::test_line_without_stamp`.
+- **R39.4 — Children.** GIVEN a stamped section with one of two children verified · WHEN `status --json` runs · THEN its state is `draft`,
+  the reason `children` and the count `1` of `2`. Test: `unit tests/status/test_status_json.py::test_children`.
+- **R39.5 — Files of a unit.** GIVEN a unit with `brief.md`, `solution.md` and a module · WHEN `status --json` runs · THEN the brief is named
+  separately and the others are listed; a file of a descendant unit is not listed. Test:
+  `unit tests/status/test_status_json.py::test_files`.
+- **R39.6 — Broken record.** GIVEN a stamp whose record cannot be read · WHEN `status --json` runs · THEN it exits 2 with the message on
+  stderr and prints nothing on stdout. Test: `unit tests/status/test_status_json.py::test_broken_record`.
+
+### R40 — A hook holds the main session to its role · ADDED (ADR 0006 D05) · A17.22
+
+Where the contract's `[delegation].mode` is `remind` or `enforce`, `init` and `sync` SHALL register `azvedi hook delegation` in the
+settings of the harness, SHALL keep every other entry, and with the mode `off` SHALL remove only their own. The hook SHALL act on the main
+session only, SHALL name the level that should do the work with the project's agent or model for it, and SHALL let the call
+through when it fails itself.
+
+- **R40.1 — Unit edit.** GIVEN `enforce` · WHEN the main session changes more than three lines of a unit's article, code or chart ·
+  THEN the call is denied with the way to hand it over; three lines pass; with `remind` the call passes with the same text. Test:
+  `unit tests/attach/test_delegation.py::test_unit_edit`.
+- **R40.2 — Small edits add up.** GIVEN `enforce` · WHEN the lines changed in units since the last delegation exceed twelve · THEN the next
+  small edit is denied. Test: `unit tests/attach/test_delegation.py::test_small_edits_add_up`.
+- **R40.3 — Shell write.** GIVEN `enforce` · WHEN a shell command redirects into, or edits in place, a file of a unit · THEN it is denied; a
+  command that only reads or runs that file passes. Test: `unit tests/attach/test_delegation.py::test_shell_write`.
+- **R40.4 — What stays with the main session.** GIVEN `enforce` · WHEN it writes `brief.md`, a file outside every unit, or a file the unit's
+  digest leaves out · THEN the call passes. Test: `unit tests/attach/test_delegation.py::test_allowed_files`.
+- **R40.5 — Long reading.** GIVEN reads that pass the first and then the second bound since the last delegation · WHEN the next read
+  comes · THEN it gets one reminder, then one request to confirm; a delegation starts the count again. Test:
+  `unit tests/attach/test_delegation.py::test_reading_bounds`.
+- **R40.6 — Subagent.** GIVEN a call made inside a subagent · WHEN the hook runs · THEN it prints nothing and counts nothing. Test:
+  `unit tests/attach/test_delegation.py::test_subagent_is_exempt`.
+- **R40.7 — Session start.** GIVEN any start, also after compaction · WHEN the hook runs · THEN it prints the roles in at most 1200
+  characters. Test: `unit tests/attach/test_delegation.py::test_session_start`.
+- **R40.8 — Failure.** GIVEN a broken contract or input · WHEN the hook runs · THEN it exits 0, decides nothing and says so once on
+  stderr. Test: `unit tests/attach/test_delegation.py::test_failure_lets_through`.
+- **R40.9 — Settings.** GIVEN a settings file with other hooks and keys · WHEN `sync` runs with `enforce`, again, then with `off` · THEN the
+  second run changes nothing and the last leaves the other entries as they were; `sync --check` reports drift; a file that is not
+  a JSON object is refused and kept. Test: `unit tests/attach/test_hooks.py::test_settings_round_trip`.
+
 | Athlos | Requirements |
 |---|---|
 | A17.1 reference baseline and golden fixtures | R21.1 |
@@ -1138,12 +1318,15 @@ their capabilities stated, none of them required.
 | A17.10 attachment and wrappers | R19 |
 | A17.11 similarity port, decision adapter, similarity-assisted coverage mapping | R18, R27.11 |
 | A17.12 measurement adapters | R20 |
-| A17.13 reader extra | spec delta before start |
+| A17.13 reader extra | first step, data for a reader: R39; the extra itself: spec delta before start |
 | A17.14 charts extra | spec delta before start |
 | A17.15 version pin with a synthetic consumer | R19.3 (rerun on the pinned wheel) |
 | A17.16 shim removal in the reference | R21.2 retired |
 | A17.17 outline packs and two-pass merge, basis-mapping coverage and outline acceptance | R26.1–R26.5, R27.2–R27.10, R27.12–R27.14, R28.5–R28.10 |
 | A17.18 change, evidence, editorial and upgrade modes, snapshots and impact set, budgets with reservation and escalation | R6.3, R6.13, R6.14, R7.6, R24.4, R24.7–R24.10, R25.1–R25.3, R25.5, R25.7–R25.9 |
+| A17.20 local library: catalogue, places, update, duplicates, folder hints, full text, `lib:` keys | R34, R37 |
+| A17.21 sources gathered with the learner | R38 |
+| A17.22 delegation: method text and the hook | R40 |
 
 Split requirements keep their header on the earlier step and tag each scenario: R6 and R7 (A17.3 gate and restamps;
 A17.18 change-mode and editorial-batch scenarios), R24 and R25 (A17.5 `full`/`pre-check` packs and recorded spend;

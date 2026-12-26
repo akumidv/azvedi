@@ -1,10 +1,10 @@
 # azvedi — one name for the repository, the project and the Python package (design §10).
-# Status: design stage. This manifest is development preparation: an installable empty package
-# plus the akmon dev-layer pin. No study-engine mechanics are migrated yet (docs/design/initial-design.md §5).
+# Status: the authoring slice 0.1 (docs/adr/0004-migration.md D06). This manifest holds the package
+# plus the akmon dev-layer pin. The other mechanics follow by plan (docs/design/azvedi.md §15).
 [project]
 name = "azvedi"
 version = "0.0.0"
-description = "Pluggable study-material engine: authoring method, verification, statuses, sources, plans and a reader (design stage — not implemented)"
+description = "Pluggable study-material engine: authoring method, verification, statuses, sources, plans and a reader (early: authoring tools only)"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.12" # the shared manifest's dev pin decides: akmon v0.4.0 itself needs >=3.12 (design §3 keeps the stdlib-core rule; the engine floor of 3.11 returns if the pin ever moves)
@@ -12,12 +12,15 @@ requires-python = ">=3.12" # the shared manifest's dev pin decides: akmon v0.4.0
 # they need: [charts] plotly/numpy/kaleido, [reader] fastapi/uvicorn/markdown/pymdown-extensions/pygments.
 dependencies = []
 
+[project.scripts]
+azvedi = "azvedi.cli:main"
+
 [dependency-groups]
 dev = [
     # akmon dev layer, mount mode "package" (_aitna/.akmon.toml). Editable install from the owner's
     # local working copy (see [tool.uv.sources]) so dev-layer changes are picked up without a bump;
     # the release tag pin returns when the pin is next bumped by the owner.
-    "akmon",
+    "akmon @ git+https://github.com/akumidv/ai_akmon@main",
     "pytest>=8.3",
     "ruff>=0.8",
 ]
@@ -32,6 +35,10 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/azvedi"]
 
+# The skills have one source, `skills/` in the root; the wheel carries it for `azvedi path` (ADR 0005 D08).
+[tool.hatch.build.targets.wheel.force-include]
+"skills" = "azvedi/_tree/skills"
+
 [tool.ruff]
 extend = "_aitna/.akmon/profiles/ruff.toml"
 # ruff parks its cache next to the *topmost* config — akmon's extended ruff.toml lives in
@@ -40,3 +47,8 @@ cache-dir = ".ruff_cache"
 # walking into the dev layer makes ruff adopt that nested ruff.toml as a per-directory config
 # root and write a second cache there; _aitna/ is generated management, not project code
 extend-exclude = ["_aitna"]
+
+[tool.ruff.lint.extend-per-file-ignores]
+"tests/**" = ["RUF001"] # fixtures hold Cyrillic text on purpose
+# cli.py imports lazily on purpose: the hook dispatches before any heavy import, and the extras stay out of the core
+"src/azvedi/cli.py" = ["PLC0415"]

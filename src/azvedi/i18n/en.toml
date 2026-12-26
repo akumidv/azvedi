@@ -1,0 +1,9 @@
+# The catalogue of English material. It is not a fallback for another language.
+[markers]
+status = ["**Status:**"]
+outcome = ["**Outcome:**"]
+prerequisites = ["**Prerequisites:**"]
+explanation = ["## Explanation"]
+example = ["## Example"]
+self-check = ["## Check yourself"]
+practice = ["## Practice"]

@@ -1,0 +1,40 @@
+# A contract shaped like the reference: its layouts, markers and status words.
+schema = 1
+
+[goal]
+kind = "interview"
+
+[language]
+texts = "ru"
+
+[[units]]
+kind = "unit"
+articles = ["*/questions/*/*/README.md"]
+skip = [".*", "_*", "solutions", "src", "charts", "code"]
+
+[[units]]
+kind = "section"
+articles = ["*/questions/*/README.md"]
+
+[[units]]
+kind = "theme"
+articles = ["*/SUMMARY.md"]
+
+[markers]
+status = ["**Статус:**", "**Статус раздела:**", "**Статус темы:**"]
+outcome = ["**Результат:**"]
+prerequisites = ["**Пререквизиты:**", "**Prerequisites:**"]
+explanation = [
+  "## Простыми словами", "## Зачем это нужно", "## Формализация", "## Основные понятия", "## Как устроено",
+  "## Ключевые подходы и компромиссы", "## Ключевые компромиссы", "## Альтернативы и компромиссы",
+]
+example = ["## Пример на числах", "## Разобранные примеры", "## Пример"]
+self-check = ["## Проверь себя"]
+practice = ["## Что спросят на собесе", "## Главное вслух", "## Практика", "## Задачи"]
+
+[status]
+draft = "черновик"
+verified = "проверено"
+
+[check]
+rubric = "with-skeleton"

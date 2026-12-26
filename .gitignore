@@ -28,3 +28,11 @@ _aitna/.ergon/
 .claude/model-routing.log
 .claude/second-opinion/
 .claude/agents/k_*.md
+
+# local layer (machine state), ergons, worktrees and scratch — never committed
+.worktrees/
+
+.codex/second-opinion/
+.qwen/second-opinion/
+.opencode/second-opinion/
+.pi/second-opinion/

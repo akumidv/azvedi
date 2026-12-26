@@ -118,3 +118,29 @@ Decision-ID: DEC-0004/D05 · Code: D-M0-SLICE
   steps.
 - **Reconsider if:** the first stamps need a capability the slice defers.
 - **Links:** design §15; spec: see design §15.
+
+<a id="d06"></a>
+### D06 — An authoring slice, version 0.1, comes before the rest of M0
+
+Decision-ID: DEC-0004/D06 · Code: D-A17-FAST
+
+- **Scope:** what is built first inside the M0 slice (D05), so that writing in the reference resumes early.
+- **Premises:** new units are drafts until they are stamped, so writing them needs structure and mechanical checks but
+  no review engine; the reference has 314 unwritten subtopics in its plan; its discovery is expressible as contract
+  data.
+- **Choice:** version 0.1 holds the `study.toml` contract with discovery and markers, `azvedi status` (declared
+  states, no digest), `azvedi check` (rubric parts, status line, prerequisites, links and anchors, claim markers), the
+  unit template and the author's instruction. The schemas of `study.toml` and of the skeleton come first and are
+  accepted by the owner; every other record schema comes with the step that reads it. The order of D05 then continues.
+  `[check].rubric = "with-skeleton"` (default `all`) limits the rubric failure to units that have a `brief.md`; other
+  units are counted, and `[check].legacy_units`
+  lists them, so that a new unit without a `brief.md` fails. The self-check is a part of its own, "## Проверь себя" in the reference, with its answer in
+  `solution.md`; the reference's frequent-questions block is goal practice: it stresses the important points and turns
+  the material to another angle. The skeleton may name `author_family`, the family that writes the text, so that a
+  later review's independence rests on a recorded fact and not on the contract's assumed family (ADR 0001 D05, D07).
+- **Alternatives rejected:** (b) the D05 order unchanged — the first usable result waits for the review driver;
+  (c) writing with the reference's tools meanwhile — new units would be reworked to the rubric later.
+- **Consequences:** units written with 0.1 stay `draft` until the stamp path exists; evidence is planned in the skeleton
+  but no gate checks it yet; the scenarios 0.1 covers turn green early, the rest stay with their steps.
+- **Reconsider if:** drafts written with 0.1 need rework at their first stamp.
+- **Links:** design §4, §5, §15; spec [R1–R3, R13, R29](../specs/azvedi.spec.md).

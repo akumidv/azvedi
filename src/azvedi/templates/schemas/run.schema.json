@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "run.toml",
+  "description": "What happened in a review run. Written only by the review driver.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "mode", "unit", "digest", "basis", "pack", "checklist", "method", "check_errors", "independence", "contaminated", "author", "reviewer"],
+  "properties": {
+    "schema": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$", "description": "Name of the run's folder." },
+    "mode": { "enum": ["full", "change", "evidence", "upgrade", "editorial", "pre-check"] },
+    "unit": { "type": "string", "minLength": 1 },
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Digest of the reviewed text." },
+    "basis": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Hash of the contract keys the digest rests on." },
+    "pack": { "type": "string", "minLength": 1, "description": "Digest of the pack given to the reviewer." },
+    "checklist": { "type": "string", "minLength": 1 },
+    "method": { "type": "string", "minLength": 1, "description": "Version of azvedi whose method was applied." },
+    "check_errors": { "type": "integer", "minimum": 0, "description": "Errors of `azvedi check` at the reviewed digest." },
+    "check_findings": { "type": "array", "default": [], "items": { "type": "string" }, "description": "Those errors, as printed." },
+    "copy": { "type": "array", "default": [], "items": { "type": "string" }, "description": "Files of the review copy, by path from the unit folder." },
+    "independence": { "enum": ["cross-family", "same-family-clean"] },
+    "contaminated": { "enum": ["no", "yes", "unknown"], "description": "Whether the reviewer read outside its copy; `unknown` without a read log." },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine", "family", "assumed"],
+      "properties": {
+        "engine": { "type": "string" },
+        "family": { "type": "string", "minLength": 1 },
+        "assumed": { "type": "boolean", "description": "The family comes from the contract, not from a record of the writing." }
+      }
+    },
+    "reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine", "family", "session"],
+      "properties": {
+        "engine": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$" },
+        "family": { "type": "string", "minLength": 1 },
+        "session": { "type": "string" }
+      }
+    },
+    "span": {
+      "type": "array",
+      "default": [],
+      "description": "Places of sources the driver served to the reviewer; locator * is the whole text.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "locator"],
+        "properties": { "key": { "type": "string", "minLength": 1 }, "locator": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+      }
+    },
+    "self_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attempt", "revealed_after_attempt"],
+      "properties": {
+        "attempt": { "type": "string", "minLength": 1, "description": "Digest of the reviewer's own answer." },
+        "revealed_after_attempt": { "type": "boolean" }
+      }
+    },
+    "rerun": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["execution", "exit_status", "values"],
+        "properties": {
+          "execution": { "type": "string", "minLength": 1 },
+          "exit_status": { "type": "integer" },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "expected", "got", "ok"],
+              "properties": {
+                "label": { "type": "string" },
+                "expected": { "type": "number" },
+                "got": { "type": "number" },
+                "ok": { "type": "boolean", "description": "For the reader; the gate compares `got` with brief.md itself." }
+              }
+            }
+          }
+        }
+      }
+    },
+    "call": {
+      "type": "array",
+      "default": [],
+      "description": "Spend, one row per model call.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["level", "input", "output", "source"],
+        "properties": {
+          "level": { "enum": ["worker", "author", "verifier"] },
+          "engine": { "type": "string" },
+          "input": { "type": "integer", "minimum": 0 },
+          "cached": { "type": "integer", "minimum": 0 },
+          "output": { "type": "integer", "minimum": 0 },
+          "source": { "enum": ["reported", "estimated"] }
+        }
+      }
+    }
+  }
+}

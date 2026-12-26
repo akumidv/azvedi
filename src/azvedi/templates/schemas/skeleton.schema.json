@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "brief.md",
+  "description": "The first ```toml block of a unit's brief.md: what the article must contain, decided before it is written. Prose around the block is never parsed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "outcome", "prerequisites", "example", "self_check"],
+  "properties": {
+    "schema": { "const": 1 },
+    "outcome": { "type": "string", "minLength": 1, "description": "What the learner will explain, calculate, diagnose or decide." },
+    "prerequisites": { "type": "array", "items": { "type": "string" }, "description": "Unit ids; empty when none." },
+    "example": { "type": "string", "minLength": 1, "description": "The representative example to build." },
+    "self_check": { "type": "string", "minLength": 1, "description": "The self-check task, in the form the goal needs." },
+    "practice": { "type": "array", "default": [], "items": { "type": "string" } },
+    "exclusions": { "type": "array", "default": [], "items": { "type": "string" }, "description": "What the unit deliberately leaves out." },
+    "author_family": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Vendor family of the model that writes the text, or `human`; a review counts as independent only against it." },
+    "effort_minutes": { "type": "integer", "minimum": 1 },
+    "outline_item": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$" },
+    "outline_digest": { "type": "string" },
+    "execution": {
+      "type": "array",
+      "default": [],
+      "description": "Runs that print the numbers of the article. Recorded now, rerun by a later step.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "command", "expect"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "command": { "type": "string", "minLength": 1, "description": "Run from the project root." },
+          "expect": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "value"],
+              "properties": {
+                "label": { "type": "string", "minLength": 1, "description": "Text in the output right before the number." },
+                "value": { "type": "number", "description": "The number as the article states it." },
+                "tolerance": { "type": "number", "minimum": 0, "default": 0, "description": "Allowed absolute difference." }
+              }
+            }
+          }
+        }
+      }
+    },
+    "claim": {
+      "type": "array",
+      "default": [],
+      "description": "Key claims; the article marks each with <!-- azvedi:claim <id> -->.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "outcome_required", "planned_evidence", "section"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "kind": {
+            "enum": ["definition", "formula", "computed", "third-party-number", "product-behaviour", "practice", "comparison", "historical", "inference"],
+            "description": "The claim kinds of design §8, in its table's order."
+          },
+          "outcome_required": { "type": "boolean" },
+          "planned_evidence": { "enum": ["E1", "E2", "E3", "E4", "E5", "E6"] },
+          "time_sensitive": { "type": "boolean", "default": false },
+          "section": { "enum": ["outcome", "prerequisites", "explanation", "example", "self-check", "practice"] },
+          "depends_on": { "type": "array", "default": [], "items": { "type": "string" } },
+          "execution": { "type": "string", "description": "Id of the [[execution]] that prints the number; required for planned evidence E5." }
+        }
+      }
+    }
+  }
+}

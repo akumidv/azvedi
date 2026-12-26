@@ -1,0 +1,15 @@
+# After a review: fixing and stopping
+
+A review ends with findings. Each fix brings new text, and new text brings new small findings, so the work needs a rule for
+stopping.
+
+1. **Decide on every finding** before changing the text: accept it, or reject it with a reason. The one who decides is not
+   the agent that wrote the unit.
+2. **Fix by narrowing.** Correct or remove what is wrong. Add a new fact only when the finding asks for it, with its source.
+3. **Have the changes checked again.** One round is one repeated check with the fixes that follow it.
+4. **Stop after three rounds** (`review.max_rounds` in `study.toml`; a project may set another number). What is left then:
+   - *A wrong fact, an unsupported required claim or any `blocking` finding* is never waived. Remove or narrow the statement; if
+     the unit loses its outcome without it, the unit stays a draft and the owner decides ([questions.md](questions.md)).
+   - *Minor findings* go to the unit's list of open questions, one line each, and do not start a new round.
+5. **Two rounds that bring back the same finding** mean that the approach is wrong, not the wording. Do not wait for the third:
+   hand the unit to another author or a stronger model.

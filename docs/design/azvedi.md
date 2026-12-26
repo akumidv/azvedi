@@ -131,8 +131,8 @@ texts are English. Nothing the tools parse depends on a natural language:
 **`study.toml`** (human-written) declares: `schema`, goal(s), material language and catalogue, layout and unit
 discovery with exclusion globs per unit kind, markers, status/label text, the renderer's slug rule (`[render]`),
 evidence policy (authority classes, corroboration threshold, refresh cadence per key scheme `[evidence.refresh]`,
-card window), reproduction records (`[execution.<id>]`: command, inputs, outputs, tolerance per output, timeout,
-environment, network policy — §8), answer-bearing files per unit kind (`answers` globs, default `solution*`, §7),
+card window), defaults of the reproduction sandbox (timeout, environment, network policy — §8), the list of units older
+than the contract (`[check].legacy_units`: any other unit must have a `brief.md`), answer-bearing files per unit kind (`answers` globs, default `solution*`, §7),
 engines (`[engines.<id>]`: work level — §16 `worker`, `author`, `verifier` — model family, batch capability, optional
 token budgets, and the adapter with its declared capabilities, §7), ladder, planning budget, a default effort per unit
 kind (§11), tracks (`[plan.tracks.<id>]` with goal, conditions, targets, priorities and an optional
@@ -160,6 +160,14 @@ unless the contract's exclusion globs for its kind leave it out, so a new compan
 it. Exploratory material sits visibly outside the unit folder or under a declared exclusion. A separately assessable
 outcome is a separate unit.
 
+**Where a part ends.** A line carries a marker when it starts with an alias that ends there at a word boundary; the
+longest alias wins, and a heading's number is ignored. A heading opens a part up to the next marker or the next heading
+of its level or higher; any other marker line opens a part up to the end of its paragraph, its own text included. A part
+may occur several times and is empty only when all its occurrences are.
+
+**Prerequisites have one owner:** `brief.md` where it exists, by unit id, and the article must link each of them; in an
+older unit the article's links are the only declaration.
+
 **The rubric** (normative here until the method split moves it into `method/`, which then owns it and this section
 links to it). Each part is located through its marker id (§4), never through a fixed heading:
 
@@ -174,7 +182,8 @@ links to it). Each part is located through its marker id (§4), never through a 
 
 The rubric is the same for every goal; only the self-check form follows the goal. An illustration earns its place
 when it helps the learner do the task. `check` fails a unit missing a required part and a marker whose part is
-empty (spec R13); a missing, unsolvable or misleading self-check, a material error or an unsupported
+empty (spec R13), for every unit or, with `[check].rubric = "with-skeleton"`, for units that have a `brief.md`
+(D-A17-FAST); a missing, unsolvable or misleading self-check, a material error or an unsupported
 outcome-required claim is a blocking review finding (§6). The layout rules (one article per unit, companions in the
 unit folder, a separately assessable outcome as a separate unit, section pages as navigation) are those of this
 section; the superseded initial design keeps only their worked examples.
@@ -212,12 +221,15 @@ re-authoring, not migration (D-RUBRIC-MAP decides whether existing blocks map on
     fences, tables) and collapses intra-paragraph whitespace runs to one space, except inside inline code spans; a hard
     line break (two trailing spaces or a backslash) is kept as a canonical marker; fenced code is kept exactly. Code
     and data keep their exact bytes after LF. Binary files are hashed raw.
-  - *Removed:* the single status line (§4) and tool-generated blocks between `<!-- azvedi:generated -->` markers.
-    Nothing else is excluded metadata.
-  - *Covered set:* every file under the unit folder minus the contract's exclusion globs and minus the subtrees of
+    Where joining two lines could hide a change (table rows, raw HTML, indented code) each line is kept as written.
+  - *Removed:* the single status line (§4) and tool-generated blocks from `<!-- azvedi:generated -->` to
+    `<!-- /azvedi:generated -->`; a block that is never closed is not removed. Nothing else is excluded metadata.
+  - *Covered set:* every file under the unit folder minus the contract's exclusion globs (`digest_exclude` of the
+    unit's kind; by default hidden files and `__pycache__`; a consumer adds what its code generates, for example
+    `charts/*.png`) and minus the subtrees of
     descendant units that discovery found (a section or theme covers only its own files, by construction, not by a
     consumer-maintained glob); a new or removed file changes the digest. Paths are unit-relative, so a move keeps the
-    digest; it needs an alias-map entry and resolving links.
+    digest and the stamp; links must resolve, and prerequisites that name the old id need an alias-map entry.
   - *Basis:* the stamp records the generation (`d1`) and a basis hash over the digest-relevant contract keys (status
     aliases, exclusion globs). Golden digests are pinned in tests.
 - **Status ids:** `draft` (author writes), `verified` (tool writes), and derived ones nobody writes:
@@ -231,7 +243,14 @@ re-authoring, not migration (D-RUBRIC-MAP decides whether existing blocks map on
 - **Derived, never typed.** `verified` comes from the stamp record plus a digest match, never from the written status
   line. Only `draft` is hand-written: `check` fails a `verified` word with no stamp record and any derived word in a
   status line, and warns, naming the derived state, when a stamped unit's line still says `verified` after a change.
-- **The stamp records:** date, unit id, digest generation, value and basis hash, covered paths, the review run(s) (§7),
+- **Where the stamp lives** (D-A17-STAMP-PLACE). The article's status line points to the accepted run, for example
+  `**Status:** verified — 2026-12-25 · codex · `4fb19970c6fe` · `backtesting_04_01-1``: date, reviewer engine,
+  the first 12 digits of the digest, run id. The full record is `stamp.toml` in that run's directory (§7), next to
+  `run.toml`, which it does not repeat. `status` and `check` follow the line to the record and compare the current
+  digest with the full one there. A line whose run has no `stamp.toml`, or whose digits differ from it, is no stamp. The
+  line is outside the digest and moves with the article; run directories are committed with the material.
+- **The stamp and its run record:** date, unit id, digest generation and value, the basis (the keys themselves, so that
+  the old digest can be recomputed after they change), covered paths, the review run (§7),
   independence, author and reviewer engine and family, pack digest, base digest for change reviews, evidence ids per
   accepted key claim, method version. At stamp the tool stores the normalised covered content as a snapshot addressed
   by digest (consumer state), the base of a later change review.
@@ -248,7 +267,7 @@ re-authoring, not migration (D-RUBRIC-MAP decides whether existing blocks map on
   6. no blocking finding (one the reviewer marks as affecting the outcome or an outcome-required claim) is open — it is
      `fixed`, proven by a later change review; every major finding has a disposition `fixed|rejected|deferred` with a
      reason, written by the verifier-level triage and never by the author engine;
-  7. every computed claim has a passing E5 rerun record (§8), the execution of record;
+  7. every claim planned at E5 has a passing rerun record (§8), the execution of record;
   8. the offline conditions (§8) hold;
   9. no answer-bearing file was in the review copy, and where the unit has one, the driver's log shows the reviewer's
      attempt recorded before the answer was served (§7);
@@ -368,8 +387,8 @@ The claim-kind table and authority classes are contract data with these defaults
 
 **The claim inventory** (D-CLAIMS) makes the gate enumerable. The skeleton (`brief.md`, §17) carries a TOML block of
 `[[claim]]` entries: `id` (ASCII), `kind`, `outcome_required`, `planned_evidence` (E1–E6), `time_sensitive`, `section`
-(a rubric marker id), optional `depends_on` (claim ids) and, for a computed claim, `execution` (the id of its
-`[execution.<id>]` record). The article binds a citation to its claim with an ASCII
+(a rubric marker id), optional `depends_on` (claim ids) and, for a claim planned at E5, `execution` (the id of
+its `[[execution]]` record in the same block). The article binds a citation to its claim with an ASCII
 marker next to it, `<!-- azvedi:claim <id> -->`. `check` fails an article marker with no inventory entry, an
 outcome-required claim with no marker, and a duplicate id. The reviewer confirms the inventory complete for the
 outcome; a missing claim is a finding. Kind, `outcome_required` and `time_sensitive` are read from the inventory,
@@ -394,13 +413,15 @@ claim marked `time_sensitive` needs a declared cadence for its keys, or `check` 
 refetches: a changed sha256 derives `evidence-changed`, and an elapsed cadence without a refresh derives
 `evidence-stale`, which a `--verified-only` plan does not count as verified. An `evidence` review (§7) clears either.
 
-**Reproduction sandbox.** Each computed claim names an execution record, `[execution.<id>]` in the contract
+**Reproduction sandbox.** Each claim planned at E5 names an execution record, `[[execution]]` in the unit's `brief.md`
 (command, inputs, the outputs it produces, a tolerance per output value — absolute or relative —, timeout,
 environment, network policy); one record may serve several claims. The E5 rerun executes the command in a temporary
 directory holding copies of the declared inputs, with a timeout, an environment cleared except declared variables, and
 the declared network policy recorded (azvedi cannot enforce it). The record — execution id, command, input digests,
 exit status, output digest, each output value against its tolerance — goes into the review run and is the execution
-of record for the gate. A computed claim without an `execution` id, or naming an undeclared one, fails `check`.
+of record for the gate. An E5 claim without an `execution` id, or naming an undeclared one, fails `check`. The
+record states each number as the article gives it (`label`, `value`, `tolerance`), so a rerun compares the output with
+the text. A result derived in the text (E4) needs no run.
 
 **Where it is recorded (one owner per fact).** *Article:* the citation next to the claim — key, address, human
 locator and version in the material language, plus a label only below R2 or where the evidence kind needs one; the
@@ -553,7 +574,8 @@ strings come from catalogues (§4). It uses `plan/` for the ladder and order. Po
 syntax to the package floor (PEP 758 `except` forms), declaring `pydantic`, and an offline-capable asset policy for
 vendored JavaScript. Charts provide the page style, sliders, PNG export, gallery and screenshot as generic
 machinery; topic generators stay in the consumer. Both extras move **last** (after the core is in use), or stay in the
-reference until a second consumer needs them (D-EXTRAS-ORDER).
+reference until a second consumer needs them (D-EXTRAS-ORDER). The reader stays there for now (D-READER-ORDER). Until then a consumer's own reader takes the unit list, the
+derived states, the stamps and the files of a unit from `azvedi status --json` (spec R39) and derives none of them itself.
 
 ## 13. Measurements
 
@@ -581,7 +603,7 @@ One console program `azvedi`; extras add `reader` and `charts`. What each verb m
 | `migrate [--apply]` | nothing; `--apply` writes the migrated `study.toml` |
 | `status [--independence]` | nothing; `--update-tables` rewrites only generated blocks |
 | `review` | a run directory (§7) |
-| `stamp`, `restamp [--editorial\|--basis]` | the stamp record, the status line, the snapshot |
+| `stamp`, `restamp [--editorial\|--basis]` | `stamp.toml` and the snapshot in the run directory, the status line |
 | `sources [refresh]` | the source cache and manifest |
 | `cards` | the card store (verifies quote and TOC cards) |
 | `pack <kind> <unit>` | a work pack (§16) to stdout or `--out`; `pack span`, `pack attempt` and `pack reveal` log to the run directory (§7) |
@@ -594,7 +616,8 @@ Mount modes `package` (a version tag) and `path` (migration); `vendored` on dema
 texts into `_azvedi/method/` (not committed), a managed import block in the consumer's `AGENTS.md`, and harness
 wrappers generated per harness from templates (one generator per supported harness — neutrality means no tool
 *requires* a harness, not that none is known). On a fresh checkout CI runs `azvedi sync && azvedi sync --check`.
-Skills shipped: `scope` (theme outline and unit skeleton, §17), `author`, `verify`, `review`, `plan`, `capture`
+A skill has one source, `skills/<name>/SKILL.md` in the root of this
+repository, and a stub per provider in the consumer (ADR 0005 D08). Skills shipped: `scope` (theme outline and unit skeleton, §17), `author`, `verify`, `review`, `plan`, `capture`
 (draft capture into a holding pen — a folder the contract declares outside unit discovery, so a captured draft is
 never a unit — with a placement proposal, §10).
 
@@ -642,7 +665,8 @@ Generating and reading text with a strong model is the method's dominant running
 review pack is many times the size of the article it reviews. Economy is therefore part of the method from v1, not a
 later optimisation: **every step runs at the cheapest level whose output can be checked, and the strong model spends
 tokens only on judgement.** The method names levels and kinds of work; the consumer's contract maps each level to an
-engine and model (§5), so no model name enters the method.
+engine and model (§5), so no model name enters the method. What an authoring session must do is in the method text
+`delegate.md`, which the skills name before their first step.
 
 | Level | Who | Spends | Does |
 |---|---|---|---|
@@ -920,6 +944,7 @@ and accepted the disposition of the four external reviews of v1.
 | D-PY-FLOOR | package floor 3.12; the reader port is rewritten to 3.12 syntax | [0004 D03](../adr/0004-migration.md#d03) |
 | D-EXTRAS-ORDER | reader and charts move last, after wrappers and the method split | [0004 D04](../adr/0004-migration.md#d04) |
 | D-M0-SLICE | first stamps at the coarsest scale (one engine, `full` mode, spend recorded), then change modes, budgets, coverage and the study and author plans close M0 | [0004 D05](../adr/0004-migration.md#d05) |
+| D-A17-FAST | version 0.1 first: contract, `status`, `check`, unit template and author instruction, so that writing resumes before the review driver | [0004 D06](../adr/0004-migration.md#d06) |
 | D-CORE-STDLIB | stdlib-only core | [0005 D01](../adr/0005-packaging-attachment.md#d01) |
 | D-EXTRAS | charts and reader are extras | [0005 D02](../adr/0005-packaging-attachment.md#d02) |
 | D-MODES | `package` + `path` + `vendored`; `submodule`/`subtree` when a consumer needs them | [0005 D03](../adr/0005-packaging-attachment.md#d03) |
@@ -931,6 +956,7 @@ and accepted the disposition of the four external reviews of v1.
 | (owner directive) | scope: the outline and the skeleton are verifier-level separate tasks with a package-owned preamble; memory is a scope basis | [0007 D01](../adr/0007-scope-and-review-independence.md#d01) |
 | (owner directive) | review independence: cross-family first, same-family in a clean context when no other family is available | [0007 D02](../adr/0007-scope-and-review-independence.md#d02) |
 | D-OUTLINE-ACCEPT | (a) the owner accepts after the coverage report; edges acknowledged separately | [0007 D03](../adr/0007-scope-and-review-independence.md#d03) |
+| D-DELEGATE-HOOK | a hook registered by `init` and `sync` holds the main session to its role | [0006 D05](../adr/0006-token-economy.md#d05) |
 | D-OUTLINE-DUAL | (a) two outline passes, one skeleton pass; merge by shared basis, then confirmed similarity | [0007 D04](../adr/0007-scope-and-review-independence.md#d04) |
 | D-UNIT-PATHS | unit ids are NFC paths in any script; ASCII only for grammar keys and enums | [0008 D01](../adr/0008-identity-and-language.md#d01) |
 
@@ -960,7 +986,7 @@ A15 → § 6 digest generation; A16 → § 6 stamp gate.
 | D-ROUTE-SOURCE | answered by D-TRACKS: a route is an optional hand-declared tie-break list |
 | D-MARKER-FORM, D-CASEFOLD, D-PREREQ-FORM | answered by §4 and §5: marker ids with aliases, NFC plus case folding, prerequisites under `marker.prerequisites` inside the digest |
 | D-ANCHOR | answered for claims by D-CLAIMS (claim markers) and for headings by `[render].slug` (§4); term and rule anchors go with §9 item 2 |
-| D-EVID-ID, D-REPRO-CADENCE, D-TOL | answered by §8: bound evidence ids, E5 rerun per review as the execution of record, tolerance per output in `[execution.<id>]` |
+| D-EVID-ID, D-REPRO-CADENCE, D-TOL | answered by §8: bound evidence ids, E5 rerun per review as the execution of record, value and tolerance per output in `[[execution]]` |
 | D-STAMP-INPUTS | answered by the digest basis (§6); vocabulary inputs go with §9 item 2 |
 | D-STAMP-NODESET | post-pilot, §9 item 1 |
 | D-VOCAB, D-VOCAB-REOPEN, D-DOMAIN, D-RECOG, D-GATE | post-pilot, §9 item 2 |
@@ -971,5 +997,22 @@ A15 → § 6 digest generation; A16 → § 6 stamp gate.
 
 **Written:** this consolidated design, its specification, and the ADRs 0001–0008 that record the accepted codes,
 including the disposition of the four external reviews. The specification is accepted. **Built:** the parity baseline
-(A17.1): the exact one in the reference, a synthetic one in `tests/parity/`. **Next:** A17.2, whose first deliverable is
-the record schemas for the owner to accept.
+(A17.1): the exact one in the reference, a synthetic one in `tests/parity/`. The authoring slice 0.1
+(D-A17-FAST): the two accepted schemas, `azvedi new`, `check` and `status`, the unit template and `method/author.md`.
+The digest of §6 (`status/digest.py`,
+spec R4), the three
+accepted record schemas (`run`, `result`, `stamp`; D-A17-RUN-FIELDS), the stamp gate with `stamp` and
+`restamp --basis`, and the derived states of `status` are built. The gate refuses what later steps bring: corroborated
+evidence (E6), change and editorial modes; it does not bind source versions yet. `check` does not yet compare a written
+`verified` with its stamp (spec R5.6, R5.7, R5.9): that waits for the end of the authoring trial in the reference.
+A minimal review (D-A17-NEXT) is built and has run on one real unit: `azvedi review` takes the text of local source
+copies, reruns the code, and has an engine of another family solve the self-check and then review. Not built: a sandbox
+for the rerun, the assumed author family, locator-level spans, source freshness and E6, every mode but `full`.
+
+The authoring trial is over; its report is input for the next step. The local library ([library.md](library.md),
+ADR 0009, A17.20) is built: catalogue, `update`, `duplicates`, `hints`, `find` over full text, `read`, and
+`lib:` keys in `check` and `review`. `azvedi sync` writes the skill stubs only; the rest of attachment (A17.10) is not built. Runs have no time in `run.toml`, so the round count of R35 orders them by folder number.
+
+`azvedi sources todo|mark|add` (A17.21, spec R38), `azvedi status --json` (A17.13, first step, spec R39) and the
+delegation hook (A17.22, spec R40) are built and accepted; the hook is on in the reference (`enforce`). Work in progress and its order are in
+[TASKS](../../_aitna/TASKS.md), not here.

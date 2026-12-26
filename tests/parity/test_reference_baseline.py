@@ -8,6 +8,8 @@ from pathlib import Path
 import baseline
 import pytest
 
+from azvedi.contract import study, units
+
 FIXTURE = Path(__file__).parent / "fixture"
 SYNTHETIC = FIXTURE / "baseline"
 # The exact baseline stays in the reference project; its owner points this variable at it.
@@ -47,3 +49,30 @@ def test_missing_unit_is_reported(tmp_path: Path) -> None:
     units = json.loads((copy / baseline.UNITS).read_text(encoding="utf-8"))
     (copy / baseline.UNITS).write_text(json.dumps(units[1:]), encoding="utf-8")
     assert len(baseline.problems(copy)) == 1
+
+
+KINDS = {"подтема": "unit", "раздел": "section", "тема": "theme"}
+
+
+def baseline_units(folder: Path) -> set[tuple[str, str]]:
+    rows = json.loads((folder / baseline.UNITS).read_text(encoding="utf-8"))
+    return {(row["unit"], KINDS[row["kind"]]) for row in rows}
+
+
+def discovered(root: Path, contract: Path) -> set[tuple[str, str]]:
+    return {(unit.id, unit.kind) for unit in units.discover(root, study.load(contract))}
+
+
+def test_unit_discovery_matches_baseline() -> None:
+    found = discovered(FIXTURE / "tree", FIXTURE / "study.toml")
+    # The reference's own table leaves out the unit without a status line.
+    assert found - baseline_units(SYNTHETIC) == {("knots/questions/00_loops/02_eight", "unit")}
+    assert baseline_units(SYNTHETIC) <= found
+
+
+@pytest.mark.skipif(not REFERENCE, reason="AZVEDI_REFERENCE_BASELINE is not set")
+def test_reference_units_are_discovered() -> None:
+    folder = Path(REFERENCE or "").resolve()
+    root = folder.parents[2]
+    # Units written after the baseline may be added, none of the captured ones may be lost.
+    assert baseline_units(folder) <= discovered(root, root / study.FILE_NAME)

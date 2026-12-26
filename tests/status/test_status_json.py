@@ -1,0 +1,125 @@
+import json
+from pathlib import Path
+
+from azvedi import cli
+from azvedi.contract import schema, study, units
+from azvedi.review import records
+from azvedi.status import declared, digest
+
+RUN = """schema = 1
+id = "{run}"
+mode = "full"
+unit = "{unit}"
+digest = "{digest}"
+basis = "{basis}"
+pack = "p"
+checklist = "c"
+method = "0.1"
+check_errors = 0
+copy = ["README.md"]
+independence = "cross-family"
+contaminated = "unknown"
+author = {{ engine = "pen", family = "x", assumed = true }}
+reviewer = {{ engine = "Lens", family = "y", session = "s" }}
+"""
+
+
+def stamp_unit(root: Path, unit_id: str, run: str = "run-1") -> str:
+    """Stamp the unit as its text is now, with a run record and a report; return the digest."""
+    contract = study.load(root / "study.toml")
+    found = units.discover(root, contract)
+    unit = next(one for one in found if one.id == unit_id)
+    rests = digest.basis(unit.kind, contract)
+    current = digest.digest(unit, found, rests)
+    stamp = records.Stamp(run=run, date="2026-12-26", digest=current, basis=rests, covered=("README.md",), evidence={})
+    folder = root / contract.runs / run
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / records.STAMP).write_text(records.stamp_text(stamp), encoding="utf-8")
+    record = RUN.format(run=run, unit=unit_id, digest=current, basis=rests.id)
+    (folder / records.RUN).write_text(record, encoding="utf-8")
+    (folder / "report.md").write_text("The review report.\n", encoding="utf-8")
+    text = unit.article.read_text(encoding="utf-8")
+    lines = declared.status_lines(text, contract)
+    assert len(lines) == 1, unit_id
+    raw = text.split("\n")[lines[0].line - 1]
+    alias = contract.markers["status"][0]
+    word = contract.status_words["verified"]
+    unit.article.write_text(text.replace(raw, f"{alias} {word} · `{current[:12]}` · `{run}`"), encoding="utf-8")
+    return current
+
+
+def status_json(root: Path, capsys, *paths: str) -> dict:
+    assert cli.main(["status", "--json", *paths, "--root", str(root)]) == 0
+    document = json.loads(capsys.readouterr().out)
+    schema.validated(document, "status", "status --json")
+    return document
+
+
+def test_json_equals_text(consumer, capsys):
+    assert cli.main(["status", "--root", str(consumer)]) == 0
+    rows = [line for line in capsys.readouterr().out.splitlines() if not line.startswith("summary:")]
+    document = status_json(consumer, capsys)
+    assert [entry["id"] for entry in document["units"]] == [row.split(None, 2)[2].split("  (")[0] for row in rows]
+    assert [entry["state"] for entry in document["units"]] == [row.split()[0] for row in rows]
+    assert sum(document["summary"].values()) == len(document["units"])
+
+
+def test_stamp_fields(project, capsys):
+    stamp_unit(project.root, "units/bowline")
+    [entry] = status_json(project.root, capsys)["units"]
+    assert entry["state"] == "verified" and entry["reason"] is None
+    assert entry["stamp"] == {
+        "run": "run-1",
+        "date": "2026-12-26",
+        "reviewer": "Lens",
+        "reviewer_family": "y",
+        "independence": "cross-family",
+        "report": "docs/reviews/run-1/report.md",
+    }
+    project.edit("units/bowline/README.md", "It holds.", "It holds firmly.")
+    [entry] = status_json(project.root, capsys)["units"]
+    assert entry["state"] == "changed-after-review" and entry["reason"] == "edited"
+    assert entry["stamp"]["run"] == "run-1" and entry["stamp"]["report"] == "docs/reviews/run-1/report.md"
+
+
+def test_line_without_stamp(project, capsys):
+    line = "**Status:** verified · 2026-12-26 · another-tool-report.md"
+    project.edit("units/bowline/README.md", "**Status:** draft", line)
+    [entry] = status_json(project.root, capsys)["units"]
+    assert (entry["state"], entry["declared"], entry["reason"]) == ("draft", "verified", "no-stamp")
+    assert entry["stamp"] is None
+    assert entry["line"] == line
+
+
+def test_children(consumer, capsys):
+    stamp_unit(consumer, "tea/questions/00_basics/01_leaf", "leaf-1")
+    stamp_unit(consumer, "tea/questions/00_basics", "basics-1")
+    document = status_json(consumer, capsys, "tea/questions/00_basics")
+    by_id = {entry["id"]: entry for entry in document["units"]}
+    section = by_id["tea/questions/00_basics"]
+    assert section["state"] == "draft" and section["reason"] == "children"
+    assert section["children"] == {"verified": 1, "total": 2}
+    leaf = by_id["tea/questions/00_basics/01_leaf"]
+    assert leaf["state"] == "verified" and leaf["children"] is None
+
+
+def test_files(project, capsys):
+    project.write("units/bowline/solution.md", "Around the post.\n")
+    project.write("units/bowline/knot.py", "x = 1\n")
+    project.write("units/bowline/sub/README.md", "# Sub\n\n**Status:** draft\n")
+    document = status_json(project.root, capsys)
+    bowline, sub = document["units"]
+    assert (bowline["id"], sub["id"]) == ("units/bowline", "units/bowline/sub")
+    assert bowline["brief"] == "units/bowline/brief.md"
+    assert bowline["files"] == ["units/bowline/knot.py", "units/bowline/solution.md"]
+    assert sub["files"] == [] and sub["children"] is None
+
+
+def test_broken_record(project, capsys):
+    stamp_unit(project.root, "units/bowline")
+    broken = project.root / "docs" / "reviews" / "run-1" / records.STAMP
+    broken.write_text("schema = 1\nrun = [broken\n", encoding="utf-8")
+    code = cli.main(["status", "--json", "--root", str(project.root)])
+    printed = capsys.readouterr()
+    assert code == 2 and printed.out == ""
+    assert records.STAMP in printed.err

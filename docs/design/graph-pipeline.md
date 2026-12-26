@@ -8,7 +8,7 @@ Status: **design draft for the owner's decision.** Companion to
 Nothing here is implemented. Every recommendation below is a *draft position*, not a decision;
 the open decisions (§D) are the owner's. Read with [initial-design.md](initial-design.md)
 (§2 prepare → check → stamp, §3 commands and stdlib core, §5 migration, §6 plans) and the
-[project review of 2026-12-06](../review/2026-12-06-project-review.md) (fingerprint mechanics,
+[project review of 2026-12-06](../review/project-review.md) (fingerprint mechanics,
 gaps A10–A16; plan gaps A2–A7).
 
 **What this draft adds.** study-graph.md fixes the model and the artifact; declaration-forms.md

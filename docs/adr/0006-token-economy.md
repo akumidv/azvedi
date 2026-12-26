@@ -106,3 +106,24 @@ Decision-ID: DEC-0006/D04 · Code: (owner directive)
   tool applies approved hunks (D02).
 - **Reconsider if:** scoped change reviews miss defects that whole-unit reviews would have caught.
 - **Links:** design §6, §7, §14, §16 rules 5–7; spec R22–R25 (token economy).
+
+### D05 — A hook holds the main session to its role
+
+Decision-ID: DEC-0006/D05 · Code: D-DELEGATE-HOOK
+
+- **Scope:** how the levels of D01 are kept in a session that talks to the learner.
+- **Premises:** a text alone does not hold: in a recorded month of the reference's main session about fifty reads and fifty edits stood
+  against six delegations, and the rule was forgotten after the context was compacted. The harness reports each tool call before it
+  runs and marks the calls of subagents.
+- **Choice:** `init` and `sync` register one hook, `azvedi hook delegation`, chosen by `[delegation].mode` of the contract: `off`,
+  `remind` or `enforce`. At the start of a session it repeats who does what. It denies the main session an edit of a unit's article, code or
+  charts beyond a few lines, by the edit tools or by the shell. Long reading gets a reminder and then a request to confirm, never a
+  denial: whether a read is judgement or gathering is not decidable by a program. Subagents are exempt. The project names its agents
+  or models in `[delegation]`; the method and the messages name levels.
+- **Alternatives rejected:** a score of all calls with a reminder only — it resets on the first delegation and would hardly have fired
+  in the recorded sessions; denying long reading — it would block the acceptance of work.
+- **Consequences:** a wrong denial costs one more step, because the message names the way on; the learner relaxes the hook in the
+  contract, not in the chat; a failure of the hook lets the call through. The first harness is Claude Code; another one needs its own
+  adapter of input and output, the decisions are shared.
+- **Reconsider if:** denials are mostly worked around through the shell, or the levels change.
+- **Links:** `method/delegate.md`; design §16; spec R40.

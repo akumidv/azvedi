@@ -13,7 +13,7 @@ formula, a number, a chart — joins the graph in order to *check* the prose ins
 plug into the model below; neither changes it.
 
 Read with [initial-design.md](initial-design.md) (§2 core ideas, §4 the package/project boundary, §6 plans) and the
-[project review of 2026-12-06](../review/2026-12-06-project-review.md), whose tasks A2–A7 already assume a
+[project review of 2026-12-06](../review/project-review.md), whose tasks A2–A7 already assume a
 prerequisite graph exists and ask for its rules. Those tasks stay open; this document supplies the object they
 operate on, not their answers.
 

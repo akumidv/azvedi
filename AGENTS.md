@@ -6,14 +6,17 @@ See [README.md](README.md) for the project's purpose and learning workflow.
 Authoritative design: [docs/design/azvedi.md](docs/design/azvedi.md); accepted commitments: [docs/adr/](docs/adr/README.md);
 functional results: [docs/specs/azvedi.spec.md](docs/specs/azvedi.spec.md). The reference implementation of
 the method lives in the owner's private exam-preparation repository and is **not** part of this repository; the
-migration is staged and has not started (design §15). Status: **design stage — no mechanics are implemented here yet.**
+migration is staged (design §15). Status: the authoring slice 0.1 (`azvedi new`, `check`, `status`) and a
+**minimal review** (`review` in full mode only, `stamp`, `restamp --basis`) are built; the code behind an article is
+rerun in the project itself, not in a sandbox, and source freshness and E6 are not built. Attachment is partly built:
+`init` and `sync` write the first contract and the skill stubs only (with `path`), not the record or materialised files.
 
 ## What is and is not in the package (boundary)
 
 - **In:** method texts (authoring, evidence, review, status, sources), contract parser, status/digest/stamp
   tooling, review engines driver, source-key grammar + cache + checks, link/term/rule-anchor checks, chart page
   machinery (style, sliders, PNG export, gallery, screenshot), plan algorithms with route parsing and the
-  interval ladder (`plan/`), the reader, harness-wrapper and skill templates.
+  interval ladder (`plan/`), the reader, harness-wrapper templates and the skills (root `skills/`, ADR 0005 D08).
 - **Not in:** any topic content (not one formula or interview question), consumer state (review reports, claim
   register, source-copy cache, reader `state.json`, plans), market data and topic code. Consumer state stays in the
   consuming project; the package ships no state of its own.
@@ -25,9 +28,10 @@ migration is staged and has not started (design §15). Status: **design stage �
 
 ```text
 src/azvedi/
-  contract/ status/ review/ sources/ checks/ graph/ plan/ similarity/ metrics/ attach/
+  contract/ status/ review/ sources/ checks/ graph/ plan/ similarity/ metrics/ attach/ library/
   method/ templates/ i18n/          # data
   reader/ charts/                   # extras
+skills/                             # the shipped skills, one source each; in the wheel as azvedi/_tree/skills
 ```
 
 - **Stdlib-only core.** Every package except `reader/` and `charts/` imports nothing outside the standard library, so `check`, `status`, `verify`, `sync` run in CI and pre-commit before any extras are installed.
@@ -79,10 +83,10 @@ Model & notation: [`MODEL.md`](https://github.com/akumidv/ai_akmon/blob/v0.4.0/M
   [`ARCHETYPES.md`](https://github.com/akumidv/ai_akmon/blob/v0.4.0/ARCHETYPES.md), then update this line, the guardrail imports
   below, and `attached_archetype` in `_aitna/.akmon.toml`.
 - **Layers:** SHARED = installed `akmon` package (hooks and tools run from it via `akmon hook`; only the imported guardrails and profiles are materialized, under `_aitna/.akmon/`; `akmon path` locates the rest) · LOCAL = `_aitna/{agents,skills,tools,memory}` +
-  [`_aitna/TASKS.md`](_aitna/TASKS.md) · USAGE = root `skills/` (absent until this project
-  exposes one).
-- **Agents (roles):** [review](_aitna/agents/review/README.md),
-  [architect](_aitna/agents/architect/README.md), [engineer](_aitna/agents/engineer/README.md)
+  [`_aitna/TASKS.md`](_aitna/TASKS.md) · USAGE = root `skills/` (the skills azvedi gives
+  its consumers).
+- **Agents (roles):** [development](_aitna/agents/development/README.md) (review, architect, engineer),
+  [learning](_aitna/agents/learning/README.md), [release](_aitna/agents/release/README.md)
   → roles: [`akmon/roles/`](https://github.com/akumidv/ai_akmon/blob/v0.4.0/roles/README.md) — run `akmon path` to read them locally.
   **Declare the active agent** before doing work and restate it on switch
   (`🧭 agent: <name> — <focus>`).

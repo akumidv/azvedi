@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "result.toml",
+  "description": "What the reviewer answered, with the triage of its findings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "inventory_complete", "coverage_confirmed"],
+  "properties": {
+    "schema": { "const": 1 },
+    "inventory_complete": { "type": "boolean", "description": "brief.md lists every claim the outcome rests on." },
+    "coverage_confirmed": { "type": "boolean", "description": "The article delivers its outcome; reported, not a stamp condition." },
+    "source": {
+      "type": "array",
+      "default": [],
+      "description": "One row per claim and piece of evidence.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claim", "evidence", "outcome"],
+        "properties": {
+          "claim": { "type": "string", "minLength": 1 },
+          "evidence": { "enum": ["E1", "E2", "E3", "E4", "E5", "E6"] },
+          "key": { "type": "string", "minLength": 1, "description": "Source key; required for E1 to E3." },
+          "locator": { "type": "string", "minLength": 1 },
+          "outcome": { "enum": ["supports", "partial", "contradicts", "not-opened"] }
+        }
+      }
+    },
+    "finding": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "severity", "blocking", "place", "text"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "severity": { "enum": ["major", "minor"] },
+          "blocking": { "type": "boolean", "description": "It affects the outcome or a claim the outcome requires." },
+          "place": { "type": "string" },
+          "text": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "disposition": {
+      "type": "array",
+      "default": [],
+      "description": "The triage of findings.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["finding", "decision", "reason", "by"],
+        "properties": {
+          "finding": { "type": "string" },
+          "decision": { "enum": ["fixed", "rejected", "deferred"] },
+          "reason": { "type": "string", "minLength": 1 },
+          "by": { "enum": ["worker", "author", "verifier", "human"], "description": "Who decided; the author never decides on a major finding." }
+        }
+      }
+    }
+  }
+}

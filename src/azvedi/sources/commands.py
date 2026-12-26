@@ -1,0 +1,336 @@
+"""The `azvedi sources` commands; they need the project's contract, manifest and access file."""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import unicodedata
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+from azvedi.checks.run import select
+from azvedi.contract import study, units
+from azvedi.library import catalogue, keys
+from azvedi.sources import access, library
+
+CITATION = re.compile(r"(?:doi|arxiv|ssrn|git|web|lib|wiki):[^\s`]+")
+ADDABLE = ("doi", "arxiv", "ssrn", "web")
+ORDERS = ("needs-human", "untried", "received", "missing", "differs", "paywalled", "dead")
+NAME_LIMIT = 200
+PLACES_SHOWN = 3
+
+
+def add_parser(commands: argparse._SubParsersAction) -> None:
+    """Add `sources` and its commands to the command line."""
+    text = "track the sources a plain request does not open, gathered with the learner"
+    sources = commands.add_parser("sources", help=text, description=text)
+    actions = sources.add_subparsers(dest="action", required=True)
+
+    def add(name: str, function: object, text: str) -> argparse.ArgumentParser:
+        parser = actions.add_parser(name, help=text, description=text)
+        parser.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
+        parser.set_defaults(sources_run=function)
+        return parser
+
+    todo = add("todo", _todo, "list every cited source that is not read yet")
+    todo.add_argument("unit", nargs="*", metavar="UNIT", help="unit ids or folders above them; default: all of them")
+    mark = add("mark", _mark, "record an obstacle of a source, or a place of its copy that was read")
+    mark.add_argument("key", metavar="KEY", help="a source key as the articles write it")
+    states = mark.add_mutually_exclusive_group(required=True)
+    states.add_argument("--state", choices=access.STATES, help="the obstacle standing before the source")
+    states.add_argument("--read", metavar="PLACE", help="a place of the registered copy that was read, e.g. p. 105-110")
+    mark.add_argument("--note", help="free text about the source")
+    added = add("add", _add, "copy a file beside the manifest and add its row")
+    added.add_argument("key", metavar="KEY", help="a source key as the articles write it")
+    added.add_argument("file", type=Path, metavar="FILE", help="the copy to register; it is copied, never moved")
+    added.add_argument("--via", choices=("browser", "user", "excerpt"), default="user", help="how the copy arrived")
+    added.add_argument("--url", help="the address of the source; built from the key without it")
+    added.add_argument("--partial", help="what a fragment holds; an excerpt needs it")
+    added.add_argument("--replace", action="store_true", help="replace the row of a key that already has one")
+
+
+def run(args: argparse.Namespace) -> int:
+    """Run the chosen command with the project's folders taken from the contract."""
+    try:
+        return args.sources_run(args)
+    except OSError as error:
+        raise ValueError(f"{error.filename}: {error.strerror}") from error
+
+
+def _project(args: argparse.Namespace) -> tuple[Path, study.Contract]:
+    """Return the project root and its contract."""
+    root = args.root.resolve()
+    return root, study.load(root / study.FILE_NAME)
+
+
+def _manifest(root: Path, contract: study.Contract) -> Path:
+    return root / contract.sources.manifest
+
+
+def _rows(manifest: Path) -> list[object]:
+    """Return the rows of a manifest; an absent one holds nothing."""
+    if not manifest.is_file():
+        return []
+    raw = json.loads(manifest.read_text(encoding="utf-8"))
+    if not isinstance(raw, list):
+        raise ValueError(f"{manifest} is not a list of rows")
+    return raw
+
+
+def _row_of(rows: Sequence[object], key: str) -> int:
+    """Return the index of the row of a key, matched case-insensitively as the manifest readers do; -1 when none."""
+    folded = key.casefold()
+    for index, row in enumerate(rows):
+        if isinstance(row, dict) and str(row.get("key", "")).casefold() == folded:
+            return index
+    return -1
+
+
+def _stored_key(records: Mapping[str, access.Record], key: str) -> str:
+    """Return the spelling a key already has in the records; "" when it has none."""
+    folded = key.casefold()
+    return next((stored for stored in records if stored.casefold() == folded), "")
+
+
+def _save(rows: Sequence[object], manifest: Path) -> None:
+    catalogue.write_atomic(json.dumps(list(rows), indent=2, ensure_ascii=False) + "\n", manifest)
+
+
+def _built(key: str) -> str:
+    """Return the address a key names, built from its scheme and id."""
+    scheme, _, ident = key.partition(":")
+    if scheme == "doi":
+        return f"https://doi.org/{ident}"
+    if scheme == "arxiv":
+        return f"https://arxiv.org/abs/{ident}"
+    if scheme == "ssrn":
+        return f"https://ssrn.com/abstract={ident}"
+    if scheme == "git":
+        return f"https://github.com/{ident.partition('@')[0]}"
+    return f"https://{ident}"
+
+
+def _safe(ident: str) -> str:
+    """Return a key id as file-name letters: lower case, `_` and `-` for `/` and spaces, the rest dropped."""
+    folded = ident.lower().replace("/", "_").replace(" ", "-")
+    return "".join(char for char in folded if char in "abcdefghijklmnopqrstuvwxyz0123456789._-")
+
+
+def _name(key: str, suffix: str, extra: str = "") -> str:
+    """Return the file name of a copy: `<safe(id)>-<sha8><ext>`, under 200 characters.
+
+    `extra` goes between the key's sha8 and the extension, naming a copy that must not land on an existing one.
+    """
+    # The sha8 is a name, not a security choice: it distinguishes copies of keys that safe() folds together.
+    sha8 = hashlib.sha1(key.encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
+    safe = _safe(key.partition(":")[2]) or "source"
+    ext = suffix.lower()
+    middle = f"-{sha8}" + (f"-{extra}" if extra else "")
+    return f"{safe[: NAME_LIMIT - 1 - len(middle) - len(ext)]}{middle}{ext}"
+
+
+def _plain(value: str) -> str:
+    """Return a value without control or format characters and without line separators, safe on one line."""
+    return "".join(
+        char for char in value if unicodedata.category(char) not in ("Cc", "Cf") and char not in "\u2028\u2029"
+    )
+
+
+def _row(key: str, source: Path, data: bytes, args: argparse.Namespace, record: access.Record) -> dict[str, object]:
+    """Return the manifest row of the copy in `data`, as the reference manifest has its rows."""
+    row: dict[str, object] = {
+        "key": key,
+        "origin": "original",
+        "url": args.url or _built(key),
+        "source": None,
+        "availability": "bot-filtered" if record.state == "needs-human" else "unknown",
+        "path": f"{key.partition(':')[0]}/{_name(key, source.suffix)}",
+        "bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "retrieved": datetime.datetime.now().astimezone().date().isoformat(),
+        "via": args.via,
+    }
+    if args.partial:
+        row["partial"] = args.partial
+    return row
+
+
+def _copy_path(manifest: Path, key: str, source: Path, row: dict[str, object], data: bytes) -> Path:
+    """Return the target of a copy; one that would land on other bytes gains the file's own sha8."""
+    target = manifest.parent / str(row["path"])
+    if target.exists() and target.read_bytes() != data:
+        # The name carries the key's sha8, so another file of the same key and extension would land on it.
+        extra = hashlib.sha256(data).hexdigest()[:8]
+        row["path"] = f"{key.partition(':')[0]}/{_name(key, source.suffix, extra=extra)}"
+        target = manifest.parent / str(row["path"])
+    return target
+
+
+def _refusals(key: str, args: argparse.Namespace) -> None:
+    """Raise when the key or the way the copy arrived cannot be registered."""
+    if not CITATION.fullmatch(key):
+        raise ValueError(f"{key!r} is not a source key of the grammar doi:, arxiv:, ssrn:, web:, git:, lib:, wiki:")
+    scheme = key.partition(":")[0]
+    if scheme not in ADDABLE:
+        raise ValueError(f"{key!r}: sources add registers {', '.join(ADDABLE)} keys; {scheme}: is not one of them")
+    if args.via == "excerpt" and not args.partial:
+        raise ValueError("--via excerpt needs --partial: say what the fragment holds")
+
+
+def _source(args: argparse.Namespace) -> tuple[Path, bytes]:
+    """Return the file to register, refusing what cannot be a copy of a source."""
+    source = args.file
+    if not source.is_file():
+        raise ValueError(f"{source} is not a file")
+    data = source.read_bytes()
+    if not data:
+        raise ValueError(f"{source} is empty")
+    if source.suffix.lower() in (".pdf", ".epub") and data.lstrip()[:1] == b"<":
+        raise ValueError(f"{source}: it is likely a check page")
+    return source, data
+
+
+def _add(args: argparse.Namespace) -> int:
+    """Copy a file beside the manifest and add its row."""
+    root, contract = _project(args)
+    key = args.key
+    _refusals(key, args)
+    source, data = _source(args)
+    manifest = _manifest(root, contract)
+    rows = _rows(manifest)
+    index = _row_of(rows, key)
+    old = rows[index].get("path") if index >= 0 else None
+    if index >= 0 and not args.replace:
+        raise ValueError(f"{key} already has a row at {old}; add --replace to replace it")
+    if index >= 0:
+        key = str(rows[index].get("key") or key)  # the spelling already stored stays the one
+    access_path = access.path_of(manifest)
+    records = access.load(access_path)
+    stored = _stored_key(records, key)
+    record = records[stored] if stored else access.Record()
+    row = _row(key, source, data, args, record)
+    target = _copy_path(manifest, key, source, row, data)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+    if index >= 0:
+        rows[index] = row
+    else:
+        rows.append(row)
+    _save(rows, manifest)
+    if stored:
+        records[stored] = access.Record(state="", note=record.note, read=() if args.replace else record.read)
+        access.save(records, access_path)
+    what = "replaced" if index >= 0 else "added"
+    print(f"{what:<9} {_plain(key)}  {row['path']}" + (f"  (old file kept: {old})" if index >= 0 else ""))
+    print(f"summary: {len(rows)} row(s)")
+    return 0
+
+
+def _mark(args: argparse.Namespace) -> int:
+    """Record an obstacle of a key, or a place of its copy that was read."""
+    root, contract = _project(args)
+    key = args.key
+    if not CITATION.fullmatch(key):
+        raise ValueError(f"{key!r} is not a source key of the grammar doi:, arxiv:, ssrn:, web:, git:, lib:, wiki:")
+    manifest = _manifest(root, contract)
+    records = access.load(access.path_of(manifest))
+    stored = _stored_key(records, key)
+    record = records[stored] if stored else access.Record()
+    if args.read is not None:
+        if not args.read.strip():
+            raise ValueError("--read needs a place, such as p. 105-110")
+        rows = _rows(manifest)
+        index = _row_of(rows, key)
+        if index < 0:
+            raise ValueError(f"{key} has no registered copy; add one first (`azvedi sources add {key} FILE`)")
+        state = _copy_state(manifest, rows[index])
+        if state != "received":
+            raise ValueError(f"{key}: its copy is {state}; only a received copy can be marked read")
+        if args.read in record.read:
+            raise ValueError(f"{key} is already marked read at {args.read!r}")
+        records[stored or key] = access.Record(state=record.state, note=record.note, read=(*record.read, args.read))
+        access.save(records, access.path_of(manifest))
+        print(f"read      {_plain(key)}: {_plain(args.read)}")
+        print(f"summary: {len(records[stored or key].read)} place(s) read for {_plain(key)}")
+        return 0
+    note = record.note if args.note is None else args.note
+    records[stored or key] = access.Record(state=str(args.state), note=note, read=record.read)
+    access.save(records, access.path_of(manifest))
+    print(f"marked    {_plain(key)}: {args.state}" + (f"  ({_plain(note)})" if note else ""))
+    print(f"summary: {args.state} recorded")
+    return 0
+
+
+def _todo(args: argparse.Namespace) -> int:
+    """List every cited source that is not read yet, the obstacles first."""
+    root, contract = _project(args)
+    chosen = select(units.discover(root, contract), args.unit)
+    cites: dict[str, list[str]] = {}
+    spellings: dict[str, str] = {}
+    for unit in chosen:
+        for number, key in library.citations(unit.article.read_text(encoding="utf-8")):
+            folded = key.casefold()  # keys differing only in case are one source
+            cites.setdefault(folded, []).append(f"{unit.id}:{number}")
+            spellings.setdefault(folded, key)
+    manifest = _manifest(root, contract)
+    rows = _rows(manifest)
+    records = access.load(access.path_of(manifest))
+    shelf = keys.shelf(os.environ)
+    entries = []
+    for folded, places in cites.items():
+        spelling = spellings[folded]
+        if not _cited(spelling, shelf):
+            continue
+        stored = _stored_key(records, spelling)
+        record = records[stored] if stored else access.Record()
+        index = _row_of(rows, spelling)
+        if index >= 0:
+            row = rows[index]
+            state = _copy_state(manifest, row)
+            key = str(row.get("key") or spelling)
+            address = str(row.get("url") or "") or _built(key)
+        else:
+            state = record.state or "untried"
+            key = stored or spelling
+            address = _built(key)
+        if record.read and state == "received":
+            continue  # a read copy serves; a read mark on a copy that no longer serves does not
+        entries.append((state, key, address, list(dict.fromkeys(places)), record.note))
+    entries.sort(key=lambda entry: (ORDERS.index(entry[0]), entry[1]))
+    for state, key, address, places, note in entries:
+        shown = ", ".join(places[:PLACES_SHOWN]) + (
+            f" +{len(places) - PLACES_SHOWN} more" if len(places) > PLACES_SHOWN else ""
+        )
+        head = f"{state:<11} {_plain(key)}  {_plain(address)}  {_plain(shown)}"
+        print(head + (f"  ({_plain(note)})" if note else ""))
+    counts = {state: sum(1 for entry in entries if entry[0] == state) for state in ORDERS}
+    listed = ", ".join(f"{state} {count}" for state, count in counts.items() if count)
+    print(f"summary: {listed}" if listed else "summary: nothing to do")
+    return 0
+
+
+def _cited(key: str, shelf: keys.Shelf | None) -> bool:
+    """Tell whether a cited key belongs on the list: wiki is left out, a lib book with a file here too."""
+    scheme = key.partition(":")[0]
+    if scheme == "wiki":
+        return False
+    if scheme == "lib" and shelf is not None:
+        found = keys.lookup(shelf.listed, key)
+        if found and any(keys.located(file, shelf.machine) for file in found.files):
+            return False
+    return True
+
+
+def _copy_state(manifest: Path, row: object) -> str:
+    """Return the state of a registered copy: received, or why the row does not serve."""
+    if not isinstance(row, dict):
+        return "missing"
+    path = manifest.parent / str(row.get("path") or "")
+    if not path.is_file():
+        return "missing"
+    return "received" if hashlib.sha256(path.read_bytes()).hexdigest() == row.get("sha256") else "differs"

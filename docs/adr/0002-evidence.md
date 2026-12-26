@@ -90,19 +90,21 @@ Decision-ID: DEC-0002/D04 · Code: D-CLAIMS
 - **Premises:** the stamp gate needs every outcome-required claim to have an accepted row
   ([0001 D04](0001-trust-loop.md#d04)); a gate over claims nobody listed fails open; a row that declares its own claim
   kind can choose the kind that lets it pass.
-- **Choice:** the skeleton (`brief.md`) carries a TOML front-matter block of `[[claim]]` entries: `id` (ASCII),
+- **Choice:** the skeleton (`brief.md`) carries a TOML block (its first ```toml fence) of `[[claim]]` entries: `id` (ASCII),
   `kind` (claim kind of §8), `outcome_required`, `planned_evidence` (E1–E6), `time_sensitive`, `section` (rubric
-  marker id), optional `depends_on` (claim ids) and, for a computed claim, `execution = "<id>"` (its
-  `[execution.<id>]` record in the contract). The article binds a citation to a claim with an ASCII marker
+  marker id), optional `depends_on` (claim ids) and, for a claim planned at E5, `execution = "<id>"` (its
+  `[[execution]]` record in the same block: `command` and, per number, `label` — the text printed right before it —,
+  the `value` the article states and a `tolerance`). The article binds a citation to a claim with an ASCII marker
   `<!-- azvedi:claim <id> -->` next to it. Sources-checked rows reference `claim_id`; kind, `outcome_required` and
   `time_sensitive` come from the inventory, never from the row. The independent reviewer confirms the inventory is
   complete for the outcome (`inventory_complete`); a missing claim is a finding.
 - **Alternatives rejected:** (b) the reviewer identifies claims from the prose — not enumerable by a tool, so the gate
   fails open; (c) a mandatory separate claim register — duplicates the skeleton (the register stays optional,
-  [0004 D01](0004-migration.md#d01)).
+  [0004 D01](0004-migration.md#d01)); (d) execution records in `study.toml` with a tolerance and no expected value — a
+  rerun could pass while the article states another number.
 - **Consequences:** `check` parses inventory and markers and fails an article marker with no inventory entry, an
-  outcome-required claim with no marker, a duplicate id, or a computed claim whose `execution` id is missing or
-  undeclared; `depends_on` feeds the impact set of a change review
+  outcome-required claim with no marker, a duplicate id, or an E5 claim whose `execution` id is missing or
+  undeclared; the record sits with the unit, so its digest covers it and the contract does not grow per unit; `depends_on` feeds the impact set of a change review
   ([0001 D06](0001-trust-loop.md#d06)).
 - **Reconsider if:** marker upkeep becomes a dominant authoring cost.
 - **Links:** design §8, §17; spec: see design §8.

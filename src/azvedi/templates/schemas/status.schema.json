@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "status document",
+  "description": "One `azvedi status --json` document (R39); every key of a unit is present, null or empty when it has no value. The schema checker has no oneOf, so the fields that accept null carry no type.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "units", "summary"],
+  "properties": {
+    "schema": { "const": 1 },
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "title", "article", "brief", "files", "state", "declared", "reason", "note", "line", "children", "stamp"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string" },
+          "title": { "description": "The first H1 outside fences, or null." },
+          "article": { "type": "string" },
+          "brief": { "description": "The path of the unit's brief.md, or null when the file is absent." },
+          "files": { "type": "array", "items": { "type": "string" } },
+          "state": { "enum": ["draft", "verified", "changed-after-review", "evidence-changed", "evidence-stale", "digest-basis-changed", "unmarked", "malformed"] },
+          "declared": { "enum": ["draft", "verified", "unmarked", "malformed"] },
+          "reason": { "enum": ["no-stamp", "children", "edited", "basis", null] },
+          "note": { "type": "string" },
+          "line": { "description": "The status line as written, or null." },
+          "children": { "description": "The children tally, only for a section or theme; null otherwise." },
+          "stamp": { "description": "The stamp fields, or null without a stamp." }
+        }
+      }
+    },
+    "summary": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+  }
+}

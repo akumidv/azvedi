@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "library.toml",
+  "description": "The catalogue of the local library. It holds no absolute path and no command: it may come from a repository somebody else wrote.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema"],
+  "properties": {
+    "schema": { "const": 1 },
+    "topics": {
+      "type": "object",
+      "default": {},
+      "description": "Topic id = label in the learner's language.",
+      "additionalProperties": { "type": "string" }
+    },
+    "folders": {
+      "type": "object",
+      "default": {},
+      "description": "`<place>:<folder>` = the topics that belong there.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z0-9][A-Za-z0-9_.-]*:": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "work": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "state", "kind", "title"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+          "state": { "enum": ["proposed", "accepted"] },
+          "kind": { "enum": ["book", "paper", "other"] },
+          "title": { "type": "string" },
+          "authors": { "type": "array", "default": [], "items": { "type": "string" } },
+          "year": { "type": "integer" },
+          "edition": { "type": "string" },
+          "isbn": { "type": "array", "default": [], "items": { "type": "string" } },
+          "topics": { "type": "array", "default": [], "items": { "type": "string" } },
+          "general": { "type": "boolean" }
+        }
+      }
+    },
+    "file": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["work", "sha256", "bytes", "format"],
+        "properties": {
+          "work": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "bytes": { "type": "integer", "minimum": 0 },
+          "format": { "type": "string", "minLength": 1 },
+          "pages": { "type": "integer", "minimum": 0 },
+          "text": { "enum": ["ok", "scan", "unknown"], "default": "unknown" },
+          "at": { "type": "array", "default": [], "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*:." } },
+          "old_keys": { "type": "array", "default": [], "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

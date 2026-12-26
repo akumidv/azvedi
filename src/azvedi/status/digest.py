@@ -1,0 +1,85 @@
+"""The content digest of a unit, generation `d1` (ADR 0001 D01)."""
+
+from __future__ import annotations
+
+import dataclasses
+import fnmatch
+import hashlib
+import json
+import os
+import unicodedata
+from collections.abc import Iterator, Sequence
+from pathlib import Path
+
+from azvedi.contract import study, units
+from azvedi.status import canonical
+
+GENERATION = "d1"
+
+
+@dataclasses.dataclass(frozen=True)
+class Basis:
+    """The contract keys that shape a digest."""
+
+    status: tuple[str, ...]
+    exclude: tuple[str, ...]
+
+    @property
+    def id(self) -> str:
+        """The hash of these keys; the order in which the contract lists them does not matter."""
+        keys = {"generation": GENERATION, "status": sorted(self.status), "digest_exclude": sorted(self.exclude)}
+        return hashlib.sha256(json.dumps(keys, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+
+
+def basis(kind: str, contract: study.Contract) -> Basis:
+    """Return the current basis for units of this kind."""
+    return Basis(tuple(contract.markers.get("status", ())), contract.digest_exclude(kind))
+
+
+def digest(unit: units.Unit, found: Sequence[units.Unit], rests_on: Basis) -> str:
+    """Return the sha256 of the unit's covered files; `found` is the whole discovery."""
+    result = hashlib.sha256()
+    for path, file in covered(unit, found, rests_on):
+        for field in (path.encode("utf-8"), content(file, unit, rests_on)):
+            result.update(len(field).to_bytes(8, "big") + field)
+    return result.hexdigest()
+
+
+def covered(unit: units.Unit, found: Sequence[units.Unit], rests_on: Basis) -> list[tuple[str, Path]]:
+    """List the covered files as (NFC path from the unit folder, file), in digest order."""
+    folder = unit.article.parent
+    nested = {other.article.parent for other in found} - {folder}
+    files = _files(folder, folder, nested, rests_on.exclude)
+    return sorted((unicodedata.normalize("NFC", file.relative_to(folder).as_posix()), file) for file in files)
+
+
+def content(file: Path, unit: units.Unit, rests_on: Basis) -> bytes:
+    """Return what the digest sees of a covered file."""
+    raw = file.read_bytes()
+    text = canonical.text_of(raw)
+    if text is None:
+        return raw
+    if file.suffix.lower() == ".md":
+        if file == unit.article:
+            text = canonical.without_status_line(text, rests_on.status)
+        text = canonical.markdown(canonical.without_generated(text))
+    return text.encode("utf-8")
+
+
+def _files(folder: Path, top: Path, nested: set[Path], excluded: Sequence[str]) -> Iterator[Path]:
+    with os.scandir(folder) as entries:
+        for entry in entries:
+            path = Path(entry.path)
+            if is_excluded(unicodedata.normalize("NFC", path.relative_to(top).as_posix()), excluded):
+                continue
+            if entry.is_dir(follow_symlinks=False):
+                if path not in nested:
+                    yield from _files(path, top, nested, excluded)
+            elif entry.is_file():
+                yield path
+
+
+def is_excluded(path: str, patterns: Sequence[str]) -> bool:
+    """Match a pattern with a slash against the whole path, any other against the last name in it."""
+    name = path.rpartition("/")[2]
+    return any(fnmatch.fnmatchcase(path if "/" in pattern else name, pattern) for pattern in patterns)

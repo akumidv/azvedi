@@ -6,7 +6,7 @@ Status: **design draft for the owner's decision.** Answers the two open design t
 [study-graph.md](study-graph.md) §9.1 (A8) and §9.2 (A9). Nothing here is implemented. Every
 recommendation below is a *draft position*, not a decision; the open decisions (§D) are the
 owner's. Read with [initial-design.md](initial-design.md) (§2 evidence/status, §3 stdlib core,
-§4 boundary, §6 plans) and the [project review of 2026-12-06](../review/2026-12-06-project-review.md)
+§4 boundary, §6 plans) and the [project review of 2026-12-06](../review/project-review.md)
 (fingerprint mechanics, gaps A10–A16; plan gaps A2–A7).
 
 **Standing constraint (owner): material is not all computed.** Purely descriptive

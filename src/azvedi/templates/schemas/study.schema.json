@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "study.toml",
+  "description": "The consumer's contract, written by a human. Sections of later steps (evidence, engines, plan, execution) are added with the code that reads them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "goal", "language"],
+  "properties": {
+    "schema": { "const": 1, "description": "Contract schema version." },
+    "goal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["learn", "exam", "interview", "field-entry"] },
+        "learner": { "type": "string", "description": "Who studies and what they already know; goes into every author and skeleton pack." }
+      }
+    },
+    "language": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["texts"],
+      "properties": {
+        "texts": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$", "description": "Language of the study material." }
+      }
+    },
+    "units": {
+      "type": "array",
+      "description": "Where units live. The folder of a matching article is the unit id.",
+      "default": [{ "kind": "unit", "articles": ["units/**/README.md"] }],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "articles"],
+        "properties": {
+          "kind": { "enum": ["unit", "section", "theme"] },
+          "articles": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Globs from the project root, each ending in the article's file name." },
+          "skip": { "type": "array", "default": [".*", "_*"], "items": { "type": "string" }, "description": "Folder-name patterns that never hold or contain a unit." },
+          "digest_exclude": { "type": "array", "default": [".*", "__pycache__"], "items": { "type": "string", "minLength": 1 }, "description": "Files the content digest leaves out, for example charts/*.png. A pattern with a slash matches the path from the unit folder, any other a file or folder name." },
+          "answers": { "type": "array", "default": ["solution*"], "items": { "type": "string", "minLength": 1 }, "description": "Files that hold the self-check answer, by path from the unit folder; a reviewer gets them only after its own attempt." }
+        }
+      }
+    },
+    "aliases": {
+      "type": "object",
+      "default": {},
+      "additionalProperties": { "type": "string" },
+      "description": "Moved units: old unit id = new unit id."
+    },
+    "markers": {
+      "type": "object",
+      "description": "Marker id = the ways an article writes it. A line carries the marker when it starts with the alias and the alias ends there at a word boundary; case is ignored.",
+      "default": {},
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(status|outcome|prerequisites|explanation|example|self-check|practice)$": {
+          "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": { "draft": "draft", "verified": "verified" },
+      "properties": {
+        "draft": { "type": "string", "minLength": 1, "default": "draft" },
+        "verified": { "type": "string", "minLength": 1, "default": "verified" }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "rubric": {
+          "enum": ["all", "with-skeleton"],
+          "default": "all",
+          "description": "Units whose missing rubric part fails the check. `with-skeleton`: only units that have a brief.md; older units are counted, not failed."
+        },
+        "legacy_units": {
+          "type": "string",
+          "minLength": 1,
+          "description": "File listing the ids of units older than the contract, one per line. With it, a unit outside the list must have a brief.md."
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "runs": { "type": "string", "minLength": 1, "default": "docs/reviews", "description": "Folder of the review runs, from the project root; one folder per run." },
+        "max_rounds": { "type": "integer", "minimum": 1, "default": 3, "description": "Repeated reviews of a unit after which `review` points to the stopping rule of method/revise.md." }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "manifest": { "type": "string", "minLength": 1, "default": "sources/manifest.json", "description": "List of the local copies of sources; their paths start from its folder." },
+        "pdf_text": { "type": "array", "default": [], "items": { "type": "string" }, "description": "Command that prints the text of a PDF; the file is added as its last argument. {adapters} is azvedi's folder of adapters." }
+      }
+    },
+    "engines": {
+      "type": "object",
+      "default": {},
+      "description": "Reviewing engines, by name.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["family", "command"],
+        "properties": {
+          "family": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Vendor of the model; must differ from the author's." },
+          "command": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Adapter that runs one review step. {adapters} is azvedi's folder of adapters." }
+        }
+      }
+    },
+    "attach": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "properties": {
+        "providers": { "type": "array", "default": ["claude", "agents"], "items": { "enum": ["claude", "agents", "qwen"] }, "description": "Agents that get a stub of each skill: claude in .claude/skills, agents in .agents/skills, qwen in .qwen/skills." },
+        "command": { "type": "string", "minLength": 1, "default": "\"$CLAUDE_PROJECT_DIR/.venv/bin/azvedi\"", "description": "How the harness calls azvedi; the settings entry of the delegation hook ends with ` hook delegation`." }
+      }
+    },
+    "delegation": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "description": "The hook that holds the main session to its role (ADR 0006 D05); `off` when the table is absent.",
+      "properties": {
+        "mode": { "enum": ["off", "remind", "enforce"], "default": "off" },
+        "worker": { "type": "string", "default": "", "description": "The agent or model for reading (the worker level); empty: the project's rules choose." },
+        "author": { "type": "string", "default": "", "description": "The agent or model for writing units (the author level); empty: the project's rules choose." },
+        "remind_kb": { "type": "integer", "minimum": 1, "default": 60, "description": "Reading since the last delegation, in KB, after which one reminder comes." },
+        "ask_kb": { "type": "integer", "minimum": 2, "default": 160, "description": "Reading since the last delegation, in KB, after which one request to confirm comes, then one per further ask_kb; must be larger than remind_kb." }
+      }
+    },
+    "render": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": { "slug": "github" },
+      "properties": { "slug": { "enum": ["github"], "default": "github" } }
+    }
+  }
+}

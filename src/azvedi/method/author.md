@@ -1,0 +1,53 @@
+# Writing a study unit
+
+For the agent or person who writes a unit. The consuming project's own rules apply on top of this text: its section
+order, style and extra blocks stay. Write in the language declared in `study.toml`.
+
+The main session does not write the unit itself: [delegate.md](delegate.md) says who does what.
+
+## Steps
+
+1. **Create the files:** `azvedi new <unit path> --title "<title>"`. It writes `brief.md`, `README.md` and
+   `solution.md` and never overwrites a file.
+2. **Fill `brief.md` before any prose.**
+   - `author_family`: the vendor of the model that writes the text, in lower case (`anthropic`, `openai`, `alibaba`),
+     or `human`. Record it now: a later review is independent only if it comes from another family.
+   - `outcome`: one thing the learner will explain, calculate, diagnose or decide. Two separately assessable outcomes
+     are two units.
+   - `prerequisites`: unit ids the explanation relies on. The article links every one of them. An
+     id with no unit yet is reported as a gap, not an error.
+   - `example` and `self_check`: what will be built and asked.
+   - `[[claim]]`: each statement the outcome depends on, with its kind and the evidence planned for it.
+3. **Find the evidence**, then narrow or drop a claim you cannot support. Model memory is never evidence.
+   Look in the learner's local library first (`azvedi library find <words>`), then in the project's source copies, then on
+   the network.
+   A source that refuses an ordinary request is not missing: record it with `azvedi sources mark KEY --state needs-human` and
+   return the list, or open it with the learner as the skill `azvedi-sources` says. Narrow the claim only after that.
+   - `E1` to `E3`: a source you opened, cited next to the claim with its key and place (page, section, equation).
+     `E1` is the original at its own address; `E2` is an identical copy or mirror of it, with proof that it is the
+     same text; `E3` is a local copy or excerpt with its version.
+   - `E4`: a derivation shown in the text from sourced premises.
+   - `E5`: a number printed by code. Name its run in the claim (`execution`) and describe the run in `[[execution]]`:
+     the command, the text printed right before the number, the value as the article states it, and a tolerance.
+     Arithmetic shown in full in the text is `E4` and needs no run. If the program prints tables, let it also print
+     each key number on its own labelled line. `azvedi check` does not run the command: run it and compare yourself.
+   - `E6`: agreement of independent sources, only for a definition, convention or practice.
+4. **Write the article** from the brief. Put `<!-- azvedi:claim <id> -->` next to each planned claim.
+5. **Check:** `azvedi check <unit path>`. Fix every `ERROR`; read every `note`.
+6. **Leave the status as draft.** Only a review followed by the stamp tool changes it.
+7. **After a review**, follow [revise.md](revise.md): who decides on a finding, and when to stop.
+
+When only the project's owner can decide something, ask as [questions.md](questions.md) says.
+
+## What each part must do
+
+| Part | It is done when |
+|---|---|
+| Outcome | A reader can tell whether they reached it. A reason why the topic matters is not an outcome. |
+| Prerequisites | Everything the explanation relies on is linked, or the part says there is nothing. |
+| Explanation | Terms are defined at first use; conditions, signs, units and limits stand next to the rule they change. |
+| Example | Input, reasoning and result are shown, with a boundary case where a wrong conclusion is likely. |
+| Practice (optional unless the project's rules require it) | Frequent questions on the topic. They stress what matters most and turn the material to another angle, which helps to remember it and to understand it more deeply. Answers may stay in the article. |
+| Self-check | One task applies the idea to a changed input or a nearby case. It is not a question already answered in the practice part. |
+
+The self-check answer goes to `solution.md`, linked from the task, so that a learner and a reviewer can try it first.

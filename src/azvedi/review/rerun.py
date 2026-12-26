@@ -1,0 +1,70 @@
+"""Running the code behind an article again and reading the numbers it prints."""
+
+from __future__ import annotations
+
+import dataclasses
+import os
+import re
+import shlex
+import subprocess
+from collections.abc import Sequence
+from pathlib import Path
+
+from azvedi.contract import skeleton
+
+TIMEOUT = 900
+_KEPT = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "USER")
+_NUMBER = re.compile(r"\s*([-+\N{MINUS SIGN}]?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?)")
+
+
+@dataclasses.dataclass(frozen=True)
+class Output:
+    """What one execution printed; `values` holds the numbers found after their labels."""
+
+    execution: str
+    exit_status: int
+    text: str
+    expected: tuple[skeleton.Expectation, ...]
+
+    @property
+    def values(self) -> dict[str, float]:
+        """The number after each expected label; a label that was not printed is absent."""
+        found = {}
+        for row in self.expected:
+            number = value_after(row.label, self.text)
+            if number is not None:
+                found[row.label] = number
+        return found
+
+
+def value_after(label: str, text: str) -> float | None:
+    """Return the number right after the first occurrence of the label."""
+    match = re.search(re.escape(label) + _NUMBER.pattern, text)
+    return float(match[1].replace("\N{MINUS SIGN}", "-").replace(",", ".")) if match else None
+
+
+def is_within(got: float, expected: skeleton.Expectation) -> bool:
+    """Say whether a printed number is the stated one within its tolerance, allowing for float rounding."""
+    return abs(got - expected.value) <= expected.tolerance + 1e-9 * max(1.0, abs(expected.value))
+
+
+def run(names: Sequence[str], plan: skeleton.Skeleton, root: Path) -> list[Output]:
+    """Run the named executions from the project root, with an environment cleared of everything not needed to start.
+
+    They run in the project itself, not in an isolated copy: brief.md does not list their inputs yet.
+    """
+    environment = {name: os.environ[name] for name in _KEPT if name in os.environ}
+    outputs = []
+    for name in names:
+        command = shlex.split(plan.commands[name])
+        try:
+            done = subprocess.run(
+                command, cwd=root, env=environment, capture_output=True, text=True, timeout=TIMEOUT, check=False
+            )
+            status, text = done.returncode, done.stdout + (done.stderr if done.returncode else "")
+        except subprocess.TimeoutExpired:
+            status, text = 124, f"stopped after {TIMEOUT} s"
+        except OSError as error:
+            status, text = 127, str(error)
+        outputs.append(Output(name, status, text, plan.expected[name]))
+    return outputs

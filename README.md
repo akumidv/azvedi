@@ -1,7 +1,7 @@
 # azvedi — the study-material engine
 
-> **Status: design stage — nothing is implemented yet.** The repository holds the design, this README and the
-> development setup. The interface below is the *planned* one, taken from
+> **Status: early — writing works (`azvedi new`, `check`, `status`); `init` and `sync` write only the first contract and
+> the skill stubs.** The repository holds the design, this README and the development setup. The interface below is the *planned* one, taken from
 > [docs/design/azvedi.md](docs/design/azvedi.md); the method it ships runs today in the author's
 > private exam-preparation repository and moves here through a staged, parity-checked migration. Do not add the
 > dependency to a project expecting it to work.
@@ -66,10 +66,11 @@ dev = ["azvedi @ git+https://github.com/akumidv/azvedi@vX.Y.Z"]
 azvedi init                # creates study.toml if absent, the method connection and the record
 azvedi sync                # materialises the method texts, the import block and harness wrappers; never touches hand-written text
 azvedi sync --check        # reports drift, writes nothing (CI: azvedi sync && azvedi sync --check)
+azvedi path [method]       # prints the folder that holds skills/, or the method texts
 azvedi verify              # contract valid, record consistent, no drift; writes nothing
 azvedi update [--ref]      # moves to another package version; never writes study.toml, prints pending contract migrations
 azvedi migrate [--apply]   # contract migration: prints the diff; --apply writes study.toml
-azvedi status              # draft / verified and the derived states, from digests; writes nothing
+azvedi status [--json]     # draft / verified and the derived states, from digests; --json prints one document; writes nothing
 azvedi review · stamp · restamp · pack · cards               # the independent-review toolchain
 azvedi check · sources [refresh] · coverage · graph · metrics  # checks, source keys, scope coverage, graph, measurements
 azvedi charts · reader                                       # the extras
@@ -160,8 +161,8 @@ Apache-2.0.
 
 # Русская версия
 
-> **Статус: этап проектирования — ничего ещё не реализовано.** В репозитории лежат дизайн, этот README и
-> настроенная среда разработки. Интерфейс ниже — *планируемый*, он взят из
+> **Статус: ранняя версия — работает написание (`azvedi new`, `check`, `status`); `init` и `sync` пока создают только
+> первый контракт и заглушки навыков.** В репозитории лежат дизайн, этот README и настроенная среда разработки. Интерфейс ниже — *планируемый*, он взят из
 > [docs/design/azvedi.md](docs/design/azvedi.md); методика уже работает в приватном репозитории
 > автора по подготовке к экзаменам и переносится сюда поэтапно, с проверкой паритета. Не добавляйте зависимость
 > в проект в ожидании, что она заработает.
@@ -222,7 +223,8 @@ dev = ["azvedi @ git+https://github.com/akumidv/azvedi@vX.Y.Z"]
 
 Команды (все — `azvedi <глагол>`): `init` — создать `study.toml`, если его нет, подключение метода и запись о
 подключении; `sync` — материализовать тексты метода, блок-импорт и обёртки харнесса, не трогая рукописное;
-`sync --check` — сообщить о расхождениях, ничего не писать (CI: `azvedi sync && azvedi sync --check`); `verify` —
+`sync --check` — сообщить о расхождениях, ничего не писать (CI: `azvedi sync && azvedi sync --check`); `path [method]` — папка с
+`skills/` или с текстами метода; `verify` —
 сообщить о согласованности, ничего не писать; `update [--ref]` — перейти на другую версию пакета, никогда не
 трогая `study.toml`, и вывести ожидающие миграции контракта; `migrate [--apply]` — миграция контракта: показать
 diff, с `--apply` записать `study.toml`; `status` — статусы и производные состояния по дайджестам, ничего не
