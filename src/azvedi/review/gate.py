@@ -42,11 +42,11 @@ def refusals(
     ]
 
 
-def accepted_evidence(result: records.Result, plan: skeleton.Skeleton | None) -> dict[str, tuple[str, ...]]:
-    """Return the evidence each planned claim was accepted on."""
+def accepted_evidence(result: records.Result, plan: skeleton.Skeleton | None) -> tuple[records.SourceRow, ...]:
+    """The supporting rows of the planned claims, deduplicated; what the stamp records as evidence."""
     planned = {claim.id for claim in plan.claims} if plan else set()
-    rows = [row for row in result.sources if row.outcome == "supports" and row.claim in planned]
-    return {row.claim: tuple(dict.fromkeys(other.id for other in rows if other.claim == row.claim)) for row in rows}
+    rows = (row for row in result.sources if row.outcome == "supports" and row.claim in planned)
+    return tuple(dict.fromkeys(rows))
 
 
 def _run(run: records.Run, current: str) -> Iterator[str]:
@@ -81,7 +81,7 @@ def _answers(run: records.Run, answers: Sequence[str]) -> Iterator[str]:
 def _findings(result: records.Result) -> Iterator[str]:
     for finding in result.findings:
         disposition = result.dispositions.get(finding.id)
-        if finding.is_blocking:
+        if finding.blocking:
             yield f"(6) the blocking finding {finding.id!r} is open at this text; fix it and review again"
         elif not finding.is_major:
             continue

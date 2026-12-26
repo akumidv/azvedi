@@ -26,6 +26,11 @@ class Unit:
         """The path of the unit's skeleton, whether or not it exists."""
         return self.article.parent / BRIEF
 
+    @property
+    def data(self) -> Path:
+        """The path of the unit's data file beside the article; `stamp` writes its `[review]` table there."""
+        return self.article.parent / f"{self.article.stem}.toml"
+
 
 def discover(root: Path, contract: study.Contract) -> list[Unit]:
     """List every unit the contract declares, ordered by id."""

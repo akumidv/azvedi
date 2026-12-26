@@ -178,7 +178,8 @@ state, when a stamped unit's line says `verified` but its derived state is no lo
 
 `stamp` and `restamp` SHALL apply one eligibility predicate and name the condition that fails: (1) a run written by
 the driver (R30) in a stamp-eligible mode (never `pre-check`); (2) the reviewed digest equals the current one, and in
-the change, evidence and editorial modes the base digest equals the stamped one — for an editorial batch, for every
+the evidence and editorial modes the base digest equals the stamped one, while a change run continues a chain of runs
+(D-CHANGE-BASE, below) — for an editorial batch, for every
 `(unit id, base, target)` element of the run; (3) independence and contamination meet R12 and R33; (4) `check` was
 green at the reviewed digest, including the rubric parts (R13) and the labels each accepted row requires
 (`label.corroborated` for R4, `label.unresolved` for R5); (5) the reviewer confirmed the claim inventory complete
@@ -191,12 +192,16 @@ author engine; (7) every claim planned at E5 has a passing rerun record (R31), t
 conditions (R11) hold; (9) no answer-bearing file was in the review copy, and where the unit has one, the driver's log
 shows the reviewer's attempt recorded before the answer was served (R12); (10) in a change mode, every tool-computed
 hunk has a disposition, the impact set was in the pack and the reviewer answered `impact_bounded = yes`.
+A chain SHALL start with a `full` run or a stamped one, and each change run's base digest SHALL equal the digest reviewed
+by the run before it. Conditions 1, 3, 4, 9 and 10 SHALL hold for every run of the chain, whose independence is the lowest
+in it; conditions 5 to 8 are judged on the whole: a claim takes its row and rerun from the latest run that has one, and
+`fixed` is proven by a later run that does not report the finding again.
 `coverage_confirmed` SHALL be reported, not gated. `stamp` SHALL record date, unit id, generation, digest,
 basis hash, covered paths, run id, pack digest, independence, author and reviewer engine and family, base digest,
-evidence ids per claim and method version, and SHALL store the normalised covered content as a snapshot addressed by
-the digest. The record is `stamp.toml` in the run's directory, which refers to `run.toml` for what that file already
-holds; `stamp` then writes the status line with the date, the reviewer engine, the first 12 digits of the digest and the
-run id. A status line whose run has no `stamp.toml`, or whose digits differ from the recorded digest, is no stamp.
+evidence ids per claim and method version; every run SHALL store the normalised covered content it reviewed as a
+snapshot. The record is the review file beside the article (R41); `stamp`
+then writes the status line with the date, the reviewer engine and the first 12 digits of the digest. A status line with
+no review file, or whose digits differ from the recorded digest, is no stamp.
 
 - **R6.1 — Digest mismatch.** GIVEN a run for digest X and a unit at Y · WHEN `stamp` runs · THEN it refuses naming X
   and Y. Test: `unit tests/review/test_stamp.py::test_refuse_on_digest_mismatch` · A17.3.
@@ -246,6 +251,15 @@ run id. A status line whose run has no `stamp.toml`, or whose digits differ from
 - **R6.17 — Reveal before attempt.** GIVEN a run whose driver log records the answer reveal before the reviewer's
   attempt · WHEN `stamp` runs · THEN it refuses naming condition 9. Test:
   `unit tests/review/test_stamp.py::test_refuse_reveal_before_attempt` · A17.3.
+- **R6.18 — Chain before the first stamp.** GIVEN an unstamped unit, a `full` run at digest X with a major finding marked
+  `fixed` and a change run from X to the current digest Y that does not report it · WHEN `stamp` runs · THEN it stamps Y.
+  Test: `unit tests/review/test_stamp.py::test_stamp_rests_on_a_chain_of_runs` · A17.5.
+- **R6.19 — Broken chain.** GIVEN a change run whose base digest no earlier run of the unit reviewed · WHEN `stamp` runs ·
+  THEN it refuses naming condition 2 and the base digest. Test:
+  `unit tests/review/test_stamp.py::test_refuse_broken_chain` · A17.5.
+- **R6.20 — Independence of a chain.** GIVEN a `cross-family` full run followed by a `same-family-clean` change run ·
+  WHEN `stamp` runs · THEN the stamp records `same-family-clean`. Test:
+  `unit tests/review/test_stamp.py::test_chain_takes_lowest_independence` · A17.5.
 
 ### R7 — Editorial and basis restamps are bounded · ADDED (D-EDITORIAL (a), D-DIGEST (a), amended) · A17.3, A17.18
 
@@ -833,7 +847,7 @@ refuse an outcome-required row whose `access` is below the D-CARDS minimum for i
 - **R24.3 — Uncarded claims listed.** GIVEN a unit citing three keys, one without a card · WHEN its review pack is built
   · THEN the pack lists that key as uncarded. Test: `unit tests/review/test_pack.py::test_uncarded_claims_listed` ·
   A17.5.
-- **R24.4 — Change scope.** GIVEN a stamped unit with a base snapshot and one edited section · WHEN a `change` pack is
+- **R24.4 — Change scope.** GIVEN a reviewed unit, stamped or not, with a base snapshot and one edited section · WHEN a `change` pack is
   built · THEN it holds the tool-computed hunks, the impact set, the previous findings and dispositions verbatim and the
   cards of affected claims only. Test: `unit tests/review/test_pack.py::test_change_pack_scoped` · A17.18.
 - **R24.5 — No re-review at the same independence.** GIVEN a unit whose current digest is stamped `cross-family` · WHEN
@@ -851,7 +865,7 @@ refuse an outcome-required row whose `access` is below the D-CARDS minimum for i
 - **R24.9 — Impact through `depends_on`.** GIVEN a change to premise claim P and an unchanged claim C with
   `depends_on = [P]` · WHEN the `change` pack is built · THEN its impact set holds C and the outcome, example and
   self-check sections. Test: `unit tests/review/test_pack.py::test_impact_set_follows_depends_on` · A17.18.
-- **R24.10 — No base snapshot.** GIVEN a `changed-after-review` unit with no stored base snapshot · WHEN a `change` pack
+- **R24.10 — No base snapshot.** GIVEN a changed unit none of whose runs stored a snapshot · WHEN a `change` pack
   is requested · THEN it is refused naming `full` as the required mode. Test:
   `unit tests/review/test_pack.py::test_change_without_snapshot_refused` · A17.18.
 - **R24.11 — Changed checklist is a new signal.** GIVEN a unit whose current digest is stamped `cross-family` and an
@@ -1306,7 +1320,8 @@ says `verified` without a stamp: such a unit has the state `draft`, `declared = 
 - **R39.1 — One derivation.** GIVEN a tree with units in different states · WHEN `status` and `status --json` run · THEN the ids, their
   order and the states are equal. Test: `unit tests/status/test_status_json.py::test_json_equals_text`.
 - **R39.2 — Stamped unit.** GIVEN a stamped unit, and separately the same unit edited afterwards · WHEN `status --json` runs · THEN both
-  carry the stamp's run, date, reviewer, independence and report path, and the second the state `changed-after-review`. Test:
+  carry the stamp's run, date, reviewer, model, effort, independence and the path of the review file, the report path only while the
+  run folder is there, and the second the state `changed-after-review`. Test:
   `unit tests/status/test_status_json.py::test_stamp_fields`.
 - **R39.3 — Mark of another tool.** GIVEN a status line that says `verified` with a date and a report but without an azvedi stamp ·
   WHEN `status --json` runs · THEN the entry has the reason `no-stamp` and the line's text as written. Test:
@@ -1316,8 +1331,8 @@ says `verified` without a stamp: such a unit has the state `draft`, `declared = 
 - **R39.5 — Files of a unit.** GIVEN a unit with `brief.md`, `solution.md` and a module · WHEN `status --json` runs · THEN the brief is named
   separately and the others are listed; a file of a descendant unit is not listed. Test:
   `unit tests/status/test_status_json.py::test_files`.
-- **R39.6 — Broken record.** GIVEN a stamp whose record cannot be read · WHEN `status --json` runs · THEN it exits 2 with the message on
-  stderr and prints nothing on stdout. Test: `unit tests/status/test_status_json.py::test_broken_record`.
+- **R39.6 — Broken record.** GIVEN a review file that cannot be read or was edited by hand · WHEN `status` and `status --json` run ·
+  THEN the unit is `draft` with the reason `broken-record` and the other units keep their states. Test: `unit tests/status/test_status_json.py::test_broken_record`.
 
 ### R40 — A hook holds the main session to its role · ADDED (ADR 0006 D05) · A17.22
 
@@ -1348,13 +1363,51 @@ through when it fails itself.
   second run changes nothing and the last leaves the other entries as they were; `sync --check` reports drift; a file that is not
   a JSON object is refused and kept. Test: `unit tests/attach/test_hooks.py::test_settings_round_trip`.
 
+### R41 — The data file beside the article keeps what stays of a review · ADDED (ADR 0001 D09) · A17.5
+
+`stamp` SHALL write `<article name without .md>.toml` beside the article (`README.md` has `README.toml`), the
+data file of the article. Its table `[review]` SHALL hold the date, the digest and its basis,
+the covered paths, the run id, the number of rounds, the method version and checklist digest, the independence, the author's
+family, the reviewer's engine, family, model, level and effort, the evidence of every accepted claim with key, locator and
+source sha256, the rejected remarks with their reasons, the deferred remarks, and a checksum of the rest of the table. Only the tool SHALL
+write `[review]`; it SHALL leave every other top-level table as it is, and the checksum SHALL not cover them. The data file of an article SHALL never be a covered file, of its
+unit or of another one in the same folder; any other TOML file stays covered. Runs SHALL be kept under `[review].runs`, by default
+`.azvedi/reviews`; a runs folder the driver creates SHALL hold a `.gitignore` that ignores all of it.
+
+- **R41.1 — Written at the stamp.** GIVEN an accepted run · WHEN `stamp` runs · THEN the review file holds every listed field
+  and validates against its schema, and the run folder gains nothing. Test:
+  `unit tests/review/test_review_file.py::test_stamp_writes_review_file`.
+- **R41.2 — Enough by itself.** GIVEN a stamped unit whose run folder is deleted · WHEN `status` and `status --json` run · THEN
+  both give `verified` with the reviewer and the kind of review. Test:
+  `unit tests/review/test_review_file.py::test_status_needs_no_run_folder`.
+- **R41.3 — Outside the digest.** GIVEN a unit · WHEN a review file appears or changes · THEN the digest and the review copy stay
+  as they were. Test: `unit tests/status/test_digest.py::test_review_file_is_not_covered`.
+- **R41.4 — Edited by hand.** GIVEN a review file with one changed value · WHEN `check` and `status` run · THEN `check` fails
+  naming the file, and `status` gives `draft` with the reason. Test:
+  `unit tests/review/test_review_file.py::test_hand_edit_is_reported`.
+- **R41.10 — Never written over blindly.** GIVEN a data file that is not valid TOML · WHEN `stamp` runs · THEN it refuses and the file
+  stays as it was. Test: `unit tests/review/test_review_file.py::test_broken_file_is_not_overwritten`.
+- **R41.5 — Remarks kept.** GIVEN a run with a rejected, a deferred and an untriaged minor finding · WHEN `stamp` runs · THEN the
+  file lists the first as rejected with its reason and the other two as deferred. Test:
+  `unit tests/review/test_review_file.py::test_remarks_are_kept`.
+- **R41.6 — Carried to the next stamp.** GIVEN a stamped unit with kept remarks · WHEN a later run is stamped · THEN the new file
+  still lists them. Test: `unit tests/review/test_review_file.py::test_remarks_are_carried_over`.
+- **R41.9 — Other tables.** GIVEN a data file with a top-level table besides `[review]` · WHEN `stamp` and `restamp --basis` run, and
+  when that table changes · THEN its values stay, and the unit stays `verified` with `check` green. Test:
+  `unit tests/review/test_review_file.py::test_other_tables_are_kept`.
+- **R41.7 — Runs out of git.** GIVEN a project without a runs folder · WHEN `review` runs · THEN the run lies in
+  `.azvedi/reviews/` and git ignores it; an existing runs folder gets no `.gitignore`. Test:
+  `unit tests/review/test_driver.py::test_runs_folder_ignores_itself`.
+- **R41.8 — Moved unit.** GIVEN a stamped unit whose folder is moved with its review file · WHEN `status` runs · THEN it stays
+  `verified`. Test: `unit tests/review/test_review_file.py::test_stamp_moves_with_the_unit`.
+
 | Athlos | Requirements |
 |---|---|
 | A17.1 reference baseline and golden fixtures | R21.1 |
 | A17.2 contract, markers, discovery, work levels, machine-record schemas (first deliverable, owner-accepted) | R1, R2, R3, R22.1, R22.2 |
 | A17.3 digest, status, stamp, restamp, stamp gate | R4, R6.1, R6.2, R5.1–R5.10, R6.4–R6.12, R6.15–R6.17, R7.1–R7.5 |
 | A17.4 sources, manifest, claim inventory, quote cards, evidence gate, freshness | R8, R9, R10, R23.1–R23.4, R23.6–R23.10, R27.1, R29, R32.1–R32.5 |
-| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33 |
+| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.18–R6.20 |
 | A17.6 mechanical checks | R5.11, R13 |
 | A17.7 reference adoption through shims and first stamps | R21.2–R21.5 |
 | A17.8 graph, study, author and revision plans | R14, R15, R16, R21.6, R28.1–R28.3, R32.6 |

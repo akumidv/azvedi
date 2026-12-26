@@ -243,17 +243,17 @@ re-authoring, not migration (D-RUBRIC-MAP decides whether existing blocks map on
 - **Derived, never typed.** `verified` comes from the stamp record plus a digest match, never from the written status
   line. Only `draft` is hand-written: `check` fails a `verified` word with no stamp record and any derived word in a
   status line, and warns, naming the derived state, when a stamped unit's line still says `verified` after a change.
-- **Where the stamp lives** (D-A17-STAMP-PLACE). The article's status line points to the accepted run, for example
-  `**Status:** verified — 2026-12-25 · codex · `4fb19970c6fe` · `backtesting_04_01-1``: date, reviewer engine,
-  the first 12 digits of the digest, run id. The full record is `stamp.toml` in that run's directory (§7), next to
-  `run.toml`, which it does not repeat. `status` and `check` follow the line to the record and compare the current
-  digest with the full one there. A line whose run has no `stamp.toml`, or whose digits differ from it, is no stamp. The
-  line is outside the digest and moves with the article; run directories are committed with the material.
+- **Where the stamp lives** (D-REVIEW-RECORDS). `stamp` writes one file beside the article, named after it: `README.md`
+  has `README.toml`, with the accepted digest and its basis, the reviewer, the evidence of every claim, and the
+  rejected and deferred remarks. The status line reads `**Status:** verified — 2026-12-25 · codex · `4fb19970c6fe``: date,
+  reviewer engine, the first 12 digits of the digest. `status` and `check` compare the current digest with the full one in
+  the file. A line with no such file, or with other digits, is no stamp. Line and file are outside the digest and move
+  with the article; the run folders stay in `.azvedi/reviews/`, out of git.
 - **The stamp and its run record:** date, unit id, digest generation and value, the basis (the keys themselves, so that
   the old digest can be recomputed after they change), covered paths, the review run (§7),
   independence, author and reviewer engine and family, pack digest, base digest for change reviews, evidence ids per
-  accepted key claim, method version. At stamp the tool stores the normalised covered content as a snapshot addressed
-  by digest (consumer state), the base of a later change review.
+  accepted key claim, method version. Every run stores the normalised covered content it reviewed as a snapshot
+  (consumer state), the base of a later change review; a stamp may rest on a chain of such runs (D-CHANGE-BASE).
 - **Stamp gate** (D-STAMP-GATE) — one predicate for `stamp` and `restamp`; each failure names its condition:
   1. a run written by the driver (§7) in a stamp-eligible mode (never `pre-check`);
   2. the reviewed digest equals the current one, and in the change, evidence and editorial modes the base digest
@@ -353,7 +353,7 @@ once a cross-family engine is available. Where both kinds are possible, the M0 p
   | Mode | When | Pack |
   |---|---|---|
   | `full` | first review, or a change whose impact cannot be bounded | the whole unit |
-  | `change` | `changed-after-review` with a stored base snapshot | base snapshot, tool-computed hunks over normalised content, the impact set, the previous findings and dispositions extracted verbatim by the tool |
+  | `change` | the text changed since an earlier run, stamped or not, that stored a snapshot | base snapshot, tool-computed hunks over normalised content, the impact set, the previous findings and dispositions extracted verbatim by the tool |
   | `evidence` | `evidence-changed` or `evidence-stale` at an unchanged text digest | the affected claims, their cards and rows |
   | `upgrade` | a `same-family-clean` stamp and an engine of higher independence | the whole unit |
   | `editorial` | `restamp --editorial` | one diff or a declared batch, each bound base → target |
@@ -609,7 +609,7 @@ One console program `azvedi`; extras add `reader` and `charts`. What each verb m
 | `migrate [--apply]` | nothing; `--apply` writes the migrated `study.toml` |
 | `status [--independence]` | nothing; `--update-tables` rewrites only generated blocks |
 | `review` | a run directory (§7) |
-| `stamp`, `restamp [--editorial\|--basis]` | `stamp.toml` and the snapshot in the run directory, the status line |
+| `stamp`, `restamp [--editorial\|--basis]` | the review file beside the article (§6), the status line |
 | `sources [refresh]` | the source cache and manifest |
 | `cards` | the card store (verifies quote and TOC cards) |
 | `pack <kind> <unit>` | a work pack (§16) to stdout or `--out`; `pack span`, `pack attempt` and `pack reveal` log to the run directory (§7) |
@@ -933,7 +933,10 @@ and accepted the disposition of the four external reviews of v1.
 | D-METHOD-VERSION | the stamp records the method version; a release flagged `breaking` in the method manifest derives `method-changed` | [0001 D03](../adr/0001-trust-loop.md#d03) |
 | D-STAMP-GATE | one eligibility predicate for `stamp` and `restamp` (§6) | [0001 D04](../adr/0001-trust-loop.md#d04) |
 | D-REVIEW-RECORD | driver-written `run.toml` plus a validated `result.toml`; review copy built by the tool; derived `access`; contamination `no\|yes\|unknown` | [0001 D05](../adr/0001-trust-loop.md#d05) |
+| D-REVIEW-RECORDS | one tool-written review file beside the article (`README.toml`); run folders in `.azvedi/reviews/`, out of git | [0001 D09](../adr/0001-trust-loop.md#d09) |
+| D-ARTICLE-DATA | the data file keeps only what belongs to the article and cannot be computed again; derived data in `.azvedi/`, views in the reader | [0001 D09](../adr/0001-trust-loop.md#d09) |
 | D-REVIEW-MODES | `full`, `change`, `evidence`, `upgrade`, `editorial`, `pre-check`; tool-computed impact set; snapshots | [0001 D06](../adr/0001-trust-loop.md#d06) |
+| D-CHANGE-BASE | a change review starts from any reviewed text, stamped or not; the stamp rests on a chain of runs from a `full` or a stamped one | [0001 D04](../adr/0001-trust-loop.md#d04) |
 | D-ENGINE-ADAPTER | the driver runs a declared adapter process; capabilities from a closed set, shown or the run fails, absent ones fail closed; `azvedi engines` | [0001 D07](../adr/0001-trust-loop.md#d07) |
 | D-OFFLINE | the per-claim access gate of §8 | [0002 D01](../adr/0002-evidence.md#d01) |
 | D-CARDS | a tool-verified card with context suffices; `span` at least for outcome-required formula, numeric and product-behaviour claims; `access` recorded per row | [0002 D03](../adr/0002-evidence.md#d03) |

@@ -1,4 +1,4 @@
-"""The status a unit really has: its stamp compared with its text now."""
+"""The status a unit really has: its `[review]` table compared with its text now."""
 
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ from azvedi.status import declared, digest
 
 DRAFT, VERIFIED = "draft", "verified"
 CHANGED, BASIS_CHANGED = "changed-after-review", "digest-basis-changed"
-_POINTER = re.compile(r"`([0-9a-f]{12})`\s*·\s*`([A-Za-z0-9][A-Za-z0-9_-]*)`")
 _KINDS = {"cross-family": "reviewed by an independent model", "same-family-clean": "reviewed in a new context"}
 
 
@@ -29,7 +28,7 @@ class State:
     status: str
     note: str = ""
     reason: str = ""
-    stamp: records.Stamp | None = None
+    stamp: records.ReviewFile | None = None
     children: tuple[int, int] | None = None
 
 
@@ -66,43 +65,43 @@ def run_folder(root: Path, contract: study.Contract, run_id: str) -> Path:
     return root / contract.runs / run_id
 
 
-def stamp_of(unit: units.Unit, root: Path, contract: study.Contract) -> records.Stamp | None:
-    """Follow the status line to the stamp; None when the line leads to none."""
+def stamp_of(unit: units.Unit, contract: study.Contract) -> records.ReviewFile | None:
+    """Follow the status line to the `[review]` table; None when the line leads to none.
+
+    The stamp counts when the line holds the first 12 digits of the recorded digest; a broken record raises.
+    """
+    if not unit.data.is_file():
+        return None
+    stamp = records.load_review(unit.data)
+    if stamp is None:
+        return None
     text = unit.article.read_text(encoding="utf-8")
     lines = declared.status_lines(text, contract)
-    # The raw line, not the parsed part: a part has its letter case folded, and a run id keeps it.
-    pointer = _POINTER.search(text.split("\n")[lines[0].line - 1]) if len(lines) == 1 else None
-    if pointer is None:
+    if len(lines) != 1:
         return None
-    folder = run_folder(root, contract, pointer[2])
-    if not (folder / records.STAMP).is_file():
-        return None
-    stamp = records.load_stamp(folder)
-    if stamp.run != folder.name:
-        raise schema.RecordError(
-            f"{folder / records.STAMP} says run = {stamp.run!r}, but its folder is {folder.name!r}"
-        )
-    return stamp if stamp.digest.startswith(pointer[1]) else None
+    line = text.split("\n")[lines[0].line - 1]
+    return stamp if stamp.digest[:12] in line else None
 
 
 def _own(unit: units.Unit, found: Sequence[units.Unit], root: Path, contract: study.Contract) -> State:
     word = declared.declared(unit.article.read_text(encoding="utf-8"), contract)
     if word != VERIFIED:
         return State(word)
-    stamp = stamp_of(unit, root, contract)
+    try:
+        stamp = stamp_of(unit, contract)
+    except schema.RecordError as error:
+        note = f"broken record {unit.data.relative_to(root)}: {str(error).splitlines()[0]}"
+        return State(DRAFT, note, "broken-record")
     if stamp is None:
         return State(DRAFT, "the line says verified, but no stamp stands behind it", "no-stamp")
     if digest.digest(unit, found, stamp.basis) != stamp.digest:
-        return State(CHANGED, _accepted(stamp, root, contract), "edited", stamp)
+        return State(CHANGED, _accepted(stamp), "edited", stamp)
     if digest.basis(unit.kind, contract).id != stamp.basis.id:
         return State(BASIS_CHANGED, "run `azvedi restamp --basis`", "basis", stamp)
-    return State(VERIFIED, _accepted(stamp, root, contract), "", stamp)
+    return State(VERIFIED, _accepted(stamp), "", stamp)
 
 
-def _accepted(stamp: records.Stamp, root: Path, contract: study.Contract) -> str:
+def _accepted(stamp: records.ReviewFile) -> str:
     """The note of an accepted text: the run it came from and, in words, the kind of review behind it."""
-    try:
-        kind = _KINDS.get(records.load_run(run_folder(root, contract, stamp.run)).independence, "")
-    except schema.RecordError:
-        kind = "its run record cannot be read"
+    kind = _KINDS.get(stamp.independence, "")
     return f"accepted in {stamp.run} · {kind}" if kind else f"accepted in {stamp.run}"

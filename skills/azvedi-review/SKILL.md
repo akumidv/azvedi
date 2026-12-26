@@ -34,10 +34,12 @@ after the context was compacted.
    by = "verifier"         # verifier | human
    ```
 
+   Their reasons stay in the unit's data file; the next reviewer gets them as `remarks.md`.
 4. **Fix by narrowing.** Changed text needs a new review: a run only stamps the text it saw. A `blocking` finding stops
    the stamp however it is decided, and so does a `major` one marked `fixed` in the run that found it.
 5. **Rounds:** `review` says `round N of M`; at the last one stop as `revise.md` says.
-6. **Mark verified:** `azvedi stamp <run folder name>`. A stamp and the word `verified` are never written by hand.
+6. **Mark verified:** `azvedi stamp <run folder name>`: a stamp and the word `verified` are never written by hand. It
+   writes the `[review]` table into `README.toml` beside the article — commit it with the unit; the run folders git ignores.
 
 `azvedi restamp <unit id> --basis` moves a stamp when `azvedi status` says `digest-basis-changed`: the contract's digest
 settings changed, the text did not.

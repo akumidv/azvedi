@@ -1,3 +1,5 @@
+import shutil
+
 from azvedi import cli
 from azvedi.contract import study, units
 from azvedi.review import records
@@ -28,10 +30,22 @@ def stamp_unit(root, unit_id: str, run: str, independence: str) -> None:
     unit = next(one for one in found if one.id == unit_id)
     rests = digest.basis(unit.kind, contract)
     current = digest.digest(unit, found, rests)
-    stamp = records.Stamp(run=run, date="2026-12-26", digest=current, basis=rests, covered=("README.md",), evidence={})
+    review = records.ReviewFile(
+        run=run,
+        date="2026-12-26",
+        digest=current,
+        basis=rests,
+        covered=("README.md",),
+        rounds=1,
+        method="0.1",
+        checklist="c",
+        independence=independence,
+        author_family="x",
+        reviewer=records.Reviewer("Lens", "y", "verifier", "m1"),
+    )
+    unit.data.write_text(records.article_text(review, {}), encoding="utf-8")
     folder = root / contract.runs / run
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / records.STAMP).write_text(records.stamp_text(stamp), encoding="utf-8")
     record = RUN.format(run=run, unit=unit_id, digest=current, basis=rests.id, independence=independence)
     (folder / records.RUN).write_text(record, encoding="utf-8")
     (folder / "report.md").write_text("The review report.\n", encoding="utf-8")
@@ -40,7 +54,7 @@ def stamp_unit(root, unit_id: str, run: str, independence: str) -> None:
     raw = text.split("\n")[lines[0].line - 1]
     alias = contract.markers["status"][0]
     word = contract.status_words["verified"]
-    unit.article.write_text(text.replace(raw, f"{alias} {word} · `{current[:12]}` · `{run}`"), encoding="utf-8")
+    unit.article.write_text(text.replace(raw, f"{alias} {word} · `{current[:12]}`"), encoding="utf-8")
 
 
 def status_row(root, capsys, unit_id: str) -> str:
@@ -63,11 +77,11 @@ def test_status_shows_independence(project, capsys):
 
 
 def test_status_survives_a_lost_run_record(project, capsys):
-    """A stamp stands without its run record: the unit says so and the other rows stay."""
+    """The stamp stands without its run folder: the unit says so and the other rows stay."""
     stamp_unit(project.root, "units/bowline", "run-lost", "cross-family")
-    (project.root / "docs/reviews/run-lost/run.toml").unlink()
+    shutil.rmtree(project.root / ".azvedi/reviews")
     row = status_row(project.root, capsys, "units/bowline")
-    assert row.startswith("verified ") and "accepted in run-lost · its run record cannot be read" in row
+    assert row.startswith("verified ") and "accepted in run-lost · reviewed by an independent model" in row
 
 
 def test_status_words_from_catalogue(consumer, capsys):

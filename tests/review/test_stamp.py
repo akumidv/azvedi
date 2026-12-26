@@ -24,15 +24,16 @@ def status(reviewed, capsys, *options):
 def test_stamp_record_complete(reviewed, capsys):
     assert stamp(reviewed, capsys)[0] == 0
     folder = reviewed.root / reviewed.folder
-    written = records.load_stamp(folder)
+    written = records.load_review(reviewed.root / "units/bowline/README.toml")
     run = records.load_run(folder)
     assert (written.run, written.digest, written.basis.id) == ("bowline-1", run.digest, run.basis)
     assert written.covered == ("README.md", "brief.md", "solution.md")
-    assert written.evidence == {"holds": ("web:knots#p. 1",), "strength": ("E5",)}
+    assert [(row.claim, row.evidence, row.key, row.locator) for row in written.evidence] == [
+        ("holds", "E1", "web:knots", "p. 1"),
+        ("strength", "E5", "", ""),
+    ]
     line = next(line for line in reviewed.article.split("\n") if line.startswith("**Status:**"))
-    assert re.fullmatch(
-        rf"\*\*Status:\*\* verified — \d{{4}}-\d\d-\d\d · Lens · `{run.digest[:12]}` · `bowline-1`", line
-    )
+    assert re.fullmatch(rf"\*\*Status:\*\* verified — \d{{4}}-\d{{2}}-\d{{2}} · Lens · `{run.digest[:12]}`", line)
     snapshot = json.loads((folder / "snapshot.json").read_text(encoding="utf-8"))
     assert set(snapshot) == set(written.covered)
     assert "It holds." in snapshot["README.md"]["text"]
@@ -73,7 +74,7 @@ def test_run_condition_refuses(reviewed, capsys, old, new, reason):
     assert code == 1
     assert reason in printed
     assert reviewed.article == before
-    assert not (reviewed.root / reviewed.folder / "stamp.toml").exists()
+    assert not (reviewed.root / "units/bowline/README.toml").exists()
 
 
 @pytest.mark.parametrize(
@@ -120,7 +121,7 @@ def test_worker_level_run_cannot_stamp(reviewed, capsys):
     code, printed = stamp(reviewed, capsys)
     assert code == 1
     assert "worker-level" in printed and "Lens" in printed
-    assert not (reviewed.root / reviewed.folder / "stamp.toml").exists()
+    assert not (reviewed.root / "units/bowline/README.toml").exists()
 
 
 def test_run_without_reviewer_level_cannot_stamp(reviewed, capsys):
@@ -129,7 +130,7 @@ def test_run_without_reviewer_level_cannot_stamp(reviewed, capsys):
     code, printed = stamp(reviewed, capsys)
     assert code == 1
     assert "Lens" in printed and "level" in printed
-    assert not (reviewed.root / reviewed.folder / "stamp.toml").exists()
+    assert not (reviewed.root / "units/bowline/README.toml").exists()
 
 
 def test_refuse_on_digest_mismatch(reviewed, capsys):
@@ -181,18 +182,16 @@ def test_generated_block_change_keeps_stamp(reviewed, capsys):
     assert status(reviewed, capsys).startswith("verified ")
 
 
-def test_moved_unit_keeps_its_stamp(reviewed, capsys):
-    stamp(reviewed, capsys)
-    (reviewed.root / "units/bowline").rename(reviewed.root / "units/loop")
-    assert status(reviewed, capsys).startswith("verified ")
-
-
 def test_hand_written_line_is_no_stamp(reviewed, capsys):
     reviewed.edit_article("**Status:** draft", "**Status:** verified")
     assert status(reviewed, capsys).startswith("draft ")
     reviewed.edit_article(
         "**Status:** verified", "**Status:** verified — 2020-01-01 · x · `000000000000` · `bowline-1`"
     )
+    assert status(reviewed, capsys).startswith("draft ")
+    stamp(reviewed, capsys)
+    digest12 = records.load_run(reviewed.root / reviewed.folder).digest[:12]
+    reviewed.edit_article(f"`{digest12}`", "`" + "0" * 12 + "`")
     assert status(reviewed, capsys).startswith("draft ")
 
 
@@ -211,7 +210,7 @@ def test_restamp_basis_rebinds(reviewed, capsys):
     assert cli.main(["restamp", "units/bowline", "--basis", "--root", root]) == 0
     capsys.readouterr()
     assert status(reviewed, capsys).startswith("verified ")
-    assert records.load_stamp(reviewed.root / reviewed.folder).rebased_from
+    assert records.load_review(reviewed.root / "units/bowline/README.toml").rebased_from
 
 
 def test_restamp_basis_refused_on_content_change(reviewed, capsys):

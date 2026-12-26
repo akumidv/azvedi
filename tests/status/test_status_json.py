@@ -31,10 +31,22 @@ def stamp_unit(root: Path, unit_id: str, run: str = "run-1", independence: str =
     unit = next(one for one in found if one.id == unit_id)
     rests = digest.basis(unit.kind, contract)
     current = digest.digest(unit, found, rests)
-    stamp = records.Stamp(run=run, date="2026-12-26", digest=current, basis=rests, covered=("README.md",), evidence={})
+    review = records.ReviewFile(
+        run=run,
+        date="2026-12-26",
+        digest=current,
+        basis=rests,
+        covered=("README.md",),
+        rounds=1,
+        method="0.1",
+        checklist="c",
+        independence=independence,
+        author_family="x",
+        reviewer=records.Reviewer("Lens", "y", "verifier", "m1"),
+    )
+    unit.data.write_text(records.article_text(review, {}), encoding="utf-8")
     folder = root / contract.runs / run
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / records.STAMP).write_text(records.stamp_text(stamp), encoding="utf-8")
     record = RUN.format(run=run, unit=unit_id, digest=current, basis=rests.id).replace(
         'independence = "cross-family"', f'independence = "{independence}"'
     )
@@ -46,7 +58,7 @@ def stamp_unit(root: Path, unit_id: str, run: str = "run-1", independence: str =
     raw = text.split("\n")[lines[0].line - 1]
     alias = contract.markers["status"][0]
     word = contract.status_words["verified"]
-    unit.article.write_text(text.replace(raw, f"{alias} {word} · `{current[:12]}` · `{run}`"), encoding="utf-8")
+    unit.article.write_text(text.replace(raw, f"{alias} {word} · `{current[:12]}`"), encoding="utf-8")
     return current
 
 
@@ -67,6 +79,8 @@ def test_json_equals_text(consumer, capsys):
 
 
 def test_stamp_fields(project, capsys):
+    """R39.2: the stamp carries run, date, reviewer, model, effort, independence, the review file path and,
+    only while the run folder is there, the report path."""
     stamp_unit(project.root, "units/bowline")
     [entry] = status_json(project.root, capsys)["units"]
     assert entry["state"] == "verified" and entry["reason"] is None
@@ -76,12 +90,16 @@ def test_stamp_fields(project, capsys):
         "reviewer": "Lens",
         "reviewer_family": "y",
         "independence": "cross-family",
-        "report": "docs/reviews/run-1/report.md",
+        "level": "verifier",
+        "model": "m1",
+        "effort": None,
+        "review": "units/bowline/README.toml",
+        "report": ".azvedi/reviews/run-1/report.md",
     }
     project.edit("units/bowline/README.md", "It holds.", "It holds firmly.")
     [entry] = status_json(project.root, capsys)["units"]
     assert entry["state"] == "changed-after-review" and entry["reason"] == "edited"
-    assert entry["stamp"]["run"] == "run-1" and entry["stamp"]["report"] == "docs/reviews/run-1/report.md"
+    assert entry["stamp"]["run"] == "run-1" and entry["stamp"]["report"] == ".azvedi/reviews/run-1/report.md"
 
 
 def test_independence_is_pinned(project, capsys):
@@ -126,10 +144,17 @@ def test_files(project, capsys):
 
 
 def test_broken_record(project, capsys):
+    """R39.6: a review file that was edited by hand gives draft with the reason, the other units keep their states."""
     stamp_unit(project.root, "units/bowline")
-    broken = project.root / "docs" / "reviews" / "run-1" / records.STAMP
-    broken.write_text("schema = 1\nrun = [broken\n", encoding="utf-8")
+    project.write("units/loop/README.md", "# Loop\n\n**Status:** draft\n")
+    review = project.root / "units/bowline/README.toml"
+    review.write_text(review.read_text(encoding="utf-8").replace("rounds = 1", "rounds = 2"), encoding="utf-8")
     code = cli.main(["status", "--json", "--root", str(project.root)])
     printed = capsys.readouterr()
-    assert code == 2 and printed.out == ""
-    assert records.STAMP in printed.err
+    assert code == 0
+    document = json.loads(printed.out)
+    by_id = {entry["id"]: entry for entry in document["units"]}
+    assert by_id["units/bowline"]["state"] == "draft"
+    assert by_id["units/bowline"]["reason"] == "broken-record"
+    assert "README.toml" in by_id["units/bowline"]["note"]
+    assert by_id["units/loop"]["state"] == "draft" and by_id["units/loop"]["reason"] is None

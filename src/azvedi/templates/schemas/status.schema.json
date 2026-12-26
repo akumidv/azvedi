@@ -22,11 +22,11 @@
           "files": { "type": "array", "items": { "type": "string" } },
           "state": { "enum": ["draft", "verified", "changed-after-review", "evidence-changed", "evidence-stale", "digest-basis-changed", "unmarked", "malformed"] },
           "declared": { "enum": ["draft", "verified", "unmarked", "malformed"] },
-          "reason": { "enum": ["no-stamp", "children", "edited", "basis", null] },
+          "reason": { "enum": ["no-stamp", "children", "edited", "basis", "broken-record", null] },
           "note": { "type": "string" },
           "line": { "description": "The status line as written, or null." },
           "children": { "description": "The children tally, only for a section or theme; null otherwise." },
-          "stamp": { "description": "The stamp fields, or null without a stamp." }
+          "stamp": { "description": "The stamp fields from the article's data file, or null without a stamp." }
         }
       }
     },

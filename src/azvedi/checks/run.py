@@ -11,6 +11,7 @@ from pathlib import Path
 from azvedi.checks import articles, executions, library_keys, links
 from azvedi.checks.finding import Finding
 from azvedi.contract import markers, schema, skeleton, study, units
+from azvedi.review import records
 
 
 @dataclasses.dataclass(frozen=True)
@@ -119,6 +120,11 @@ def _unit_findings(
     text = unit.article.read_text(encoding="utf-8")
     file = unit.article.relative_to(root).as_posix()
     yield from articles.status_line(text, file, contract)
+    if unit.data.is_file():
+        try:
+            records.load_review(unit.data)
+        except schema.RecordError as error:
+            yield Finding(unit.data.relative_to(root).as_posix(), 0, str(error))
     pages = [unit.article]
     if unit.kind == "unit":
         pages = sorted(unit.article.parent.rglob("*.md"))

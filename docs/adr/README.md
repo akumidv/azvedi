@@ -3,8 +3,9 @@
 Thematic ADRs of azvedi. Each block records a commitment the owner accepted; the reasoning, the structure and the open
 questions stay in the design, [azvedi.md](../design/azvedi.md) (§ Decisions taken maps every code to its block).
 
-- [0001 — Trust loop](0001-trust-loop.md): D01 D-DIGEST · D02 D-EDITORIAL · D03 D-METHOD-VERSION · D04 D-STAMP-GATE ·
-  D05 D-REVIEW-RECORD · D06 D-REVIEW-MODES · D07 D-ENGINE-ADAPTER · D08 D-REVIEW-ROUNDS
+- [0001 — Trust loop](0001-trust-loop.md): D01 D-DIGEST · D02 D-EDITORIAL · D03 D-METHOD-VERSION · D04 D-STAMP-GATE, D-CHANGE-BASE ·
+  D05 D-REVIEW-RECORD · D06 D-REVIEW-MODES · D07 D-ENGINE-ADAPTER · D08 D-REVIEW-ROUNDS ·
+  D09 D-REVIEW-RECORDS, D-ARTICLE-DATA
 - [0002 — Evidence](0002-evidence.md): D01 D-OFFLINE · D02 D-CORROBORATE · D03 D-CARDS · D04 D-CLAIMS ·
   D05 D-FRESHNESS · D06 D-CLAIM-SOURCES
 - [0003 — Graph, similarity and plans](0003-graph-similarity-plans.md): D01 D-GRAPH-STATE · D02 D-GRAPH-V1 ·

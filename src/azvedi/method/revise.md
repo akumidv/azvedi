@@ -10,6 +10,7 @@ stopping.
 4. **Stop after three rounds** (`review.max_rounds` in `study.toml`; a project may set another number). What is left then:
    - *A wrong fact, an unsupported required claim or any `blocking` finding* is never waived. Remove or narrow the statement; if
      the unit loses its outcome without it, the unit stays a draft and the owner decides ([questions.md](questions.md)).
-   - *Minor findings* go to the unit's list of open questions, one line each, and do not start a new round.
+   - *Minor findings* are deferred in the run's `result.toml`: decide `deferred` with a reason, or leave them undecided —
+     `stamp` keeps them as deferred in the unit's data file. The text of the unit is not changed for them.
 5. **Two rounds that bring back the same finding** mean that the approach is wrong, not the wording. Do not wait for the third:
    hand the unit to another author or a stronger model.

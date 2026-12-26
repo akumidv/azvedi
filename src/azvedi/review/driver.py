@@ -157,6 +157,7 @@ class Material:
     basis: str
     plan: skeleton.Skeleton | None
     copies: Mapping[str, library.Copy]
+    review: records.ReviewFile | None = None
 
 
 def prepare(path: str, root: Path, contract: study.Contract, environ: Mapping[str, str] | None = None) -> Material:
@@ -184,7 +185,16 @@ def prepare(path: str, root: Path, contract: study.Contract, environ: Mapping[st
     patterns = contract.answers(unit.kind)
     answers = tuple(name for name, _ in files if any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns))
     return Material(
-        root, contract, unit, files, answers, digest.digest(unit, found, rests_on), rests_on.id, plan, copies
+        root,
+        contract,
+        unit,
+        files,
+        answers,
+        digest.digest(unit, found, rests_on),
+        rests_on.id,
+        plan,
+        copies,
+        records.review_of(unit),
     )
 
 
@@ -228,21 +238,30 @@ def _need(engine: study.Engine) -> None:
         )
 
 
+def named_run(unit: units.Unit) -> str:
+    """The run the unit's `[review]` table names; empty when there is no readable table."""
+    review = records.review_of(unit)
+    return review.run if review else ""
+
+
 def earlier_rounds(unit: units.Unit, root: Path, contract: study.Contract) -> int:
-    """Count the runs of the unit since its last stamped one: the round a new run would be."""
+    """Count the runs of the unit after the one its `[review]` table names: the round a new run would be."""
     current = _slug(unit.id)
-    runs = []
+    named = named_run(unit)
+    target = _order(named, current) if named else None
+    count = 0
     for record in (root / contract.runs).glob(f"*/{records.RUN}"):
         if _unit_of(record, contract) != unit.id:
             continue
-        slug, _, number = record.parent.name.rpartition("-")
-        # A run has no time of its own: the counter orders the runs, and another slug is from before a rename.
-        order = (slug == current, int(number) if number.isdecimal() else 0, record.parent.name)
-        runs.append((order, (record.parent / records.STAMP).is_file()))
-    count = 0
-    for _, is_stamped in sorted(runs):
-        count = 0 if is_stamped else count + 1
+        if target is None or _order(record.parent.name, current) > target:
+            count += 1
     return count
+
+
+def _order(name: str, current: str) -> tuple[bool, int, str]:
+    slug, _, number = name.rpartition("-")
+    # A run has no time of its own: the counter orders the runs, and another slug is from before a rename.
+    return (slug == current, int(number) if number.isdecimal() else 0, name)
 
 
 def _unit_of(record: Path, contract: study.Contract) -> str:
@@ -261,7 +280,7 @@ def round_note(number: int, limit: int) -> str:
         return note
     rule = resources.files("azvedi") / "method" / "revise.md"
     return (
-        f"{note}: stop fixing after this one, as {rule} says: minor findings become open questions of the unit, "
+        f"{note}: stop fixing after this one, as {rule} says: minor findings are deferred in the run's result.toml, "
         "but a wrong fact or a blocking finding is never waived"
     )
 
@@ -320,7 +339,6 @@ def review(material: Material, engine: study.Engine, work: Path, tell: Callable[
         "call": session.calls,
     }
     schema.validated(record, "run", records.RUN)
-    folder.mkdir(parents=True)
     (folder / records.RUN).write_text(toml.dumps(record, "Written by azvedi; do not edit."), encoding="utf-8")
     (folder / records.RESULT).write_text(
         toml.dumps(result, "The reviewer's answer; triage adds [[disposition]] rows."), encoding="utf-8"
@@ -348,6 +366,24 @@ def _build_copy(material: Material, outputs: Sequence[rerun.Output], contract: s
     for output in outputs:
         text = f"exit status {output.exit_status}\n\n{output.text}"
         (copy / "rerun" / f"{output.execution}.txt").write_text(text, encoding="utf-8")
+    if material.review is not None and (material.review.rejected or material.review.deferred):
+        (copy / "remarks.md").write_text(_remarks_text(material.review), encoding="utf-8")
+
+
+def _remarks_text(review: records.ReviewFile) -> str:
+    """The remarks an earlier review kept, so the reviewer does not report them again."""
+    lines = ["# Kept remarks", ""]
+    if review.rejected:
+        lines += ["Rejected, each with the reason it was rejected for:", ""]
+        lines += [
+            f"- **{row.id}** ({row.severity}, {row.place}): {row.text} Reason: {row.reason}" for row in review.rejected
+        ]
+        lines.append("")
+    if review.deferred:
+        lines += ["Deferred:", ""]
+        lines += [f"- **{row.id}** ({row.severity}, {row.place}): {row.text}" for row in review.deferred]
+        lines.append("")
+    return "\n".join(lines).rstrip("\n") + "\n"
 
 
 def _copy_files(material: Material, copy: Path, names: Sequence[str]) -> None:
@@ -388,11 +424,23 @@ def _rerun_row(output: rerun.Output) -> dict[str, Any]:
 
 
 def _new_folder(unit: units.Unit, root: Path, contract: study.Contract) -> Path:
-    """Name the run after the unit, then a counter."""
+    """Name the run after the unit, then a counter.
+
+    The counter never repeats the number the `[review]` table names: after the runs folder was deleted, a new run
+    continues from the accepted one. A runs folder the driver creates holds a `.gitignore` that ignores all of it;
+    an existing folder gets none.
+    """
     slug = _slug(unit.id)
-    number = 1
+    runs = root / contract.runs
+    fresh = not runs.is_dir()
+    accepted = named_run(unit).removeprefix(f"{slug}-")
+    number = int(accepted) + 1 if accepted.isdecimal() else 1
     while (folder := derived.run_folder(root, contract, f"{slug}-{number}")).exists():
         number += 1
+    if fresh:
+        runs.mkdir(parents=True)
+        (runs / ".gitignore").write_text("*\n", encoding="utf-8")
+    folder.mkdir(parents=True)
     return folder
 
 

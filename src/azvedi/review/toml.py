@@ -2,24 +2,37 @@
 
 from __future__ import annotations
 
+import datetime
 import json
 from collections.abc import Mapping
 from typing import Any
 
 
 def dumps(record: Mapping[str, Any], heading: str = "") -> str:
-    """Render a record: plain fields first, then tables, then arrays of tables; anything deeper goes inline."""
-    plain = {key: value for key, value in record.items() if not (isinstance(value, Mapping) or _is_tables(value))}
+    """Render a record: plain fields first, then tables and arrays of tables, nested ones under dotted names."""
     lines = [f"# {heading}"] if heading else []
-    lines += _fields(plain)
+    lines += _fields(_plain(record))
+    _tables(lines, record, "")
+    return "\n".join(lines) + "\n"
+
+
+def _plain(record: Mapping[str, Any]) -> Mapping[str, Any]:
+    return {key: value for key, value in record.items() if not (isinstance(value, Mapping) or _is_tables(value))}
+
+
+def _tables(lines: list[str], record: Mapping[str, Any], prefix: str) -> None:
+    """Append the tables of `record` to `lines`: each as `[name]`, arrays of tables as `[[name]]`."""
     for key, value in record.items():
         if isinstance(value, Mapping):
-            lines += ["", f"[{_key(key)}]", *_fields(value)]
+            name = f"{prefix}{_key(key)}"
+            lines += ["", f"[{name}]", *_fields(_plain(value))]
+            _tables(lines, value, f"{name}.")
     for key, value in record.items():
         if _is_tables(value):
             for row in value:
-                lines += ["", f"[[{_key(key)}]]", *_fields(row)]
-    return "\n".join(lines) + "\n"
+                name = f"{prefix}{_key(key)}"
+                lines += ["", f"[[{name}]]", *_fields(_plain(row))]
+                _tables(lines, row, f"{name}.")
 
 
 def _is_tables(value: object) -> bool:
@@ -42,6 +55,8 @@ def _value(value: object) -> str:
         return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")  # a JSON string is a TOML one
     if isinstance(value, (int, float)):
         return repr(value)
+    if isinstance(value, (datetime.date, datetime.time)):
+        return value.isoformat()
     if isinstance(value, Mapping):
         return "{ " + ", ".join(_fields(value)) + " }"
     if isinstance(value, (list, tuple)):

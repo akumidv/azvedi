@@ -1,5 +1,6 @@
 import hashlib
 import json
+import shutil
 import sys
 import tempfile
 import tomllib
@@ -10,6 +11,7 @@ from azvedi import cli
 from azvedi.contract import skeleton, study
 from azvedi.review import driver, records, rerun
 from azvedi.sources import library
+from azvedi.status import digest
 
 ADAPTER = """
 import json, pathlib, sys
@@ -79,7 +81,7 @@ def review(project, capsys, *options):
 def test_review_then_stamp(desk, capsys):
     code, printed = review(desk, capsys)
     assert code == 0, printed
-    folder = desk.root / "docs/reviews/bowline-1"
+    folder = desk.root / ".azvedi/reviews/bowline-1"
     assert sorted(path.name for path in folder.iterdir()) == ["report.md", "result.toml", "run.toml"]
     first, second = desk.steps()
     assert "unit/solution.md" not in first["files"]
@@ -97,6 +99,67 @@ def add_engine(project, name: str, family: str, lines: str) -> None:
     project.write("study.toml", f'{text}\n[engines.{name}]\nfamily = "{family}"\n{lines}')
 
 
+def test_runs_folder_ignores_itself(desk, capsys):
+    """R41.7: the runs folder the driver creates holds a .gitignore that ignores all of it; an existing one none."""
+    shutil.rmtree(desk.root / ".azvedi")  # the project without a runs folder
+    assert review(desk, capsys)[0] == 0
+    runs = desk.root / ".azvedi/reviews"
+    assert (runs / ".gitignore").read_text(encoding="utf-8") == "*\n"
+    assert (runs / "bowline-1" / records.RUN).is_file()
+    existing = desk.root / "reviews"
+    existing.mkdir()
+    study = (desk.root / "study.toml").read_text(encoding="utf-8")
+    desk.write("study.toml", f'{study}\n[review]\nruns = "reviews"\n')
+    desk.answers(*(["I loop it.", GOOD] * 2))
+    assert review(desk, capsys)[0] == 0
+    assert not (existing / ".gitignore").exists()
+    assert (existing / "bowline-1" / records.RUN).is_file()
+
+
+def test_new_run_continues_from_the_accepted_one(desk, capsys):
+    """A new run id must not repeat the accepted one after the runs folder was deleted."""
+    assert review(desk, capsys)[0] == 0
+    assert cli.main(["stamp", "bowline-1", "--root", str(desk.root)]) == 0
+    capsys.readouterr()
+    shutil.rmtree(desk.root / ".azvedi/reviews")
+    desk.answers(*(["I loop it.", GOOD] * 2))
+    assert review(desk, capsys)[0] == 0
+    assert (desk.root / ".azvedi/reviews/bowline-2" / records.RUN).is_file()
+
+
+def test_new_run_skips_a_taken_number(desk, capsys):
+    """With the accepted run deleted and a later one kept, a paid review still finds a free folder."""
+    assert review(desk, capsys)[0] == 0
+    assert cli.main(["stamp", "bowline-1", "--root", str(desk.root)]) == 0
+    capsys.readouterr()
+    runs = desk.root / ".azvedi/reviews"
+    (runs / "bowline-1").rename(runs / "bowline-2")
+    desk.answers(*(["I loop it.", GOOD] * 2))
+    assert review(desk, capsys)[0] == 0
+    assert (runs / "bowline-3" / records.RUN).is_file()
+
+
+def test_review_file_is_not_in_the_copy(desk, capsys):
+    """R41.3: the data file of the article is outside the digest, so the review copy stays without it."""
+    review_file = records.ReviewFile(
+        run="bowline-0",
+        date="2026-12-26",
+        digest="0" * 64,
+        basis=digest.Basis((), ()),
+        covered=("README.md",),
+        rounds=1,
+        method="0.1",
+        checklist="c",
+        independence="cross-family",
+        author_family="x",
+        reviewer=records.Reviewer("Lens", "y", "verifier", "m1"),
+    )
+    desk.write("units/bowline/README.toml", records.article_text(review_file, {}))
+    code, printed = review(desk, capsys)
+    assert code == 0, printed
+    assert not [name for name in desk.steps()[0]["files"] if name.endswith(".toml")]
+
+
 def test_engine_level_decides_who_reviews(desk, capsys):
     """R12.13: without --engine the verifier-level engine of another family runs, in the order of the contract."""
     command = json.dumps([sys.executable, str(desk.tools / "engine.py")])
@@ -104,7 +167,7 @@ def test_engine_level_decides_who_reviews(desk, capsys):
     add_engine(desk, "nolevel", "w", f'model = "n1"\ncommand = {command}\n')
     code, printed = review(desk, capsys)
     assert code == 0, printed
-    run = tomllib.loads((desk.root / "docs/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
+    run = tomllib.loads((desk.root / ".azvedi/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
     assert run["reviewer"]["engine"] == "lens"  # the verifier-level one, not the worker or the levelless one
 
 
@@ -118,11 +181,11 @@ def test_worker_engine_runs_only_when_named(desk, capsys):
     assert code == 0, printed
     assert "its report is kept and gives no stamp" in printed
     assert "azvedi stamp" not in printed  # the closing hint does not advise a stamp
-    run = tomllib.loads((desk.root / "docs/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
+    run = tomllib.loads((desk.root / ".azvedi/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
     assert run["reviewer"]["level"] == "worker"
     code, printed = review(desk, capsys)  # without --engine the worker is not chosen
     assert code == 2 and "only when named" in printed
-    assert not (desk.root / "docs/reviews/bowline-2").exists()
+    assert not (desk.root / ".azvedi/reviews/bowline-2").exists()
 
 
 def test_engine_without_level_refused_with_the_line_to_add(desk, capsys):
@@ -151,7 +214,7 @@ def test_model_and_effort_are_passed_and_recorded(desk, capsys):
     code, printed = review(desk, capsys)
     assert code == 0, printed
     assert [(row["model"], row["effort"]) for row in desk.steps()] == [("m1", "medium")] * 2
-    run = tomllib.loads((desk.root / "docs/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
+    run = tomllib.loads((desk.root / ".azvedi/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
     assert (run["reviewer"]["model"], run["reviewer"]["effort"]) == ("m1", "medium")
 
 
@@ -179,8 +242,8 @@ def test_findings_recorded_and_next_number(desk, capsys):
     desk.answers("a", GOOD, "a", f"```json\n{json.dumps({**RESULT, 'finding': [finding]})}\n```")
     assert review(desk, capsys)[0] == 0
     assert review(desk, capsys)[0] == 0
-    written = records.load_result(desk.root / "docs/reviews/bowline-2")
-    assert [(row.id, row.is_blocking) for row in written.findings] == [("f1", True)]
+    written = records.load_result(desk.root / ".azvedi/reviews/bowline-2")
+    assert [(row.id, row.blocking) for row in written.findings] == [("f1", True)]
     assert cli.main(["stamp", "bowline-2", "--root", str(desk.root)]) == 1
 
 
@@ -193,7 +256,7 @@ def test_wrong_form_gets_one_retry(desk, capsys):
 def test_second_wrong_form_leaves_no_run(desk, capsys):
     desk.answers("a", "no json", "no json")
     assert review(desk, capsys)[0] == 2
-    assert not (desk.root / "docs/reviews/bowline-1").exists()
+    assert not (desk.root / ".azvedi/reviews/bowline-1").exists()
 
 
 @pytest.mark.parametrize(
@@ -217,7 +280,7 @@ def test_disposition_appended_to_result_parses(desk, capsys):
     finding = {"id": "f1", "severity": "major", "blocking": False, "place": "README.md:1", "text": "what"}
     desk.answers("a", f"```json\n{json.dumps({**RESULT, 'finding': [finding]})}\n```")
     assert review(desk, capsys)[0] == 0
-    result = desk.root / "docs/reviews/bowline-1/result.toml"
+    result = desk.root / ".azvedi/reviews/bowline-1/result.toml"
     row = '\n[[disposition]]\nfinding = "f1"\ndecision = "rejected"\nreason = "no"\nby = "human"\n'
     result.write_text(result.read_text(encoding="utf-8") + row, encoding="utf-8")
     assert records.load_result(result.parent).dispositions["f1"].decision == "rejected"
@@ -229,7 +292,7 @@ def test_failing_engine_keeps_scratch_folder(desk, capsys, tmp_path, monkeypatch
     (desk.tools / "engine.py").write_text('import sys\nsys.exit("engine broke")\n', encoding="utf-8")
     code, printed = review(desk, capsys)
     assert (code, "engine broke" in printed) == (2, True)
-    assert not (desk.root / "docs/reviews/bowline-1").exists()
+    assert not (desk.root / ".azvedi/reviews/bowline-1").exists()
     (work,) = (tmp_path / "scratch").iterdir()
     assert f"scratch folder {work}" in printed
     assert (work / "copy" / "unit" / "README.md").is_file()
@@ -288,7 +351,7 @@ def test_failed_engine_is_not_replaced(desk, capsys):
         code, printed = review(desk, capsys, *options)
         assert code == 2 and "the engine lens failed" in printed and "the reason" in printed
         assert not ran.exists()  # the other engine is not started
-        assert not (desk.root / "docs/reviews/bowline-1").exists()  # no run, report or result
+        assert not (desk.root / ".azvedi/reviews/bowline-1").exists()  # no run, report or result
         assert (desk.root / "units/bowline/README.md").read_bytes() == before  # the unit is unchanged
 
 
@@ -300,7 +363,7 @@ def test_no_rerun_and_no_answers_is_one_step(desk, capsys):
     assert code == 0, printed
     (only,) = desk.steps()
     assert only["session"] == ""
-    run = (desk.root / "docs/reviews/bowline-1/run.toml").read_text(encoding="utf-8")
+    run = (desk.root / ".azvedi/reviews/bowline-1/run.toml").read_text(encoding="utf-8")
     assert "self_check" not in tomllib.loads(run)
 
 
@@ -353,8 +416,8 @@ def test_count_restarts_after_stamp(desk, capsys):
 def test_round_limit_of_contract_and_unreadable_runs(desk, capsys):
     study = (desk.root / "study.toml").read_text(encoding="utf-8")
     desk.write("study.toml", f"{study}\n[review]\nmax_rounds = 1\n")
-    desk.write("docs/reviews/broken-1/run.toml", "not toml [")
-    desk.write("docs/reviews/other-1/run.toml", 'unit = "units/other"\n')
+    desk.write(".azvedi/reviews/broken-1/run.toml", "not toml [")
+    desk.write(".azvedi/reviews/other-1/run.toml", 'unit = "units/other"\n')
     first, second = reviewed_times(desk, capsys, 2)
     assert "round " not in first
     assert "round 1 of 1: " in second
@@ -370,6 +433,6 @@ def test_library_book_in_the_review_copy(desk, bookshelf, capsys):
     assert library.text_of(copy, ()) == "=== page 1 ===\nA knot.\n=== page 2 ===\nA bowline holds.\n"
     code, printed = review(desk, capsys)
     assert code == 0, printed
-    run = tomllib.loads((desk.root / "docs/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
+    run = tomllib.loads((desk.root / ".azvedi/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
     assert [(row["key"], row["sha256"]) for row in run["span"]] == [("lib:knot-book", copy.sha256)]
     assert bookshelf.extractor.read_count() == 1

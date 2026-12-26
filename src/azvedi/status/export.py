@@ -57,7 +57,7 @@ def _unit(
         "note": state.note,
         "line": text.split("\n")[lines[0].line - 1] if len(lines) == 1 else None,
         "children": children,
-        "stamp": _stamp(root, contract, state.stamp),
+        "stamp": _stamp(root, contract, unit, state.stamp),
     }
 
 
@@ -69,18 +69,27 @@ def _title(text: str) -> str | None:
     return None
 
 
-def _stamp(root: Path, contract: study.Contract, stamp: records.Stamp | None) -> dict[str, object] | None:
-    """Return the stamp fields a reader shows, the run's own record naming the reviewer; None without a stamp."""
+def _stamp(
+    root: Path, contract: study.Contract, unit: units.Unit, stamp: records.ReviewFile | None
+) -> dict[str, object] | None:
+    """Return the stamp fields a reader shows, from the `[review]` table; None without a stamp.
+
+    The report path is null when the run folder is gone: the table stands without it.
+    """
     if stamp is None:
         return None
     folder = derived.run_folder(root, contract, stamp.run)
-    run = records.load_run(folder)
     report = folder / "report.md"
+    reviewer = stamp.reviewer
     return {
         "run": stamp.run,
         "date": stamp.date,
-        "reviewer": run.reviewer,
-        "reviewer_family": run.reviewer_family,
-        "independence": run.independence,
+        "reviewer": reviewer.engine,
+        "reviewer_family": reviewer.family,
+        "independence": stamp.independence,
+        "level": reviewer.level,
+        "model": reviewer.model,
+        "effort": reviewer.effort or None,
+        "review": unit.data.relative_to(root).as_posix(),
         "report": report.relative_to(root).as_posix() if report.is_file() else None,
     }

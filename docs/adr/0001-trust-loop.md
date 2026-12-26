@@ -118,13 +118,22 @@ Decision-ID: DEC-0001/D04 · Code: D-STAMP-GATE
   every tool-computed hunk has a disposition, the impact set was in the pack and the reviewer answered
   `impact_bounded = yes`. `coverage_confirmed` is reported, not gated: an article that does not deliver its outcome
   fails through a blocking finding (6). `verified` is derived from the stamp record plus a digest match, never from
-  the written status line. D-A17-STAMP-PLACE (d): the record is `stamp.toml` in the accepted run's directory, and the
-  tool-written status line points to it (date, engine, first 12 digits of the digest, run id).
+  the written status line. D-A17-STAMP-PLACE (d), its place
+  replaced by [D09](#d09): the record is `stamp.toml` in the accepted run's directory, and the
+  tool-written status line points to it (date, engine, first 12 digits of the digest, run id). D-CHANGE-BASE (a): the
+  base of a change run is the text of any earlier driver run of the unit, stamped or not. The stamp then rests on a
+  chain: it starts with a `full` run or a stamped one, each change run's base digest is the digest reviewed by the run
+  before it, and the last reviewed digest is the current one. Conditions 1, 3, 4, 9 and 10 hold for every run of the
+  chain, and its independence is the lowest in it; conditions 5 to 8 are judged on the chain as a whole: a claim takes
+  its row and its rerun from the latest run that has one, and a finding marked `fixed` is proven by a later run of the
+  chain that does not report it again.
 - **Alternatives rejected:** (b) the earlier gate (digest match plus presence of rows and dispositions) — a deferred
   blocking finding, a `partial` row or a hand-made report could stamp; (c) the reviewer's verdict decides — a model,
   not the tool, would decide the stamp. For the place of the record: a separate tree of stamps — it has to follow every
   move of a unit; a hidden file in the unit folder — unseen by the reader and easily left out of a commit; front matter
-  — the status is written twice and shows as a table on GitHub.
+  — the status is written twice and shows as a table on GitHub. For the base of a change run: only a stamped text — every
+  round before the first stamp would be a full review, and that is where most rounds are; a stamp after fixes with no
+  further review — an error in the fix itself would pass.
 - **Consequences:** `stamp` names the first failing condition and the claim or finding it concerns; only `draft` is
   hand-written — `check` fails a `verified` word with no stamp record and any derived word in a status line, and warns
   when a stamped unit's line still says `verified` after a change; the E5 sandbox runs the command of the claim's
@@ -161,9 +170,9 @@ Decision-ID: DEC-0001/D05 · Code: D-REVIEW-RECORD
 - **Alternatives rejected:** (b) one model-written report with a self-reported header — a mistaken or fabricated
   header stamps; (c) a git worktree as the review copy — it carries prior reports, scratch areas and instruction files,
   and cannot show uncommitted edits.
-- **Consequences:** D-A17-RUN-FIELDS (a): `run.toml` (the driver), `result.toml` (the reviewer and the triage),
-  `stamp.toml` (what was accepted) and `snapshot.json`, a copy of the accepted text for a later change review, kept in
-  one file so that no tool takes it for material; `[review].runs` names the folder, `docs/reviews` by default. `stamp`
+- **Consequences:** D-A17-RUN-FIELDS (a), its places replaced by [D09](#d09): `run.toml` (the driver), `result.toml`
+  (the reviewer and the triage), `stamp.toml` (what was accepted; now `[review]` of D09) and `snapshot.json`, a copy of the reviewed text for a later change review, kept in
+  one file so that no tool takes it for material; `[review].runs` names the folder. `stamp`
   accepts only a run the driver wrote; contamination is `no` when the adapter's log shows
   only reads inside the copy, `yes` on a forbidden read and `unknown` when the adapter keeps no read log; `unknown`
   refuses a `same-family-clean` stamp and is recorded for `cross-family`
@@ -197,8 +206,8 @@ Decision-ID: DEC-0001/D06 · Code: D-REVIEW-MODES
 - **Alternatives rejected:** (b) never re-review a stamped digest — blocks the independence upgrade, evidence-only
   review and the pilot comparison; (c) review only the changed hunks — an edited premise invalidates unchanged
   dependents; (d) a full review for every change — pays a full pass per edit.
-- **Consequences:** at stamp the tool stores the normalised covered content as a snapshot addressed by digest
-  (consumer state); without the base snapshot change mode is refused and a full review runs; the run records its mode
+- **Consequences:** every run stores the normalised covered content it reviewed as a snapshot (consumer state), so a
+  change run can start from any of them (D-CHANGE-BASE, [D04](#d04)); without the base snapshot change mode is refused and a full review runs; the run records its mode
   (D05) and the stamp gate checks it (D04).
 - **Reconsider if:** scoped reviews in the pilot miss defects that full reviews catch.
 - **Links:** design §6, §7, §16; spec [R6, R24](../specs/azvedi.spec.md).
@@ -237,7 +246,7 @@ Decision-ID: DEC-0001/D07 · Code: D-ENGINE-ADAPTER
 Decision-ID: DEC-0001/D08 · Code: D-REVIEW-ROUNDS
 
 - **Choice:** the method gives consumers a common stopping rule (`method/revise.md`): at most three repeated checks, after
-  which minor findings become open questions; a wrong fact or a `blocking` finding is never waived. `review.max_rounds`
+  which minor findings are deferred in the review file ([D09](#d09)); a wrong fact or a `blocking` finding is never waived. `review.max_rounds`
   in the contract changes the number, default 3.
 - **Alternatives rejected:** a rule in each consumer — every project would rediscover it; two rounds — the reference's
   pilot needed a third; no limit — each fix adds text, and new text adds small findings.
@@ -245,3 +254,38 @@ Decision-ID: DEC-0001/D08 · Code: D-REVIEW-ROUNDS
   and the stamp gate is unchanged.
 - **Reconsider if:** measured rounds show that a third check rarely finds a real error.
 - **Links:** spec [R35](../specs/azvedi.spec.md).
+
+<a id="d09"></a>
+### D09 — One data file beside the article holds what stays of a review; the working files stay out of the project
+
+Decision-ID: DEC-0001/D09 · Code: D-REVIEW-RECORDS, D-ARTICLE-DATA
+
+- **Scope:** what stays of a review after the stamp, where, and where a review keeps its files until then. Replaces the
+  places named by D-A17-STAMP-PLACE ([D04](#d04)) and D-A17-RUN-FIELDS ([D05](#d05)); what a run records is unchanged.
+- **Premises:** after a stamp the tool reads of a run only who reviewed what; reports, fixed findings and copies of the text
+  have done their work, about 20 KB per run in the first trial. Five things are still needed: the accepted digest with its
+  basis, who reviewed at which model and effort, the evidence of every claim, the rejected remarks with their reasons, and
+  the deferred ones.
+- **Choice:** (b) `stamp` writes these five into one file beside the article, named after it: `README.md` has
+  `README.toml`. The pair works as code and its test do: `brief.md` states what the unit promises, the review file
+  what was confirmed. Only the tool writes it; a checksum in it lets `check` report an edit by hand. It never belongs to
+  the covered files, so it changes no digest and no reviewer reads it as material. The status line keeps date, engine and
+  the first 12 digits of the digest. The runs live in `.azvedi/reviews/` (`[review].runs`), a folder that ignores itself in
+  git. A change review takes its base text from there, else from the project's git history, else a full review is needed.
+  At the stamp every remark not rejected is deferred: the text of the unit is not touched for it. The next reviewer is
+  given the rejected and the deferred remarks.
+- **Alternatives rejected:** (a) a folded section at the end of the article — 20 to 40 technical lines in every article, in
+  the way of each edit; (c) all run folders committed — almost all of it is never read again; (d) the status line alone —
+  the evidence of claims and the reasons of rejections are lost, and the next review repeats the work.
+- **Consequences:** the file moves with the unit and needs no id of its own; a review that is not finished cannot go on on
+  another machine; the checksum shows an accident, not a forgery, as the committed run folders did not either; one file
+  more per reviewed article. The short name (not `README.review.toml`) is the owner's choice: a TOML file named after an
+  article is always its data file. The file is the
+  article's technical data, not the review's alone: the review owns the table `[review]` with its own checksum, a later
+  use adds a table of its own, and each writer leaves the other tables as they are.
+  D-ARTICLE-DATA (a): the file holds only what belongs to the article and cannot be computed again (the review, later tags
+  and links). Embeddings and other derived data go to `.azvedi/`, out of git; what the learner viewed stays in the reader's
+  own state. Rejected: all of it in the file — each view would be a change in git, and vectors would outweigh the text; a
+  digest of the views in the file — personal data in the repository, possible later as a table of its own. No stamp exists yet, so nothing is migrated.
+- **Reconsider if:** learners need the deferred remarks in the article itself, or reviews are shared between machines.
+- **Links:** design §6, §7; spec [R41](../specs/azvedi.spec.md).

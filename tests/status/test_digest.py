@@ -117,6 +117,15 @@ def test_new_companion_changes_digest(project):
     assert digest_of(project.root) == base
 
 
+def test_review_file_is_not_covered(project):
+    """R41.3: the data file of the article is never covered, whatever the contract says; every other .toml stays."""
+    base = digest_of(project.root)
+    project.write("units/bowline/README.toml", "# Technical data\nschema = 1\n")
+    assert digest_of(project.root) == base
+    project.write("units/bowline/knot.toml", "a = 1\n")
+    assert digest_of(project.root) != base
+
+
 def test_generated_block_is_neutral(project):
     text = "# A\n\n<!-- azvedi:generated -->\n| {} |\n<!-- /azvedi:generated -->\n\nend\n"
     assert digest_with(project, text.format(1)) == digest_with(project, text.format(2))

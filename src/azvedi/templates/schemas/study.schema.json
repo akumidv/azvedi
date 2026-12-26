@@ -89,7 +89,7 @@
       "additionalProperties": false,
       "default": {},
       "properties": {
-        "runs": { "type": "string", "minLength": 1, "default": "docs/reviews", "description": "Folder of the review runs, from the project root; one folder per run." },
+        "runs": { "type": "string", "minLength": 1, "default": ".azvedi/reviews", "description": "Folder of the review runs, from the project root; one folder per run. A folder the driver creates ignores itself in git." },
         "max_rounds": { "type": "integer", "minimum": 1, "default": 3, "description": "Repeated reviews of a unit after which `review` points to the stopping rule of method/revise.md." }
       }
     },

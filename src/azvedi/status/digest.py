@@ -46,10 +46,19 @@ def digest(unit: units.Unit, found: Sequence[units.Unit], rests_on: Basis) -> st
 
 
 def covered(unit: units.Unit, found: Sequence[units.Unit], rests_on: Basis) -> list[tuple[str, Path]]:
-    """List the covered files as (NFC path from the unit folder, file), in digest order."""
+    """List the covered files as (NFC path from the unit folder, file), in digest order.
+
+    The data file of a discovered article is never covered, of its own unit or of another one in the folder; every
+    other file stays covered whatever the contract says.
+    """
     folder = unit.article.parent
     nested = {other.article.parent for other in found} - {folder}
-    files = _files(folder, folder, nested, rests_on.exclude)
+    data = {
+        unicodedata.normalize("NFC", other.data.relative_to(folder).as_posix())
+        for other in found
+        if other.article.parent.is_relative_to(folder)
+    }
+    files = _files(folder, folder, nested, rests_on.exclude, data)
     return sorted((unicodedata.normalize("NFC", file.relative_to(folder).as_posix()), file) for file in files)
 
 
@@ -66,15 +75,16 @@ def content(file: Path, unit: units.Unit, rests_on: Basis) -> bytes:
     return text.encode("utf-8")
 
 
-def _files(folder: Path, top: Path, nested: set[Path], excluded: Sequence[str]) -> Iterator[Path]:
+def _files(folder: Path, top: Path, nested: set[Path], excluded: Sequence[str], data: set[str]) -> Iterator[Path]:
     with os.scandir(folder) as entries:
         for entry in entries:
             path = Path(entry.path)
-            if is_excluded(unicodedata.normalize("NFC", path.relative_to(top).as_posix()), excluded):
+            name = unicodedata.normalize("NFC", path.relative_to(top).as_posix())
+            if is_excluded(name, excluded) or name in data:
                 continue
             if entry.is_dir(follow_symlinks=False):
                 if path not in nested:
-                    yield from _files(path, top, nested, excluded)
+                    yield from _files(path, top, nested, excluded, data)
             elif entry.is_file():
                 yield path
 

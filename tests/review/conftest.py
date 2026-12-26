@@ -72,7 +72,7 @@ expect = [{ label = "load =", value = 2.5, tolerance = 0.1 }]
 class Reviewed:
     """A unit with a run that meets every stamp condition."""
 
-    folder = "docs/reviews/bowline-1"
+    folder = ".azvedi/reviews/bowline-1"
 
     def __init__(self, project) -> None:
         self.project = project
@@ -90,8 +90,8 @@ class Reviewed:
     def record_section(self) -> None:
         """Write a run of the section `units`."""
         text = self._run("units").replace("bowline-1", "knots-1")
-        self.project.write("docs/reviews/knots-1/run.toml", text)
-        self.project.write("docs/reviews/knots-1/result.toml", RESULT)
+        self.project.write(".azvedi/reviews/knots-1/run.toml", text)
+        self.project.write(".azvedi/reviews/knots-1/result.toml", RESULT)
 
     def _run(self, unit_id: str) -> str:
         contract = study.load(self.root / "study.toml")

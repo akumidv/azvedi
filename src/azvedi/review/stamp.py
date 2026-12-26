@@ -7,11 +7,13 @@ import fnmatch
 import hashlib
 import json
 import re
-from collections.abc import Sequence
+import tomllib
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 from azvedi.contract import schema, skeleton, study, units
-from azvedi.review import gate, records
+from azvedi.review import driver, gate, records
 from azvedi.status import canonical, declared, derived, digest
 
 SNAPSHOT = "snapshot.json"
@@ -26,7 +28,7 @@ class RefusedError(Exception):
 
 
 def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> units.Unit:
-    """Accept a review run: write its stamp, the snapshot and the article's status line; return the unit."""
+    """Accept a review run: write its `[review]` table, the snapshot and the article's status line; return the unit."""
     folder = derived.run_folder(root, contract, run_id)
     if not (folder / records.RUN).is_file():
         raise RefusedError([f"(1) {folder.relative_to(root)} has no {records.RUN}: the run was not made by the driver"])
@@ -45,17 +47,29 @@ def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> unit
         reasons.append(f"(5) the unit has no {units.BRIEF}, so its claims are not listed")
     if reasons:
         raise RefusedError(reasons)
-    text = _article_with_line(unit, contract, f"{today} · {run.reviewer} · `{current[:12]}` · `{run.id}`")
-    accepted = records.Stamp(
+    text = _article_with_line(unit, contract, f"{today} · {run.reviewer} · `{current[:12]}`")
+    others, previous = _other_tables(unit), _previous(unit)
+    is_repeated = previous is not None and previous.run == run.id
+    accepted = records.ReviewFile(
         run=run.id,
         date=today,
         digest=current,
         basis=rests_on,
         covered=tuple(path for path, _ in files),
-        evidence=gate.accepted_evidence(result, plan),
+        rounds=previous.rounds if is_repeated else max(1, driver.earlier_rounds(unit, root, contract)),
+        method=run.method,
+        checklist=run.checklist,
+        independence=run.independence,
+        author_family=run.author_family,
+        reviewer=records.Reviewer(
+            run.reviewer, run.reviewer_family, run.reviewer_level, run.reviewer_model, run.reviewer_effort
+        ),
+        evidence=_evidence(result, plan, run),
+        rejected=_rejected(result),
+        deferred=_deferred(result),
     )
     _write(folder / SNAPSHOT, _snapshot(unit, files, rests_on))
-    _write(folder / records.STAMP, records.stamp_text(accepted))
+    _write(unit.data, records.article_text(_carried(previous, accepted), others))
     _write(unit.article, text)
     return unit
 
@@ -64,7 +78,7 @@ def restamp_basis(unit_path: str, root: Path, contract: study.Contract) -> units
     """Move a stamp to the contract's current digest settings when the text is still the accepted one."""
     found = units.discover(root, contract)
     unit = _unit(unit_path, found, contract)
-    old = derived.stamp_of(unit, root, contract)
+    old = derived.stamp_of(unit, contract)
     if old is None:
         raise RefusedError([f"{unit.id} has no stamp"])
     rests_on = digest.basis(unit.kind, contract)
@@ -75,13 +89,12 @@ def restamp_basis(unit_path: str, root: Path, contract: study.Contract) -> units
         raise RefusedError(["the digest settings did not change"])
     moved = digest.digest(unit, found, rests_on)
     files = digest.covered(unit, found, rests_on)
-    folder = derived.run_folder(root, contract, old.run)
-    line = f"{old.date} · {records.load_run(folder).reviewer} · `{moved[:12]}` · `{old.run}`"
+    line = f"{old.date} · {old.reviewer.engine} · `{moved[:12]}`"
     text = _article_with_line(unit, contract, line)
     renewed = dataclasses.replace(
         old, digest=moved, basis=rests_on, covered=tuple(path for path, _ in files), rebased_from=old.digest
     )
-    _write(folder / records.STAMP, records.stamp_text(renewed))
+    _write(unit.data, records.article_text(renewed, _other_tables(unit)))
     _write(unit.article, text)
     return unit
 
@@ -122,6 +135,90 @@ def _snapshot(unit: units.Unit, files: Sequence[tuple[str, Path]], rests_on: dig
         is_text = canonical.text_of(raw) is not None
         copies[path] = {"text": raw.decode("utf-8")} if is_text else {"sha256": hashlib.sha256(raw).hexdigest()}
     return json.dumps(copies, ensure_ascii=False, indent=1) + "\n"
+
+
+def _evidence(
+    result: records.Result, plan: skeleton.Skeleton | None, run: records.Run
+) -> tuple[records.EvidenceRow, ...]:
+    rows = []
+    for row in gate.accepted_evidence(result, plan):
+        sha = ""
+        if row.key:
+            sha = run.span_sha.get((row.key, row.locator)) or run.span_sha.get((row.key, records.WHOLE), "")
+        rows.append(records.EvidenceRow(row.claim, row.evidence, row.key, row.locator, sha))
+    return tuple(rows)
+
+
+def _rejected(result: records.Result) -> tuple[records.Remark, ...]:
+    return tuple(
+        records.Remark(
+            finding.id, finding.severity, finding.place, finding.text, result.dispositions[finding.id].reason
+        )
+        for finding in result.findings
+        if (disposition := result.dispositions.get(finding.id)) is not None and disposition.decision == "rejected"
+    )
+
+
+def _deferred(result: records.Result) -> tuple[records.Remark, ...]:
+    return tuple(
+        records.Remark(
+            finding.id,
+            finding.severity,
+            finding.place,
+            finding.text,
+            result.dispositions[finding.id].reason if finding.id in result.dispositions else "",
+        )
+        for finding in result.findings
+        if not ((disposition := result.dispositions.get(finding.id)) is not None and disposition.decision == "rejected")
+    )
+
+
+def _carried(previous: records.ReviewFile | None, accepted: records.ReviewFile) -> records.ReviewFile:
+    """Keep the previous remarks; one made again counts once, as decided now; a repeated id gets the suffix -2, -3."""
+    if previous is None:
+        return accepted
+    again = {(remark.place, remark.text) for remark in (*accepted.rejected, *accepted.deferred)}
+    rejected, deferred = (
+        [remark for remark in kept if (remark.place, remark.text) not in again]
+        for kept in (previous.rejected, previous.deferred)
+    )
+    taken = {remark.id for remark in (*rejected, *deferred)}
+
+    def numbered(remark: records.Remark) -> records.Remark:
+        base = remark.id
+        number = 2
+        while remark.id in taken:
+            remark = dataclasses.replace(remark, id=f"{base}-{number}")
+            number += 1
+        taken.add(remark.id)
+        return remark
+
+    return dataclasses.replace(
+        accepted,
+        rejected=(*rejected, *(numbered(remark) for remark in accepted.rejected)),
+        deferred=(*deferred, *(numbered(remark) for remark in accepted.deferred)),
+    )
+
+
+def _previous(unit: units.Unit) -> records.ReviewFile | None:
+    """The `[review]` table to replace; a broken one stops the stamp, or its remarks would be lost in silence."""
+    if not unit.data.is_file():
+        return None
+    try:
+        return records.load_review(unit.data)
+    except schema.RecordError as error:
+        raise RefusedError([f"{error}; restore the file, or delete its [review] table to start anew"]) from error
+
+
+def _other_tables(unit: units.Unit) -> Mapping[str, Any]:
+    """The tables of the data file besides `[review]` and `schema`; an unreadable file stops the stamp."""
+    if not unit.data.is_file():
+        return {}
+    try:
+        raw = tomllib.loads(unit.data.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise RefusedError([f"{unit.data.name} is not valid TOML, a stamp would lose its tables: {error}"]) from error
+    return {key: value for key, value in raw.items() if key not in ("schema", "review")}
 
 
 def _matches(path: str, patterns: Sequence[str]) -> bool:
