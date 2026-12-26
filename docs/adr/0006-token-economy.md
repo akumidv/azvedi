@@ -107,6 +107,7 @@ Decision-ID: DEC-0006/D04 · Code: (owner directive)
 - **Reconsider if:** scoped change reviews miss defects that whole-unit reviews would have caught.
 - **Links:** design §6, §7, §14, §16 rules 5–7; spec R22–R25 (token economy).
 
+<a id="d05"></a>
 ### D05 — A hook holds the main session to its role
 
 Decision-ID: DEC-0006/D05 · Code: D-DELEGATE-HOOK
@@ -127,3 +128,38 @@ Decision-ID: DEC-0006/D05 · Code: D-DELEGATE-HOOK
   adapter of input and output, the decisions are shared.
 - **Reconsider if:** denials are mostly worked around through the shell, or the levels change.
 - **Links:** `method/delegate.md`; design §16; spec R40.
+
+<a id="d06"></a>
+### D06 — The user registers who does each kind of work; what fails is replaced from the user's list
+
+Decision-ID: DEC-0006/D06 · Code: D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBACK
+
+- **Scope:** who runs a kind of work, a review or work of the `worker` level, when several harnesses and models are at hand.
+- **Premises:** users have different harnesses and models, and the main session itself may run in any of them; one line in
+  `[delegation]`, "mechanic (haiku)", means nothing to a session in another harness. A cheap external executor fails for reasons that
+  pass: a limit, a sign-in, the network. Asking it again at every task wastes time.
+- **Choice:** D-WORK-TABLE (a): one table `[work]` names, for each kind of work, the executors in the order to try them, each
+  `harness:model@effort`, for example `review = ["codex:<model>@high"]`, `source-search = ["qwen:<model>", "own"]`. `own` is the model of
+  the harness the session runs in; `[own]` names it per harness. `study.toml` holds the project's default; a file in azvedi's folder of the user's
+  configuration overrides it kind by kind on that machine. The programs (adapters) are declared per harness. `[work]` takes over the choice of
+  model, effort and order from `[engines]`. No name of a harness or a model is built into azvedi.
+  D-REVIEW-FALLBACK (a): a review whose engine cannot be reached goes on with the next one of the user's list, only when that one is of
+  the `verifier` level and of another family than the author; never `own`. The replacement is printed and recorded in the run. An engine
+  named with `--engine` is not replaced, and neither is one that answered badly: only an access failure counts.
+  `azvedi work KIND TASK` runs the first executor that is not known to be down and checks the result by tool. When all are down or none is registered
+  it says so and names the way back: the worker-level model of the harness the session runs in, or only the level when none is
+  registered. The main session then runs that itself.
+  An access failure (no program, no sign-in, a limit, the network, no answer in time) is remembered for 30 minutes, a setting, or until the
+  reset time the executor reports; then it is tried again. A bad result is not remembered: one more try, then a level up. An error in the
+  task stops the command.
+  The project decides whether its texts may go to an external executor at all (off by default) and which folders never do.
+  First kinds: `source-search` and `quote-card`, because a tool can check them against a copy.
+- **Alternatives rejected:** the main session starts the executor and the command only names it — a failure is then remembered only if the
+  session reports it; executors only on the machine — the project's
+  review engine and its other work would be set in two places (the file on the machine still wins, so a shared contract binds no one);
+  a review that always stops when its engine is down — the work waits for a limit to pass.
+- **Consequences:** each harness needs an adapter, as the review engines do; the spend record says who did the work and whether it was the way back.
+  The memory of failures lies in `.azvedi/`, out of git. Reviews by different engines find different things, so the record of a
+  replacement is needed to compare them. Until this is built a failed engine stops the review (R12.11).
+- **Reconsider if:** the way back is taken most of the time, or checked results of external executors are refused more often than those of the own model.
+- **Links:** [D01](#d01), [D03](#d03), [D05](#d05); design §16.

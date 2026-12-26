@@ -8,7 +8,7 @@ import html.parser
 import json
 import re
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from azvedi.contract import markers, schema, study
@@ -64,6 +64,12 @@ def copies(
             raise schema.RecordError(f"the copy of {key} at {path} differs from the manifest: its sha256 is {sha256}")
         found[key] = Copy(key, path, sha256)
     return {key: found[key] for key in keys if key in found}
+
+
+def found(keys: Sequence[str], root: Path, contract: study.Contract, environ: Mapping[str, str]) -> dict[str, Copy]:
+    """Return the usable copies by key, looking `lib:` keys up in the library of this machine when it has one."""
+    shelf = book_keys.shelf(environ) if any(grammar.is_lib(key) for key in keys) else None
+    return copies(keys, root, contract, shelf)
 
 
 def _book(key: str, shelf: book_keys.Shelf) -> Copy | None:

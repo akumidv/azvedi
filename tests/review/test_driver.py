@@ -5,7 +5,7 @@ import tempfile
 import tomllib
 
 import pytest
-from support import GOOD, RESULT, add_engine, fresh_answers, make_desk, review
+from support import GOOD, RESULT, add_engine, answer_with, fresh_answers, make_desk, review
 
 from azvedi import cli
 from azvedi.contract import skeleton, study
@@ -188,6 +188,47 @@ def test_wrong_form_gets_one_retry(desk, capsys):
     desk.answers("a", '```json\n{"schema": 1}\n```', GOOD)
     assert review(desk, capsys)[0] == 0
     assert "inventory_complete" in desk.steps()[2]["prompt"]
+
+
+@pytest.mark.parametrize("second", [GOOD, "no json"])
+def test_refusal_without_a_finding_is_asked_again(desk, capsys, second):
+    """R12.21: an answer that withholds the stamp without a major or blocking finding is asked once more,
+    and told which answer lacks its finding; when the retry does not fit, the first answer stands."""
+    desk.answers("I loop it.", answer_with(inventory_complete=False), second)
+    code, printed = review(desk, capsys)
+    assert code == 0, printed
+    steps = desk.steps()
+    assert len(steps) == 3
+    assert "inventory_complete = false" in steps[2]["prompt"]
+    assert "no major or blocking finding" in steps[2]["prompt"]
+    written = records.load_result(desk.root / ".azvedi/reviews/bowline-1")
+    assert written.inventory_complete is (second == GOOD)
+
+
+def test_engine_failing_on_the_extra_question_loses_nothing(desk, capsys):
+    """R12.21: the review in hand stands when the engine fails while asked for the missing finding."""
+    desk.answers("I loop it.", answer_with(inventory_complete=False))  # no third answer: the engine fails
+    code, printed = review(desk, capsys)
+    assert code == 0, printed
+    assert records.load_result(desk.root / ".azvedi/reviews/bowline-1").inventory_complete is False
+
+
+def test_library_book_needs_a_library(desk, capsys):
+    """A cited `lib:` key without a library on this machine has no copy: the review does not start without it."""
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds `web:knots` and `lib:book`.")
+    code, printed = review(desk, capsys)
+    assert code != 0
+    assert "lib:book" in printed
+
+
+def test_only_minor_findings_are_limited(desk, capsys):
+    """R12.20: the prompt asks for every blocking and major finding and limits only the minor ones."""
+    assert review(desk, capsys)[0] == 0
+    prompt = desk.steps()[0]["prompt"]
+    assert "every blocking and major finding" in prompt
+    assert "at most ten minor ones" in prompt
+    assert "`partial` is only when" in prompt
+    assert "leaves out an edge condition is `supports` with a minor finding" in desk.steps()[1]["prompt"]
 
 
 def test_second_wrong_form_leaves_no_run(desk, capsys):

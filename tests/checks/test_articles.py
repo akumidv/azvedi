@@ -99,6 +99,7 @@ def test_declared_prerequisite_must_be_linked(project):
 def test_computed_claim_names_its_run(project, claim, execution, expected):
     run_block = f'\n[[execution]]\nid = "run"\ncommand = "python x.py"\n{execution}\n' if execution else ""
     project.edit(BRIEF, 'planned_evidence = "E1"', claim)
+    project.edit(BRIEF, 'kind = "definition"', 'kind = "computed"')  # the kind that allows E5
     project.edit(BRIEF, 'section = "explanation"\n', f'section = "explanation"\n{run_block}')
     found = errors(project)
     assert len(found) == (1 if expected else 0)
@@ -148,8 +149,50 @@ def test_claims_without_sources_are_one_note(project):
 
 def test_e4_claims_need_no_sources(project):
     project.edit(BRIEF, 'planned_evidence = "E1"', 'planned_evidence = "E4"')
+    project.edit(BRIEF, 'kind = "definition"', 'kind = "computed"')  # the kind that allows E4
     found = run.run(project.root, study.load(project.root / "study.toml")).findings
     assert not [finding for finding in found if finding.is_note]
+
+
+def test_planned_evidence_must_fit_the_kind(project):
+    """R29.11: a required claim's planned evidence must fit its kind; E6, which the gate cannot accept yet,
+    gets a note."""
+    project.edit(BRIEF, 'kind = "definition"', 'kind = "inference"')
+    project.edit(BRIEF, 'planned_evidence = "E1"', 'planned_evidence = "E5"')
+    project.edit(
+        BRIEF,
+        'section = "explanation"\n```',
+        'section = "explanation"\nexecution = "run"\n\n[[execution]]\nid = "run"\ncommand = "python x.py"\n'
+        'expect = [{ label = "x =", value = 1.0 }]\n```',
+    )
+    assert errors(project) == [
+        "ERROR units/bowline/brief.md: claim 'holds' of kind 'inference' is planned at E5, "
+        "which the kind does not allow: E1, E2, E3, E4"
+    ]
+    project.edit(BRIEF, 'planned_evidence = "E5"', 'planned_evidence = "E6"')
+    project.edit(BRIEF, 'kind = "inference"', 'kind = "definition"')  # the kind that allows E6
+    notes = [
+        str(finding)
+        for finding in run.run(project.root, study.load(project.root / "study.toml")).findings
+        if finding.is_note and "cannot accept" in finding.message
+    ]
+    assert notes == ["note  units/bowline/brief.md: claim 'holds' is planned at E6, which the gate cannot accept yet"]
+
+
+def test_missing_copies_are_one_note(project):
+    """R29.12: one note per unit names the cited keys with no local copy, in a claim or not; without a library
+    on this machine `lib:` keys are left out."""
+    project.edit(ARTICLE, "tie a bowline.", "tie a bowline; see `web:knots.example/guide` and `lib:book`.")
+    environ = {"XDG_CONFIG_HOME": str(project.root / "nowhere")}  # no library on this machine
+    notes = [
+        str(finding)
+        for finding in run.run(project.root, study.load(project.root / "study.toml"), environ=environ).findings
+        if "local copies" in str(finding)
+    ]
+    assert notes == [
+        "note  units/bowline/README.md: a review will ask for local copies of web:knots.example/guide: "
+        "sources/manifest.json has none"
+    ]
 
 
 def test_fewer_expected_numbers_than_e5_claims_is_a_note(project):

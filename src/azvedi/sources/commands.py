@@ -46,7 +46,9 @@ def add_parser(commands: argparse._SubParsersAction) -> None:
     added = add("add", _add, "copy a file beside the manifest and add its row")
     added.add_argument("key", metavar="KEY", help="a source key as the articles write it")
     added.add_argument("file", type=Path, metavar="FILE", help="the copy to register; it is copied, never moved")
-    added.add_argument("--via", choices=("browser", "user", "excerpt"), default="user", help="how the copy arrived")
+    added.add_argument(
+        "--via", choices=("browser", "download", "user", "excerpt"), default="user", help="how the copy arrived"
+    )
     added.add_argument("--url", help="the address of the source; built from the key without it")
     added.add_argument("--partial", help="what a fragment holds; an excerpt needs it")
     added.add_argument("--replace", action="store_true", help="replace the row of a key that already has one")

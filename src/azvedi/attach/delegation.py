@@ -14,8 +14,8 @@ from pathlib import Path, PurePosixPath
 from azvedi.attach import paths
 from azvedi.contract import study, units
 
-PER_CALL = 3  # lines of one unit file the main session may change itself
-SINCE_DELEGATION = 12  # lines of all unit files since the last delegation
+PER_CALL = 10  # lines of one unit file the main session may change itself
+SINCE_DELEGATION = 30  # lines of all unit files since the last delegation
 READ_CAP = 100 * 1024  # bytes of one text read counted
 MEDIA_BYTES = 8 * 1024  # one image or one PDF page
 GREP_BYTES = 1024  # one grep or glob
@@ -79,8 +79,8 @@ def session_text(contract: study.Contract) -> str:
         + author
         + ") writes units, their code and charts; you keep the outcome and structure of a unit, the briefs, accepting "
         "work, deciding on findings and the questions to the learner. Hand over reading and writing; an edit of up to "
-        "3 lines and one short lookup you may do yourself. Decide who does a step before starting it, write a "
-        "self-contained brief naming the model or agent, and take back a short report."
+        f"{PER_CALL} lines and one short lookup you may do yourself. Decide who does a step before starting it, "
+        "write a self-contained brief naming the model or agent, and take back a short report."
     )
     return text[:1200]
 

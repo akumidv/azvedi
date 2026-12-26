@@ -375,3 +375,69 @@ def test_section_requires_all_children(reviewed, capsys):
     assert "children 0/1" in status(reviewed, capsys)
     stamp(reviewed, capsys)
     assert status(reviewed, capsys).startswith("verified ")
+
+
+def late_chain(desk, capsys, place: str = "README.md:3") -> None:
+    """Runs 1 to 4 of one unit: three change rounds, and a major, not blocking finding in the last one."""
+    assert review(desk, capsys)[0] == 0
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    assert change(desk, capsys, hunk=[{"id": "H1", "outcome": "accepted"}])[0] == 0
+    desk.edit("units/bowline/README.md", "Tie it.", "Tie it around the post.")
+    assert change(desk, capsys, hunk=[{"id": "H1", "outcome": "accepted"}])[0] == 0
+    desk.edit("units/bowline/README.md", "A line takes 2.5.", "A line takes 2.5 kg.")
+    finding = {"id": "f1", "severity": "major", "blocking": False, "place": place, "text": "wrong"}
+    assert change(desk, capsys, hunk=[{"id": "H1", "outcome": "accepted"}], finding=[finding])[0] == 0
+
+
+def defer(desk, run: str, reason: str, finding: str = "f1") -> None:
+    """The triage decision on a finding, appended to the run's result."""
+    result = desk.root / f".azvedi/reviews/{run}/result.toml"
+    result.write_text(
+        result.read_text(encoding="utf-8")
+        + f'\n[[disposition]]\nfinding = "{finding}"\ndecision = "deferred"\nreason = "{reason}"\nby = "verifier"\n',
+        encoding="utf-8",
+    )
+
+
+def test_late_major_finding_may_be_deferred(desk, capsys):
+    """R6.23: from the last round on, a major, not blocking finding deferred with a reason passes and is kept,
+    when the line it names stood in the text an earlier run reviewed."""
+    late_chain(desk, capsys)
+    defer(desk, "bowline-4", "an edge case; it is recorded")
+    code, printed = stamp(desk, capsys, "bowline-4")
+    assert code == 0, printed
+    written = records.load_review(desk.root / "units/bowline/README.toml")
+    assert [row.id for row in written.deferred] == ["f1"]
+
+
+def test_deferred_major_needs_a_reason(desk, capsys):
+    """R6.23: a deferred major finding without a reason is refused, naming the finding and what is missing."""
+    late_chain(desk, capsys)
+    defer(desk, "bowline-4", " ")
+    code, printed = stamp(desk, capsys, "bowline-4")
+    assert code == 1 and "without a reason" in printed and "'f1'" in printed
+
+
+def test_deferred_major_needs_the_last_round(desk, capsys):
+    """R6.23: a finding made in an earlier round cannot be deferred; a decision on its P-id obeys the same rule."""
+    finding = {"id": "f1", "severity": "major", "blocking": False, "place": "README.md:3", "text": "wrong"}
+    desk.answers("I loop it.", answer_with(finding=[finding]))
+    assert review(desk, capsys)[0] == 0  # bowline-1, full, round 0
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    assert change(desk, capsys, hunk=[{"id": "H1", "outcome": "accepted"}])[0] == 0
+    desk.edit("units/bowline/README.md", "Tie it.", "Tie it around the post.")
+    assert change(desk, capsys, hunk=[{"id": "H1", "outcome": "accepted"}])[0] == 0
+    desk.edit("units/bowline/README.md", "A line takes 2.5.", "A line takes 2.5 kg.")
+    assert change(desk, capsys, hunk=[{"id": "H1", "outcome": "accepted"}])[0] == 0
+    defer(desk, "bowline-4", "an edge case", finding="P1")  # a decision on the P-id, not on the run that made it
+    code, printed = stamp(desk, capsys, "bowline-4")
+    assert code == 1 and "before the last round" in printed and "'f1'" in printed
+
+
+def test_deferred_major_on_new_text_is_refused(desk, capsys):
+    """R6.23: a deferred major finding about text no earlier run read is refused: a finding about changed
+    text is fixed. The place names the line of the run's snapshot, where the changed line stands."""
+    late_chain(desk, capsys, place="README.md:13")
+    defer(desk, "bowline-4", "an edge case")
+    code, printed = stamp(desk, capsys, "bowline-4")
+    assert code == 1 and "on new text" in printed and "'f1'" in printed

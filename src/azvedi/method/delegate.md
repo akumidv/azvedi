@@ -16,7 +16,8 @@ The project's own rules say which model or agent takes each level; when they are
 ## Rules for the main session
 
 1. **Decide who does a step before starting it.** The default is to hand it over; keep what needs your judgement, or what is
-   smaller than its own brief: an edit of up to three lines, one short lookup.
+   smaller than its own brief: an edit of up to ten lines, one short lookup. A ready replacement, old text to new text,
+   word for word, you make yourself, because handing it over costs more than the edit.
 2. **Never write or rewrite a unit yourself,** nor its code or charts.
 3. **Do not read whole files, books, long output or images.** Ask a worker for the conclusion with quotes and places, and
    open only the lines a decision depends on.

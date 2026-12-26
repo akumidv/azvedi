@@ -21,7 +21,7 @@ REVIEW = "units/bowline/README.toml"
 FINDINGS = (
     '\n[[finding]]\nid = "f-rej"\nseverity = "major"\nblocking = false\nplace = "README.md:3"\ntext = "wrong"\n'
     '\n[[disposition]]\nfinding = "f-rej"\ndecision = "rejected"\nreason = "it is right"\nby = "verifier"\n'
-    '\n[[finding]]\nid = "f-def"\nseverity = "major"\nblocking = false\nplace = "README.md:5"\ntext = "later"\n'
+    '\n[[finding]]\nid = "f-def"\nseverity = "minor"\nblocking = false\nplace = "README.md:5"\ntext = "later"\n'
     '\n[[disposition]]\nfinding = "f-def"\ndecision = "deferred"\nreason = "next round"\nby = "verifier"\n'
     '\n[[finding]]\nid = "f-min"\nseverity = "minor"\nblocking = false\nplace = "README.md:7"\ntext = "small"\n'
 )
@@ -187,7 +187,7 @@ def test_obsolete_remark_is_dropped(desk, capsys):
         result.read_text(encoding="utf-8")
         + '\n[[finding]]\nid = "f1"\nseverity = "major"\nblocking = false\nplace = "README.md:3"\ntext = "wrong"\n'
         + '\n[[disposition]]\nfinding = "f1"\ndecision = "rejected"\nreason = "it is right"\nby = "verifier"\n'
-        + '\n[[finding]]\nid = "f2"\nseverity = "major"\nblocking = false\nplace = "README.md:5"\ntext = "later"\n'
+        + '\n[[finding]]\nid = "f2"\nseverity = "minor"\nblocking = false\nplace = "README.md:5"\ntext = "later"\n'
         + '\n[[disposition]]\nfinding = "f2"\ndecision = "deferred"\nreason = "next round"\nby = "verifier"\n',
         encoding="utf-8",
     )

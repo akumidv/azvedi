@@ -406,7 +406,8 @@ the author's own: a derivation, a calculation or an explanation. `check` fails a
 to, a list whose numbers are not 1, 2, 3 …, and a claim whose text does not refer to the `sources` its inventory
 entry names. The tool sees that a reference is there; whether the place supports the statement, and whether an
 unnumbered one was taken from somewhere, the reviewer judges. An older article without a numbered list gets one note until
-its next rework (D-CITE-OLD).
+its next rework (D-CITE-OLD). The title of an entry links the source's address; a copy on this machine is found by the key and never
+written into the article (D-LINK-WEB, D-LINK-LOCAL).
 
 **Escalation ladder when the original is unavailable.** Each accepted key claim records the rung it rests on.
 
@@ -955,7 +956,12 @@ and accepted the disposition of the four external reviews of v1.
 | D-CITE-FORM, D-CITE-OLD | a statement taken from a source carries `[number, place]`, checked against a numbered list; older articles at their next rework | [0002 D07](../adr/0002-evidence.md#d07) |
 | D-REVIEW-SEVERITY, D-REVIEW-LATE | major = misleads in what the article teaches; from the last round a late major finding on old text may be deferred | [0001 D10](../adr/0001-trust-loop.md#d10) |
 | D-PLAN-IN-TOML | the plan is `[plan]` of `README.toml`, `[review]` stays the tool's; replaces `brief.md` (not built yet) | [0001 D11](../adr/0001-trust-loop.md#d11) |
+| D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBACK | one table `[work]`: executors per kind of work, tried in order, the machine's file over the project's; access failures remembered; worker-level work may end at the session's own model, a review never does (not built yet) | [0006 D06](../adr/0006-token-economy.md#d06) |
+| D-RULES-COVERAGE | theses with probable sources from memory first, then checked and extended by the sources, the text last | [0005 D09](../adr/0005-packaging-attachment.md#d09) |
+| D-SRC-WATCH, D-SRC-DOWNLOAD | the agent sees the end of a site's check by the tab's title; an open file is saved without asking | [0002 D10](../adr/0002-evidence.md#d10) |
+| D-RULES-LAYERS, D-RULES-SELFCHECK, D-RULES-SEARCH, D-RULES-REST | rules split by reader; the method is not repeated in a project; where they differ the stricter rule wins; `[review].rules` for the reviewer (not built yet) | [0005 D09](../adr/0005-packaging-attachment.md#d09) |
 | D-SRC-WINDOW, D-SRC-LABEL, D-SRC-INDIRECT | unread sources: sought alone, then with the learner before writing; numbered and labelled; never the only support of a required claim | [0002 D08](../adr/0002-evidence.md#d08) |
+| D-LINK-WEB, D-LINK-LOCAL | an entry's title links the source's address; the link to a local copy is made by key where the article is shown (not built yet) | [0002 D09](../adr/0002-evidence.md#d09) |
 | D-REVIEW-MODES | `full`, `change`, `evidence`, `upgrade`, `editorial`, `pre-check`; tool-computed impact set; snapshots | [0001 D06](../adr/0001-trust-loop.md#d06) |
 | D-CHANGE-BASE | a change review starts from any reviewed text, stamped or not; the stamp rests on a chain of runs from a `full` or a stamped one | [0001 D04](../adr/0001-trust-loop.md#d04) |
 | D-ENGINE-ADAPTER | the driver runs a declared adapter process; capabilities from a closed set, shown or the run fails, absent ones fail closed; `azvedi engines` | [0001 D07](../adr/0001-trust-loop.md#d07) |

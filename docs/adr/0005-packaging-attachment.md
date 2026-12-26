@@ -156,3 +156,32 @@ Decision-ID: DEC-0005/D08 · Code: D-SKILL-MODEL (owner directive)
   `azvedi-review`; the others of design §14 come with their tools.
 - **Reconsider if:** a provider cannot follow a pointer out of its folder.
 - **Links:** design §14; spec [R36](../specs/azvedi.spec.md).
+
+<a id="d09"></a>
+### D09 — A project's rules are split by reader, and what the method says is not repeated
+
+Decision-ID: DEC-0005/D09 · Code: D-RULES-LAYERS, D-RULES-SELFCHECK, D-RULES-SEARCH, D-RULES-REST, D-RULES-COVERAGE
+
+- **Scope:** how the rules of the method and of a project reach each reader. Extends [D05](#d05).
+- **Premises:** `AGENTS.md` of the reference is 67 KB and repeats much of the method; every helper loads all of it, while the reviewer gets none of
+  it. Codex loads only the first 32 KB, by the reference's report, and its quality and depth rules stand after that point.
+- **Choice:** (a) in steps. First a table "project section → method section": repeats, differs, missing in the method, project only; the owner
+  decides each difference, and nothing is removed silently. Then repeats become links. The layers: everyone (prohibitions,
+  confidentiality, language, a map of what to read for which work), the main session, the author, the worker, the reviewer. Separately and earlier:
+  `[review].rules` lists the project's rule files that a review puts into the reviewer's copy.
+  The differences decided so far. D-RULES-SELFCHECK (a): where an article is itself a task or a case, its self-check may point to the
+  tests or the oral case instead of a task with `solution.md`; the method allows it. D-RULES-SEARCH (a): the worker level looks for sources
+  and quotes them and returns everything it found; the main session judges support. D-RULES-REST (a): the stricter rule wins. From the
+  method: proof that a mirror is the same text, `check --run`, a new worker after a rejection, a decision on
+  every finding, a translation as a work of its own, a declared run for each computed number. Kept as the project's additions: the
+  understanding questions, the format of a term, the depth of its explanation, basics explained in place. (Consent to each download was
+  dropped by [0002 D10](0002-evidence.md#d10).)
+  D-RULES-COVERAGE (a): an article starts from theses written from memory, each with the source that probably holds it; then the sources are
+  opened, the theses corrected and extended and examples chosen; the text comes last. Starting from the sources was rejected, because
+  the topic narrows to what was found; so was a full draft from memory, because the text is written twice and an unchecked
+  phrase slips through. A source named from memory is a lead, not a citation. To be reconsidered if articles come out poorer.
+- **Alternatives rejected:** only moving the important sections into the first 32 KB — the repeats and the cost at every start stay.
+- **Consequences:** a general rule that only the project has moves into the method. The rules of the reference's old review tool stay
+  while the tool is in use, and links to moved headings are checked by the project's own scripts.
+- **Reconsider if:** articles written under the split rules break project rules more often than before.
+- **Links:** design §14; spec [R19, R36](../specs/azvedi.spec.md).

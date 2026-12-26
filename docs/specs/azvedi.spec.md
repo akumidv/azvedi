@@ -426,7 +426,7 @@ accept a `pre-check` run or a run inside the author's context.
 - **R12.10 — Review copy.** GIVEN a unit with a prior report, scratch notes and cached source copies in the consumer
   tree · WHEN the review copy is built · THEN it holds only the current covered files, including uncommitted edits, and
   the pack. Test: `unit tests/review/test_driver.py::test_review_copy_contents`.
-- **R12.11 — A failed engine is not replaced.** GIVEN two engines able to review and the chosen one failing, whether named
+- **R12.11 — A failed engine is not replaced** (until `[work]` is built, ADR 0006 D06)**.** GIVEN two engines able to review and the chosen one failing, whether named
   with `--engine` or chosen by the driver · WHEN `review` runs · THEN it stops with the engine's reason, the other engine
   is not started, and no run, report or change of the unit is written. Test:
   `unit tests/review/test_driver.py::test_failed_engine_is_not_replaced`.
@@ -449,7 +449,8 @@ accept a `pre-check` run or a run inside the author's context.
 - **R12.20 — No limit on serious findings.** GIVEN the review method · WHEN a prompt is built · THEN it asks for every blocking and major
   finding and limits only the minor ones. Test: `unit tests/review/test_driver.py::test_only_minor_findings_are_limited`.
 - **R12.21 — A refusal has its finding.** GIVEN an answer with `inventory_complete` or `coverage_confirmed` false, or a row `partial` or
-  `contradicts`, and no major or blocking finding · WHEN it is read · THEN the reviewer is asked once more, and told which answer lacks its finding.
+  `contradicts`, and no major or blocking finding · WHEN it is read · THEN the reviewer is asked once more, and told which answer lacks its finding;
+  when that answer does not fit or the engine fails, the first one stands.
   Test: `unit tests/review/test_driver.py::test_refusal_without_a_finding_is_asked_again`.
 - **R12.18 — Size and spend.** GIVEN a review · WHEN it runs · THEN before the first model call it prints the engine, the
   model, the effort and the size of the review copy, and at the end the input, cached and output tokens, marked as
@@ -910,7 +911,7 @@ refuse an outcome-required row whose `access` is below the D-CARDS minimum for i
   requested · THEN it is refused before any model call. Test:
   `unit tests/review/test_pack.py::test_change_of_unchanged_text_refused` · A17.5.
 - **R24.16 — Self-check solved again only when touched.** GIVEN a unit with an answer file and a change that touches neither the answer
-  files, nor the self-check part, nor a claim marked in that part · WHEN a `change` review runs · THEN no attempt is asked for, the run records
+  files, nor the self-check part, nor a claim marked in that part (a part that is not found counts as touched) · WHEN a `change` review runs · THEN no attempt is asked for, the run records
   why, the answer is in the copy from the start, and `stamp` accepts the run. Test: `unit tests/review/test_pack.py::test_untouched_self_check_is_not_solved_again`.
 - **R24.17 — Sources of the affected claims.** GIVEN a change that reaches one of two claims with different sources · WHEN a `change` pack is
   built · THEN it holds the copies for the impact set and the changed places, the index names the others as not given, and an evidence row
@@ -1115,8 +1116,8 @@ from a sources-checked row, whose rows reference `claim_id`.
 - **R29.11 — Evidence that cannot be accepted.** GIVEN a required claim of kind `inference` planned at E5 · WHEN `check` runs · THEN it fails naming the
   claim, its kind and the evidence that kind allows; one planned at E6, which the gate does not accept yet, gets a note. Test:
   `unit tests/checks/test_articles.py::test_planned_evidence_must_fit_the_kind`.
-- **R29.12 — Copies a review will ask for.** GIVEN a unit with a skeleton that cites a source without a local copy · WHEN `check` runs · THEN one
-  note per unit names the keys. Test: `unit tests/checks/test_articles.py::test_missing_copies_are_one_note`.
+- **R29.12 — Copies a review will ask for.** GIVEN a unit with a skeleton whose article cites a source, in a claim or not, without a local copy · WHEN `check`
+  runs · THEN one note per unit names the keys; `lib:` keys are left out on a machine without a library. Test: `unit tests/checks/test_articles.py::test_missing_copies_are_one_note`.
 
 ### R30 — A review run is a driver record plus a validated result · ADDED (D-REVIEW-RECORD) · A17.5
 
@@ -1499,6 +1500,24 @@ a review SHALL not ask for copies of labelled sources and SHALL tell the reviewe
 - **R43.6 — Window of the project.** GIVEN `[sources].browser` · WHEN the contract is parsed · THEN it carries the name, and an empty one by
   default; `sources todo` ends with the name when a source needs the learner.
 
+### R44 — From an entry to the source · ADDED (D-LINK-WEB, D-LINK-LOCAL) · A17.21
+
+`check` SHALL note the entries of a numbered list without a link to an address. azvedi SHALL find a local copy by its key and SHALL never
+ask for a path to it in an article.
+
+- **R44.1 — Entry without a link.** GIVEN a numbered list with one entry linked as `[Title](https://…)`, one with `<https://…>`, one with a `doi:`
+  key and no link and one with a `lib:` key and no link · WHEN `check` runs · THEN one note names the last two, with the address built from the
+  `doi:` key; for `lib:` and `wiki:` no address is invented. Test:
+  `unit tests/checks/test_citations.py::test_entries_without_a_link_are_one_note`.
+- **R44.2 — Open a copy.** GIVEN a key with a registered copy, or a library book with a file here · WHEN `sources open KEY` runs · THEN it prints the
+  file's `file://` address and asks the system to open it; with `--print` it only prints. Test:
+  `unit tests/sources/test_sources.py::test_open_prints_and_opens_the_copy`.
+- **R44.3 — No copy here.** GIVEN a key without a copy · WHEN `sources open KEY` runs · THEN it opens nothing, prints the address when the key gives
+  one and exits non-zero. Test: `unit tests/sources/test_sources.py::test_open_without_a_copy_names_the_address`.
+- **R44.4 — List for a reader.** GIVEN a unit with a numbered list · WHEN `sources links UNIT --json` runs · THEN each entry has its number, key,
+  title, address and the copy's path or null, and a copy that differs from its record gives null and a reason. Test:
+  `unit tests/sources/test_sources.py::test_links_list_the_entries_of_a_unit`.
+
 | Athlos | Requirements |
 |---|---|
 | A17.1 reference baseline and golden fixtures | R21.1 |
@@ -1520,7 +1539,7 @@ a review SHALL not ask for copies of labelled sources and SHALL tell the reviewe
 | A17.17 outline packs and two-pass merge, basis-mapping coverage and outline acceptance | R26.1–R26.5, R27.2–R27.10, R27.12–R27.14, R28.5–R28.10 |
 | A17.18 change, evidence, editorial and upgrade modes, snapshots and impact set, budgets with reservation and escalation | R6.14, R7.6, R24.7, R24.8, R25.1–R25.3, R25.5, R25.7–R25.9 |
 | A17.20 local library: catalogue, places, update, duplicates, folder hints, full text, `lib:` keys | R34, R37 |
-| A17.21 sources gathered with the learner | R38, R43 |
+| A17.21 sources gathered with the learner | R38, R43, R44 |
 | A17.22 delegation: method text and the hook | R40 |
 
 Split requirements keep their header on the earlier step and tag each scenario: R6 and R7 (A17.3 gate and restamps;

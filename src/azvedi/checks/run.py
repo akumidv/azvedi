@@ -89,7 +89,7 @@ def run(
     scope = articles.Scope(root, known, contract.aliases)
     tally = Tally(say=say)
     for unit in chosen:
-        findings += _unit_findings(contract, unit, scope, tally)
+        findings += _unit_findings(contract, unit, scope, tally, os.environ if environ is None else environ)
     legacy = [unit for unit in chosen if unit.kind == "unit" and not unit.brief.is_file()]
     if contract.legacy_units:
         listed = _legacy_units(root, contract)
@@ -114,7 +114,11 @@ def _legacy_units(root: Path, contract: study.Contract) -> set[str]:
 
 
 def _unit_findings(
-    contract: study.Contract, unit: units.Unit, scope: articles.Scope, tally: Tally
+    contract: study.Contract,
+    unit: units.Unit,
+    scope: articles.Scope,
+    tally: Tally,
+    environ: Mapping[str, str],
 ) -> Iterator[Finding]:
     root = scope.root
     text = unit.article.read_text(encoding="utf-8")
@@ -142,6 +146,8 @@ def _unit_findings(
                 tally.counts["claims"] += len(plan.claims)
                 tally.counts["declared"] += len(plan.executions)
                 yield from articles.brief(unit, plan, text, scope)
+                yield from articles.evidence(plan, brief_file)
+                yield from articles.copies(text, file, root, contract, environ)
                 yield from citations.findings(unit, plan, text, contract, scope.root)
                 if tally.say is not None:
                     yield from executions.run_all(root, unit, plan, tally.say, tally.counts)

@@ -39,7 +39,7 @@ def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> unit
     plan = skeleton.load(unit.brief) if unit.brief.is_file() else None
     answers = [path for path, _ in files if units.matches(path, contract.answers(unit.kind))]
     built = chain.build(root, contract, unit, folder)
-    reasons = gate.refusals(built, plan, answers, current)
+    reasons = gate.refusals(built, plan, answers, current, gate.World(unit, root, contract))
     if built.runs and built.runs[0].run.basis != rests_on.id:
         reasons.append("(2) the digest settings in the contract changed since the review")
     if built.stamp is not None and built.stamp.basis.id != rests_on.id:

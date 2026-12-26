@@ -72,6 +72,17 @@ def findings(
             )
 
 
+def referenced(text: str, contract: study.Contract, chunks: Sequence[str]) -> set[str]:
+    """The source keys of the numbered entries the `[N]` references written in `chunks` point at."""
+    entries = {entry.number: entry for entry in _entries(text, contract)}
+    keys: set[str] = set()
+    for chunk in chunks:
+        for match in _REFERENCE.finditer(chunk):
+            if (entry := entries.get(int(match["number"]))) is not None:
+                keys.update(entry.keys)
+    return keys
+
+
 def _uncounted(file: str, text: str, contract: study.Contract) -> Iterator[Finding]:
     """No entry anywhere: one note when the article cites keys, so the reader knows why nothing was checked."""
     cited = {key for _, key in library.citations(text)}

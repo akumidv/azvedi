@@ -16,8 +16,10 @@ import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from azvedi.checks import citations
 from azvedi.contract import markers, schema, skeleton, study, units
 from azvedi.review import records
+from azvedi.sources import grammar
 from azvedi.status import canonical, digest
 
 _CLAIM = re.compile(r"<!--\s*azvedi:claim\s+(.*?)\s*-->")
@@ -242,6 +244,84 @@ def _closure(claims: set[str], plan: skeleton.Skeleton) -> set[str]:
                 out.add(child)
                 queue.append(child)
     return out
+
+
+def self_check_parts(article: Side, contract: study.Contract) -> tuple[set[str], set[str]]:
+    """The headings of the article's self-check part and the claim ids marked in that part."""
+    headings: set[str] = set()
+    claims: set[str] = set()
+    prose = {number for number, _ in markers.prose_lines(article.text)}
+    lines = article.lines
+    for part in markers.parts(article.text, contract.markers):
+        if part.marker != "self-check" or part.line > len(lines):
+            continue
+        end = min(part.line + len(part.text.split("\n")) - 1, len(lines))
+        for number in range(part.line, end + 1):
+            if number not in prose:
+                continue
+            line = lines[number - 1]
+            if hit := markers.HEADING.match(line):
+                headings.add(hit[2].strip())
+            claims.update(_CLAIM.findall(line))
+    return headings, claims
+
+
+def self_check_untouched(
+    hunks: Sequence[records.Hunk],
+    impact_claims: Sequence[str],
+    answers: Sequence[str],
+    headings: set[str],
+    claims: set[str],
+) -> bool:
+    """R24.16: whether the change touches neither an answer file, the self-check part, nor a claim marked in it.
+
+    Without a self-check part to look at (its heading is gone or renamed) nothing shows that it is untouched.
+    """
+    if not headings or set(impact_claims) & claims:
+        return False
+    return not any(hunk.file in answers or hunk.section in headings for hunk in hunks)
+
+
+def served_keys(
+    scope: Scope, hunks: Sequence[records.Hunk], impact: Impact, now: Mapping[str, Side]
+) -> tuple[str, ...]:
+    """The source keys a change pack serves (R24.17); empty when the pack serves all of them.
+
+    The sources of the impact claims, or for a claim without them the keys its evidence used in the chain; every
+    key cited in a changed hunk or an impacted section; and, with a numbered list, the entries the changed text
+    refers to. A required claim of the impact set with no known key at all takes the whole set with it.
+    """
+    plan = scope.plan
+    if plan is None:
+        return ()
+    keys: set[str] = set()
+    for claim in plan.claims:
+        if claim.id not in impact.claims:
+            continue
+        if claim.sources:
+            keys.update(claim.sources)
+        else:
+            keys.update(scope.base_keys.get(claim.id, set()))
+        if claim.outcome_required and not (claim.sources or scope.base_keys.get(claim.id)):
+            return ()  # a required claim must never lose its source
+    article = now.get(scope.article, Side())
+    chunks = [hunk.old for hunk in hunks]
+    chunks += [hunk.new for hunk in hunks]
+    chunks += [_impacted(article, scope.article, impact.sections)]
+    for chunk in chunks:
+        keys.update(grammar.BACKTICK.findall(chunk))
+    if not article.binary:
+        keys.update(citations.referenced(article.text, scope.contract, chunks))
+    return tuple(keys)
+
+
+def _impacted(article: Side, name: str, sections: Sequence[str]) -> str:
+    """The article's text under the headings of the impact set."""
+    if article.binary:
+        return ""
+    wanted = set(sections)
+    titles = _titles(name, article.lines)
+    return "\n".join(line for line, title in zip(article.lines, titles, strict=True) if title in wanted)
 
 
 def changes_text(

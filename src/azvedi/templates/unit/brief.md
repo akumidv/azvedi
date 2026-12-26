@@ -25,3 +25,8 @@ exclusions = []
 # command = "uv run python theme/questions/01_section/02_unit/module.py"
 # expect = [{ label = "total =", value = 6.09, tolerance = 0.01 }]
 ```
+
+## Theses
+
+<!-- From memory, before looking at sources: one line for each point the topic should cover, with its probable source.
+After checking: a claim id or section, left out and why, or not verified. -->

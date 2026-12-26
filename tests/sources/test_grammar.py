@@ -33,13 +33,12 @@ def test_unknown_schemes_and_fences_give_nothing(project, capsys):
 
 
 def test_one_grammar_shared():
-    """checks, review, library and sources cite keys through the one grammar object."""
+    """checks, library and sources (which review asks) cite keys through the one grammar object."""
     from azvedi.checks import library_keys
     from azvedi.library import keys, update
-    from azvedi.review import driver
     from azvedi.sources import commands
 
-    for module in (library_keys, keys, update, driver, commands, library):
+    for module in (library_keys, keys, update, commands, library):
         assert module.grammar is grammar
 
 

@@ -68,6 +68,8 @@ def test_add_via_and_partial(project, capsys):
     [row] = rows_of(project)
     assert row["via"] == "browser"
     assert row["partial"] == "the table on p. 3"
+    assert run(project, "add", "web:b", str(book(project, "whole", b"whole")), "--via", "download") == 0
+    assert [row["via"] for row in rows_of(project)] == ["browser", "download"]
 
 
 def test_add_refusals(project, capsys):

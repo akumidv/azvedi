@@ -9,29 +9,31 @@ them is refused.
 
 from __future__ import annotations
 
+import dataclasses
 import fnmatch
 from collections.abc import Iterator, Mapping, Sequence
+from pathlib import Path
 
-from azvedi.contract import skeleton
-from azvedi.review import chain, records, rerun
+from azvedi.contract import skeleton, study, units
+from azvedi.review import chain, changes, records, rerun
+from azvedi.status import derived
 
 STAMPING_MODES = ("full", "change", "upgrade")
-_SOURCED = ("E1", "E2", "E3")
-ALLOWED: Mapping[str, tuple[str, ...]] = {
-    "definition": (*_SOURCED, "E6"),
-    "formula": (*_SOURCED, "E4"),
-    "computed": ("E4", "E5"),
-    "third-party-number": (*_SOURCED, "E5"),
-    "product-behaviour": _SOURCED,
-    "practice": (*_SOURCED, "E6"),
-    "comparison": _SOURCED,
-    "historical": _SOURCED,
-    "inference": (*_SOURCED, "E4"),
-}
 _LOWEST = {"cross-family": 1, "same-family-clean": 0}  # the lowest independence of the chain is the weakest kind
 
 
-def refusals(built: chain.Chain, plan: skeleton.Skeleton | None, answers: Sequence[str], current: str) -> list[str]:
+@dataclasses.dataclass(frozen=True)
+class World:
+    """The unit, the project root and the contract a chain is judged in; the run folders live under `root`."""
+
+    unit: units.Unit
+    root: Path
+    contract: study.Contract
+
+
+def refusals(
+    built: chain.Chain, plan: skeleton.Skeleton | None, answers: Sequence[str], current: str, world: World
+) -> list[str]:
     """List every condition the chain does not meet; an empty list lets the stamp through.
 
     `plan` is None for a section or theme, `answers` are the unit's answer files, `current` is the reviewed digest now.
@@ -41,12 +43,12 @@ def refusals(built: chain.Chain, plan: skeleton.Skeleton | None, answers: Sequen
     out: list[str] = []
     for index, entry in enumerate(built.runs):
         out += _run(entry.run, current, last=index == 0)
-        out += _answers(entry.run, answers, last=index == 0)
+        out += _answers(entry, answers, last=index == 0, world=world)
         if entry.run.mode == "change":
             out += _change(entry.run, entry.result)
     if plan is not None:
         out += _claims(built, plan)
-    out += _findings(built)
+    out += _findings(built, world)
     return out
 
 
@@ -94,13 +96,36 @@ def _run(run: records.Run, current: str, *, last: bool) -> Iterator[str]:
         yield f"(4) `azvedi check` failed at the reviewed text: {details}"
 
 
-def _answers(run: records.Run, answers: Sequence[str], *, last: bool) -> Iterator[str]:
-    for path in run.copied:
+def _answers(entry: chain.ChainRun, answers: Sequence[str], *, last: bool, world: World) -> Iterator[str]:
+    for path in entry.run.copied:
         if any(fnmatch.fnmatchcase(path, answer) for answer in answers):
             yield f"(9) the answer file {path} was in the review copy"
     # The driver asks for an attempt whenever the unit has an answer file: an earlier run without one had none to hide.
-    if last and answers and not run.has_attempt_before_reveal:
+    if last and answers and not entry.run.has_attempt_before_reveal and not _skipped(entry, answers, world):
         yield "(9) no attempt of the reviewer at the self-check is recorded before the answer was shown"
+
+
+def _skipped(entry: chain.ChainRun, answers: Sequence[str], world: World) -> bool:
+    """R24.16: the run says the self-check was not solved again, and its recorded hunks and impact claims show why.
+
+    The flag alone is trusted for nothing: the rule is computed again from the run's own record and snapshot.
+    """
+    run = entry.run
+    if run.mode != "change" or run.solved_again:
+        return False
+    sides = _snapshot_of(entry.folder)
+    if sides is None or world.unit.article.name not in sides:
+        return False
+    headings, claims = changes.self_check_parts(sides[world.unit.article.name], world.contract)
+    return changes.self_check_untouched(run.hunks, run.impact_claims, answers, headings, claims)
+
+
+def _snapshot_of(folder: Path) -> Mapping[str, changes.Side] | None:
+    """The snapshot a run folder holds; None when it is gone or cannot be read."""
+    try:
+        return changes.sides_of_snapshot((folder / records.SNAPSHOT).read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def _change(run: records.Run, result: records.Result) -> Iterator[str]:
@@ -165,11 +190,15 @@ def _row_refusal(row: records.SourceRow, claim: skeleton.Claim, run: records.Run
     """Return why the row does not count, or an empty string when it does; `run` is None for a row of the stamp."""
     if row.outcome != "supports":
         return f"{row.id} is `{row.outcome}`"
-    if row.evidence not in ALLOWED[claim.kind]:
+    if row.evidence not in skeleton.ALLOWED[claim.kind]:
         return f"{row.evidence} is not enough for a claim of kind `{claim.kind}`"
     if row.evidence == "E6":
         return "agreement of several sources (E6) cannot be accepted yet"
-    if run and row.evidence in _SOURCED and run.spans.isdisjoint({(row.key, row.locator), (row.key, records.WHOLE)}):
+    if (
+        run
+        and row.evidence in skeleton.SOURCED
+        and run.spans.isdisjoint({(row.key, row.locator), (row.key, records.WHOLE)})
+    ):
         return f"the reviewer was never given {row.id}"
     return ""
 
@@ -189,7 +218,7 @@ def _rerun(run: records.Run, plan: skeleton.Skeleton, claim: skeleton.Claim) -> 
             yield f"(7) claim {claim.id!r}: {expected.label!r} is {got}, the article says {expected.value}"
 
 
-def _findings(built: chain.Chain) -> Iterator[str]:
+def _findings(built: chain.Chain, world: World) -> Iterator[str]:
     for index, entry in enumerate(built.runs):
         for finding in entry.result.findings:
             if chain.settled(built.runs, index, finding):
@@ -209,3 +238,93 @@ def _findings(built: chain.Chain) -> Iterator[str]:
                         f"(6) {finding.id!r} is marked fixed in run {entry.run.id}, but no later run of the chain "
                         "answers that it is resolved or obsolete"
                     )
+                elif disposition.decision == "deferred":
+                    yield from _deferred(built, world, entry, finding, disposition)
+
+
+def _deferred(
+    built: chain.Chain,
+    world: World,
+    entry: chain.ChainRun,
+    finding: records.ReviewFinding,
+    disposition: records.Disposition,
+) -> Iterator[str]:
+    """R6.23: a major, not blocking finding may wait only from the last round on, on old text, and with a reason."""
+    if not disposition.reason.strip():
+        yield f"(6) the major finding {finding.id!r} is deferred without a reason: give the reason it stands on"
+    made = entry.run.id
+    round_number = _round_of(built, world, made)
+    if round_number < world.contract.max_rounds:
+        yield (
+            f"(6) the major finding {finding.id!r} of run {made} is deferred before the last round "
+            f"({round_number} of {world.contract.max_rounds}): fix it and review again"
+        )
+    if not _stood(built, world, entry, finding):
+        yield (
+            f"(6) the major finding {finding.id!r} is deferred on new text: the line {finding.place!r} of run "
+            f"{made} did not stand in the text an earlier run reviewed"
+        )
+
+
+def _round_of(built: chain.Chain, world: World, run_id: str) -> int:
+    """The round a run was made in: the unit's runs after the one the `[review]` table names, before this one."""
+    unit_id = built.runs[0].run.unit
+    current = chain.slug(unit_id)
+    named = built.stamp.run if built.stamp is not None else ""
+    target = chain.order(named, current) if named else None
+    bound = chain.order(run_id, current)
+    count = 0
+    for record in (world.root / world.contract.runs).glob(f"*/{records.RUN}"):
+        if chain.unit_of(record, world.contract) != unit_id:
+            continue
+        position = chain.order(record.parent.name, current)
+        if (target is None or position > target) and position < bound:
+            count += 1
+    return count
+
+
+def _stood(built: chain.Chain, world: World, entry: chain.ChainRun, finding: records.ReviewFinding) -> bool:
+    """Whether the lines the finding names stood in a snapshot an earlier run read, spaces collapsed."""
+    sides = _snapshot_of(entry.folder)
+    named = _named(sides, finding.place) if sides is not None else None
+    if not named:
+        return False  # the place names no line of the run's snapshot, or the lines are blank
+    name, _, _ = finding.place.rpartition(":")
+    for earlier in _earlier(built, world, entry):
+        text = earlier.get(name)
+        if text is None or text.binary:
+            continue
+        stood = {" ".join(line.split()) for line in text.lines}
+        if all(line in stood for line in named):
+            return True
+    return False
+
+
+def _named(sides: Mapping[str, changes.Side], place: str) -> list[str] | None:
+    """The lines `place` names in the snapshot, spaces collapsed; None when they cannot be read or are blank."""
+    name, _, span = place.rpartition(":")
+    start, _, end = span.partition("-")
+    article = sides.get(name)
+    if article is None or article.binary or not start.isdecimal() or (end and not end.isdecimal()):
+        return None
+    first = int(start)
+    last = int(end) if end else first
+    if first < 1 or last > len(article.lines):
+        return None
+    named = [" ".join(line.split()) for line in article.lines[first - 1 : last]]
+    return named if all(named) else None  # a blank line does not count
+
+
+def _earlier(built: chain.Chain, world: World, entry: chain.ChainRun) -> list[Mapping[str, changes.Side]]:
+    """The snapshots of every earlier run of the unit, and of the run the stamp accepted below the chain."""
+    unit_id = built.runs[0].run.unit
+    current = chain.slug(unit_id)
+    bound = chain.order(entry.run.id, current)
+    folders = {
+        record.parent
+        for record in (world.root / world.contract.runs).glob(f"*/{records.RUN}")
+        if chain.unit_of(record, world.contract) == unit_id and chain.order(record.parent.name, current) < bound
+    }
+    if built.stamp is not None:
+        folders.add(derived.run_folder(world.root, world.contract, built.stamp.run))
+    return [sides for folder in sorted(folders) if (sides := _snapshot_of(folder)) is not None]

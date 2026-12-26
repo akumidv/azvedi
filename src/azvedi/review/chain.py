@@ -186,6 +186,8 @@ class Start:
     hunks: tuple[records.Hunk, ...]
     impact: changes.Impact
     previous: tuple[records.PreviousRow, ...]
+    self_check: bool  # the reviewer solves the self-check again; R24.16 lets a change leave it alone
+    served: tuple[str, ...]  # the source keys the pack serves; empty means all of them (R24.17)
 
 
 def start(material: driver.Material) -> Start:
@@ -228,7 +230,11 @@ def start(material: driver.Material) -> Start:
         _base_keys(picked, below),
         unit.article.name,
     )
-    return Start(picked.id, picked.digest, hunks, changes.impact(text, now, scope), earlier(unit, below))
+    impact = changes.impact(text, now, scope)
+    headings, claims = changes.self_check_parts(now.get(unit.article.name, changes.Side()), contract)
+    self_check = not changes.self_check_untouched(hunks, impact.claims, material.answers, headings, claims)
+    served = changes.served_keys(scope, hunks, impact, now)
+    return Start(picked.id, picked.digest, hunks, impact, earlier(unit, below), self_check, served)
 
 
 def _pick(

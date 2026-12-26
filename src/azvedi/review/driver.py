@@ -17,9 +17,8 @@ from typing import Any
 import azvedi
 from azvedi.checks import run as checks
 from azvedi.contract import schema, skeleton, study, units
-from azvedi.library import keys as book_keys
 from azvedi.review import chain, changes, records, rerun, toml
-from azvedi.sources import grammar, library
+from azvedi.sources import library
 from azvedi.status import derived, digest
 
 ENGINE_TIMEOUT = 3600
@@ -56,10 +55,12 @@ End your reply with one JSON block of exactly this shape, and nothing after it:
 ```
 
 - `inventory_complete`: brief.md lists every claim the outcome rests on. `coverage_confirmed`: the article delivers it.
+  Each is false only together with a major or blocking finding that says what is missing.
 - `source`: at least one row for every claim of brief.md. `evidence`: E1 original, E2 identical copy, E3 excerpt,
   E4 derivation shown in the text, E5 code whose output is in `rerun/`; `key` and `locator` for E1 to E3 only.
-- `outcome`: `supports` only if you opened the place and it says what the article says, under the same conditions;
-  otherwise `partial`, `contradicts` or `not-opened`.
+- `outcome`: `supports` if you opened the place and it says what the article says for the main case; a source that
+  leaves out an edge condition is `supports` with a minor finding. `partial` only when the source does not support
+  the main case; otherwise `contradicts` or `not-opened`.
 - `severity`: `major` or `minor`; `blocking` true or false. Empty lists are allowed.
 """
 _REVIEW_CHANGE = """
@@ -103,6 +104,13 @@ End your reply with one JSON block of exactly this shape, and nothing after it:
 _RETRY = """The JSON block does not fit: {problem}
 
 Reply with the corrected JSON block only. Change the form, not your judgement."""
+_REFUSAL = """Your answer says {what}, but names no major or blocking finding for it.
+
+Reply with the corrected JSON block only: a finding that says what is missing, or the answer as it should stand."""
+_SKIPPED = """The self-check was not solved again: the change touches neither the answer files, the self-check
+part, nor a claim marked in it. The reference answer is in your folder from the start: {files}. A change that alters
+the answer of the self-check is a finding.
+"""
 
 
 @dataclasses.dataclass
@@ -217,8 +225,7 @@ def prepare(path: str, root: Path, contract: study.Contract, environ: Mapping[st
     if errors:
         raise ValueError("`azvedi check` fails, fix it first:\n" + "\n".join(errors))
     keys = library.cited(unit.article.read_text(encoding="utf-8"))
-    shelf = book_keys.shelf(environ) if any(grammar.is_lib(key) for key in keys) else None
-    copies = library.copies(keys, root, contract, shelf)
+    copies = library.found(keys, root, contract, environ)
     if missing := [key for key in keys if key not in copies]:
         raise ValueError(f"no local copy in {contract.sources.manifest} for: {', '.join(missing)}")
     rests_on = digest.basis(unit.kind, contract)
@@ -332,6 +339,7 @@ def review(
         raise ValueError(f"running the code changed the files of {material.unit.id}; review it again")
     snapshot = changes.snapshot(material.unit, material.files, digest.basis(material.unit.kind, contract))
     split = _split(material, plan)
+    served = _served(material, plan)
     _build_copy(material, outputs, work / "copy", plan, split)
     tell(_size_line(engine, work / "copy"))
     session = Session(engine, work)
@@ -342,7 +350,8 @@ def review(
     template = _REVIEW_CHANGE if mode == "change" else _REVIEW
     language = f"the language with code `{contract.language}`"
     attempt, answers = "", ""
-    if material.answers:
+    solve = plan is None or plan.self_check
+    if material.answers and solve:
         tell(f"{engine.name}: solving the self-check")
         attempt = session.ask(method + changes_method + _ATTEMPT.format(language=language))
         _copy_files(material, work / "copy", material.answers)
@@ -354,6 +363,13 @@ def review(
             )
         else:
             _write_remarks(material, work / "copy")
+    elif material.answers:  # a change run the self-check rule leaves untouched (R24.16)
+        _copy_files(material, work / "copy", material.answers)
+        answers = _SKIPPED.format(files=", ".join("unit/" + a for a in material.answers))
+        (work / "copy" / "changes-answers.md").write_text(
+            changes.changes_text(split[0], None, split[1], "Changed answer files and earlier findings"),
+            encoding="utf-8",
+        )
     tell(f"{engine.name}: reviewing")
     ask = template.format(answers=answers, language=language)
     result = _result(session, ask if session.id else method + changes_method + ask, mode, plan)
@@ -383,12 +399,12 @@ def review(
             "model": engine.model,
             **({"effort": engine.effort} if engine.effort else {}),
         },
-        **({"self_check": {"attempt": _hash(attempt), "revealed_after_attempt": True}} if material.answers else {}),
+        **({"self_check": _self_check_row(solve=solve, attempt=attempt)} if material.answers else {}),
         **({"base": {"run": plan.base_run, "digest": plan.base_digest}} if plan else {}),
         **({"hunk": [_hunk_row(hunk) for hunk in plan.hunks]} if plan else {}),
         **({"impact": {"sections": list(plan.impact.sections), "claims": list(plan.impact.claims)}} if plan else {}),
         **({"previous": [_previous_row(row) for row in plan.previous]} if plan else {}),
-        "span": [{"key": key, "locator": records.WHOLE, "sha256": c.sha256} for key, c in material.copies.items()],
+        "span": [{"key": key, "locator": records.WHOLE, "sha256": c.sha256} for key, c in served.items()],
         "rerun": [_rerun_row(output) for output in outputs],
         "call": session.calls,
     }
@@ -400,6 +416,23 @@ def review(
     (folder / "report.md").write_text(_report(record, result, attempt, plan), encoding="utf-8")
     tell(_spend_line(session.calls))
     return folder
+
+
+def _served(material: Material, plan: chain.Start | None) -> Mapping[str, library.Copy]:
+    """The copies the pack serves: all of them in a full review; in a change run those R24.17 names, all when none."""
+    if plan is None or not plan.served:
+        return material.copies
+    wanted = {key.casefold() for key in plan.served}  # the plan may write a key in another letter case
+    served = {key: copy for key, copy in material.copies.items() if key.casefold() in wanted}
+    return served or material.copies
+
+
+def _self_check_row(*, solve: bool, attempt: str) -> dict[str, Any]:
+    """What the run record says of the self-check: the attempt, or why a change run did not ask for one (R24.16)."""
+    if solve:
+        return {"attempt": _hash(attempt), "revealed_after_attempt": True}
+    reason = "the change touches neither the answer files, the self-check part nor a claim marked in it"
+    return {"solved_again": False, "reason": reason}
 
 
 def _split(
@@ -458,12 +491,16 @@ def _build_copy(
 ) -> None:
     contract = material.contract
     _copy_files(material, copy, [name for name, _ in material.files if name not in material.answers])
+    given = _served(material, plan)
     (copy / "sources").mkdir(parents=True)
     index = ["# Sources: key = file"]
-    for number, (key, source) in enumerate(material.copies.items(), 1):
+    for number, (key, source) in enumerate(given.items(), 1):
         name = f"{number:02}.txt"
         (copy / "sources" / name).write_text(library.text_of(source, contract.sources.pdf_text), encoding="utf-8")
         index.append(f"- `{key}` = {name}")
+    others = [key for key in material.copies if key not in given]
+    if others:  # R24.17: the index names the keys the pack does not serve
+        index.append(f"Not given: {', '.join(others)}")
     (copy / "sources" / "INDEX.md").write_text("\n".join(index) + "\n", encoding="utf-8")
     (copy / "rerun").mkdir()
     for output in outputs:
@@ -514,14 +551,42 @@ def _copy_files(material: Material, copy: Path, names: Sequence[str]) -> None:
 
 
 def _result(session: Session, prompt: str, mode: str, plan: chain.Start | None) -> dict[str, Any]:
-    """Ask for the review; an answer of the wrong form gets one chance to correct the form."""
+    """Ask for the review.
+
+    An answer of the wrong form gets one chance to correct the form, and one that withholds the stamp without a
+    finding gets one more; then the answer stands as it is.
+    """
     known = (
         ({hunk.id for hunk in plan.hunks}, {row.id for row in plan.previous}) if plan is not None else (set(), set())
     )
     try:
-        return _parsed(session.ask(prompt), mode, *known)
+        record = _parsed(session.ask(prompt), mode, *known)
     except ValueError as error:
-        return _parsed(session.ask(_RETRY.format(problem=error)), mode, *known)
+        record = _parsed(session.ask(_RETRY.format(problem=error)), mode, *known)
+    lacking = _without_a_finding(record)
+    if not lacking:
+        return record
+    try:  # a review is never lost for this: the first answer stands when the retry does not fit or the engine fails
+        return _parsed(session.ask(_REFUSAL.format(what=lacking)), mode, *known)
+    except (ValueError, schema.RecordError):
+        return record
+
+
+def _without_a_finding(record: Mapping[str, Any]) -> str:
+    """What in the answer withholds the stamp yet names no major or blocking finding; empty when all have one."""
+    if any(row["severity"] == "major" or row["blocking"] for row in record.get("finding", [])):
+        return ""
+    lacking = []
+    if not record["inventory_complete"]:
+        lacking.append("inventory_complete = false")
+    if not record["coverage_confirmed"]:
+        lacking.append("coverage_confirmed = false")
+    lacking += [
+        f"the row for claim {row['claim']!r} is {row['outcome']}"
+        for row in record.get("source", [])
+        if row["outcome"] in ("partial", "contradicts")
+    ]
+    return "; ".join(lacking)
 
 
 def _parsed(answer: str, mode: str, hunk_ids: set[str], previous_ids: set[str]) -> dict[str, Any]:

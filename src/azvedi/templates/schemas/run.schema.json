@@ -122,10 +122,12 @@
     "self_check": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["attempt", "revealed_after_attempt"],
+      "description": "The reviewer's attempt at the self-check and when the answer was shown; or `solved_again = false` with the reason a change run did not ask for one (R24.16).",
       "properties": {
         "attempt": { "type": "string", "minLength": 1, "description": "Digest of the reviewer's own answer." },
-        "revealed_after_attempt": { "type": "boolean" }
+        "revealed_after_attempt": { "type": "boolean" },
+        "solved_again": { "type": "boolean", "description": "False when a change run did not solve the self-check again." },
+        "reason": { "type": "string" }
       }
     },
     "rerun": {

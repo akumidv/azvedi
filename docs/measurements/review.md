@@ -73,18 +73,22 @@ recorded for 15 to 18, 29 and 30; Qwen Code 0.30.6 for 31 to 34, not recorded fo
 | 38 | 12-27 | `gpt-6.2-sol` | high | whole, by `azvedi review` | ds 03.05 | 7 + 3, five blocking | 0 | 0.63M | 8.9k | 239 s | not recorded |
 | 39 | 12-27 | `gpt-6.2-sol` | medium | change, after 38, by `azvedi review` | ds 03.05 | 1 + 1, one blocking | 0 | 0.72M | 7.2k | 223 s | not recorded |
 | 40 | 12-27 | `gpt-6.2-sol` | medium | change, after 39, by `azvedi review` | ds 03.05 | 3 + 3 | 0 | 0.42M | 4.1k | 131 s | not recorded |
-| 41 | 12-27 | `gpt-6.2-sol` | high | whole, after 40, by `azvedi review` | ds 03.05 | 6 + 2, one blocking | not triaged | 1.04M | 11.1k | 283 s | not recorded |
+| 41 | 12-27 | `gpt-6.2-sol` | high | whole, after 40, by `azvedi review` | ds 03.05 | 6 + 2, one blocking | 0 | 1.04M | 11.1k | 283 s | not recorded |
+| 42 | 12-27 | `gpt-6.2-sol` | medium | change, after 41, by `azvedi review` | ds 03.05 | 3 + 0, one earlier finding still open | 0 | 0.51M | 5.4k | 174 s | not recorded |
+| 43 | 12-27 | `gpt-6.2-sol` | medium | change, after 42, by `azvedi review` | ds 03.05 | 2 + 0 | 0 | 0.26M | 2.3k | 91 s | not recorded |
 
 Notes. The triage of runs 31 and 34 holds one refused row each, counted there together with remarks outside the findings.
 The model of 31 to 34 is the one the session of runs 3, 4 and 11 used on the same day; their reports name only the harness.
 Runs 15 and 16 made the reference list of runs 1 to 14. Between runs 37 and 20 the text was fixed, so they do not compare.
 
-**One article that does not converge.** ds 03.05 went through runs 22 and 28, was fixed after each, and then through 38 to 41: six
-reviews by one model, 26 major findings, and the last one still found six. By the count of the session that ran the trial,
-four of the six findings of run 40 and five of the eight of run 41 speak of text that had stood in the article since the start. Run 38
-returned exactly ten findings, the limit the method set. Many of the late ones are edge cases (a tie at one point, a forest of equal
-trees, a penalty of zero). Uncached input of runs 38 to 41: 84k, 65k, 44k and 87k; the separate step that solves the self-check took 14k to 16k of
-it each time. A change review of 14 places reached 14 claims, so it was only a quarter cheaper than the whole one.
+**One article that does not converge.** ds 03.05 went through runs 22 and 28, was fixed after each, and then through 38 to 43: eight
+reviews by one model, 31 major findings, and the last one still found two. By the count of the session that ran the trial,
+four of the six findings of run 40, five of the eight of run 41 and all five of runs 42 and 43 speak of text that had stood in the article
+since the start. Run 38 returned exactly ten findings, the limit the method set. The late ones are edge cases (a tie at one point, a forest of
+equal trees, a penalty of zero) and general phrases of a definition or a summary that lack their condition ("the kernel makes the
+boundary non-linear"). Once the fixes were held to narrowing, runs 42 and 43 had no blocking finding. Uncached input of runs 38 to 43: 84k, 65k, 44k,
+87k, 60k and 38k; the separate step that solves the self-check took 14k to 17k of it each time. A change review of 14 places reached 14
+claims, so it was only a quarter cheaper than the whole one; one of 3 places cost less than half.
 
 **`medium` against `xhigh`, one text each time, same prompt** (`gpt-6.2-sol`, 2026-12-05):
 
@@ -123,17 +127,17 @@ and logic 34 %, edge cases of code and engine logic 17 %, text or chart against 
 7. **Fixes bring new errors.** Five of six repeated reviews found a new major one, nearly always in the changed text. That speaks
    for a review of changes after every fix, and for its scope: the changed places and what depends on them.
 8. **Reading the repository is what costs.** A review with the reference's tool read 1.8M to 14.4M tokens, 5 to 23 % of the
-   five-hour limit; `azvedi review` over a prepared copy read 0.26M to 1.04M (runs 37 to 41). On ds 03.05, at the same model and
+   five-hour limit; `azvedi review` over a prepared copy read 0.26M to 1.04M (runs 37 to 43). On ds 03.05, at the same model and
    effort, a whole review read 1.8M with the old tool (run 22) and 0.63M and 1.04M with azvedi. The texts differ by fixes, so
    this compares cost, not quality.
 9. **"Review until nothing major is found" does not end** when an edge case counts as major: every pass picks other ones from the
-   same text (runs 38 to 41). A stop needs a narrower meaning of major, not more rounds.
+   same text (runs 38 to 43). A stop needs a narrower meaning of major, not more rounds.
 
 ## Limits
 
 Two units, one weak model; repeats only for runs 5 to 10, so a difference of one or two findings may be chance. The excerpts were chosen knowing where the errors are, and their
 task was another one than in the full review, so point 3 overstates the gain. Findings of runs 1 to 14 outside the list are not
-triaged yet. Runs 15 to 41 were made for work, not for comparison: texts, prompts and efforts differ between them.
+triaged yet. Runs 15 to 43 were made for work, not for comparison: texts, prompts and efforts differ between them.
 
 ## Open
 

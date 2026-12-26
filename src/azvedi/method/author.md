@@ -21,7 +21,17 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
    - `[[claim]]`: each statement the outcome depends on, with its kind and the evidence planned for it, and the
      source keys it rests on in `sources`. `brief.md` lists the allowed values of `kind`, `planned_evidence` and
      `section` as comments; take a value from there.
-3. **Find the evidence**, then narrow or drop a claim you cannot support. Model memory is never evidence.
+   - **Theses, from memory.** Under the heading `## Theses` below the block list everything the topic should cover: the questions, the
+     concepts and formulas, the usual mistakes, the limits, each as one short thesis with the source that probably holds it.
+     Write this list before you look at any source, so that the sources found do not narrow the topic. A source named from memory
+     is a lead to look up, never a citation: it may not exist or may say something else.
+3. **Check the theses against the sources, then extend them.**
+   - Open the source of each thesis and find the place. When it is not there, look for another source; then narrow or drop the
+     thesis, or keep it as "not verified". Model memory is never evidence.
+   - Add what the sources hold and the list lacks, when the outcome needs it, and choose the examples: from a source, or your own
+     calculation run by code.
+   - End each line with what became of it: the claim id or section, "left out" with the reason, or "not verified" with what is
+     missing. The text is written only after that.
    Look in the learner's local library first (`azvedi library find <words>`), then in the project's source copies, then on
    the network.
    A source that refuses an ordinary request is not missing: record it with `azvedi sources mark KEY --state needs-human` and

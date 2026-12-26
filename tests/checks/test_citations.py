@@ -22,14 +22,20 @@ self_check = "z"
 
 
 def setup(project, sources=SOURCES, cites="It holds [1] and [2]."):
-    """The bowline unit with a numbered sources list and text citing both entries; the claim needs no sources."""
+    """The bowline unit with a numbered sources list and text citing both entries.
+
+    The claim is computed at E4: a kind that allows that evidence and needs no source.
+    """
+    project.edit(BRIEF, 'kind = "definition"', 'kind = "computed"')
     project.edit(BRIEF, 'planned_evidence = "E1"', 'planned_evidence = "E4"')
     project.edit(ARTICLE, "It holds.", cites)
     project.edit(ARTICLE, "Tie it.", "Tie it.\n\n" + sources.rstrip("\n"))
 
 
 def findings(project):
-    return list(run.run(project.root, study.load(project.root / "study.toml")).findings)
+    """What `check` finds, without the note on sources that have no local copy (R29.12): here none has one."""
+    found = run.run(project.root, study.load(project.root / "study.toml")).findings
+    return [finding for finding in found if "will ask for local copies" not in str(finding)]
 
 
 def errors(project):
@@ -232,6 +238,7 @@ def test_a_reference_in_an_answer_file_without_an_entry_fails(project):
 
 
 def test_a_cited_key_without_a_list_is_one_note(project):
+    project.edit(BRIEF, 'kind = "definition"', 'kind = "computed"')
     project.edit(BRIEF, 'planned_evidence = "E1"', 'planned_evidence = "E4"')
     project.edit(ARTICLE, "It holds.", "It holds `web:knots.example/guide`.")
     assert [str(finding) for finding in findings(project)] == [

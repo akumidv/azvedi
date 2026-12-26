@@ -12,6 +12,20 @@ from azvedi.contract import schema
 
 _BLOCK = re.compile(r"^```toml[ \t]*\n(.*?)^```[ \t]*$", re.MULTILINE | re.DOTALL)
 
+SOURCED = ("E1", "E2", "E3")  # the evidence levels that rest on a source key
+# The evidence each kind of claim may rest on (design §8); the stamp gate accepts no more of it (ADR 0001 D04).
+ALLOWED: Mapping[str, tuple[str, ...]] = {
+    "definition": (*SOURCED, "E6"),
+    "formula": (*SOURCED, "E4"),
+    "computed": ("E4", "E5"),
+    "third-party-number": (*SOURCED, "E5"),
+    "product-behaviour": SOURCED,
+    "practice": (*SOURCED, "E6"),
+    "comparison": SOURCED,
+    "historical": SOURCED,
+    "inference": (*SOURCED, "E4"),
+}
+
 
 @dataclasses.dataclass(frozen=True)
 class Claim:

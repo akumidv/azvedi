@@ -10,7 +10,8 @@ from pathlib import Path
 
 from azvedi.checks import links
 from azvedi.checks.finding import Finding
-from azvedi.contract import markers, skeleton, study, units
+from azvedi.contract import markers, schema, skeleton, study, units
+from azvedi.library import keys as book_keys
 from azvedi.sources import grammar, library
 from azvedi.status import declared
 
@@ -68,6 +69,46 @@ def brief(unit: units.Unit, plan: skeleton.Skeleton, text: str, scope: Scope) ->
     yield from _executions(plan, brief_file)
     yield from _claims(plan, text, file, brief_file)
     yield from _sources(plan, text, brief_file)
+
+
+def evidence(plan: skeleton.Skeleton, brief_file: str) -> Iterator[Finding]:
+    """A required claim's planned evidence must fit its kind; E6, which the gate cannot accept yet, is a note."""
+    for claim in plan.claims:
+        if not claim.outcome_required:
+            continue
+        allowed = skeleton.ALLOWED[claim.kind]
+        if claim.planned_evidence not in allowed:
+            listed = ", ".join(allowed)
+            yield Finding(
+                brief_file,
+                0,
+                f"claim {claim.id!r} of kind {claim.kind!r} is planned at {claim.planned_evidence}, "
+                f"which the kind does not allow: {listed}",
+            )
+        elif claim.planned_evidence == "E6":
+            note = f"claim {claim.id!r} is planned at E6, which the gate cannot accept yet"
+            yield Finding(brief_file, 0, note, is_note=True)
+
+
+def copies(
+    text: str, article: str, root: Path, contract: study.Contract, environ: Mapping[str, str]
+) -> Iterator[Finding]:
+    """One note per unit: the article cites source keys with no local copy, and a review would ask for them.
+
+    `lib:` keys are left out on a machine without a library; a copy or a library that cannot be used is the note.
+    """
+    keys = [key for key in library.cited(text) if not grammar.malformed(key)]
+    try:
+        if any(grammar.is_lib(key) for key in keys):  # a key the catalogue lacks is an error of its own
+            shelf = book_keys.shelf(environ)
+            keys = [key for key in keys if not grammar.is_lib(key) or (shelf and book_keys.lookup(shelf.listed, key))]
+        copied = library.found(keys, root, contract, environ)
+    except schema.RecordError as error:
+        yield Finding(article, 0, f"a review would stop at the sources: {error}", is_note=True)
+        return
+    if missing := [key for key in keys if key not in copied]:
+        note = f"a review will ask for local copies of {', '.join(missing)}: {contract.sources.manifest} has none"
+        yield Finding(article, 0, note, is_note=True)
 
 
 def _executions(plan: skeleton.Skeleton, brief_file: str) -> Iterator[Finding]:

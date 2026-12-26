@@ -57,26 +57,26 @@ def outcome(answer):
 
 def test_unit_edit(root, monkeypatch, capsys):
     article = str(root / "units/bowline/README.md")
-    edit = {"file_path": article, "old_string": "one\ntwo\nthree\nfive", "new_string": "uno\ndos\ntres\ncuatro"}
+    old = ARTICLE.rstrip("\n")
+    edit = {"file_path": article, "old_string": old, "new_string": "\n".join(f"line {n}" for n in range(11))}
     answer = call(root, monkeypatch, capsys, tool_name="Edit", tool_input=edit)
     assert outcome(answer) == "deny"
+    assert "up to 10 lines" in answer["permissionDecisionReason"]
     assert "author level" in answer["permissionDecisionReason"]
     assert "mid-writer" in answer["permissionDecisionReason"]
-    answer = call(
-        root,
-        monkeypatch,
-        capsys,
-        session="small",
-        tool_name="Edit",
-        tool_input={"file_path": article, "old_string": "one", "new_string": "uno"},
-    )
+    ten = {"file_path": article, "old_string": old, "new_string": "\n".join(f"line {n}" for n in range(10))}
+    answer = call(root, monkeypatch, capsys, session="small", tool_name="Edit", tool_input=ten)
     assert answer == {}
-    assert hooks._load("small").lines == 1
+    assert hooks._load("small").lines == 10
 
 
 def test_unit_edit_remind(root, monkeypatch, capsys):
     article = str(root / "units/bowline/README.md")
-    edit = {"file_path": article, "old_string": "one\ntwo\nthree\nfive", "new_string": "uno\ndos\ntres\ncuatro"}
+    edit = {
+        "file_path": article,
+        "old_string": ARTICLE.rstrip("\n"),
+        "new_string": "\n".join(f"line {n}" for n in range(11)),
+    }
     strict = call(root, monkeypatch, capsys, tool_name="Edit", tool_input=edit)
     assert outcome(strict) == "deny"
     (root / "study.toml").write_text(CONTRACT.replace('"enforce"', '"remind"'), encoding="utf-8")
@@ -87,11 +87,11 @@ def test_unit_edit_remind(root, monkeypatch, capsys):
 
 def test_small_edits_add_up(root, monkeypatch, capsys):
     edit = {"file_path": str(root / "units/bowline/README.md"), "old_string": "five\nsix", "new_string": "cinco\nseis"}
-    for _ in range(6):  # two lines each, twelve in sum
+    for _ in range(15):  # two lines each, thirty in sum
         assert call(root, monkeypatch, capsys, tool_name="Edit", tool_input=edit) == {}
-    assert hooks._load("s").lines == 12
+    assert hooks._load("s").lines == 30
     assert outcome(call(root, monkeypatch, capsys, tool_name="Edit", tool_input=edit)) == "deny"
-    assert hooks._load("s").lines == 12  # the denied edit is not added
+    assert hooks._load("s").lines == 30  # the denied edit is not added
     call(root, monkeypatch, capsys, tool_name="Agent", tool_input={"model": "cheap-reader", "description": "read"})
     assert hooks._load("s") == delegation.Counters()
     assert call(root, monkeypatch, capsys, tool_name="Edit", tool_input=edit) == {}  # after the delegation it passes
@@ -205,7 +205,7 @@ def test_notebook_edit(root, monkeypatch, capsys):
                 monkeypatch,
                 capsys,
                 tool_name="NotebookEdit",
-                tool_input={"notebook_path": notebook, "new_source": "a\nb\nc\nd\n"},
+                tool_input={"notebook_path": notebook, "new_source": "\n".join(f"cell {n}" for n in range(11))},
             )
         )
         == "deny"
@@ -230,13 +230,8 @@ def test_allowed_files(root, monkeypatch, capsys):
     ):
         answer = call(root, monkeypatch, capsys, tool_name="Write", tool_input={"file_path": path, "content": content})
         assert answer == {}
-    deny = call(
-        root,
-        monkeypatch,
-        capsys,
-        tool_name="Write",
-        tool_input={"file_path": str(root / "units/bowline/code.py"), "content": "a\nb\nc\nd\n"},
-    )
+    code = {"file_path": str(root / "units/bowline/code.py"), "content": "\n".join(f"line {n}" for n in range(11))}
+    deny = call(root, monkeypatch, capsys, tool_name="Write", tool_input=code)
     assert outcome(deny) == "deny"
 
 

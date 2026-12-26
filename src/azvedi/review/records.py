@@ -83,6 +83,7 @@ class Run:
     reviewer_level: str = ""
     reviewer_model: str = ""
     reviewer_effort: str = ""
+    solved_again: bool = True  # the reviewer solved the self-check again; R24.16 lets a change run say false
     method: str = ""
     checklist: str = ""
     span_sha: Mapping[tuple[str, str], str] = dataclasses.field(default_factory=dict)
@@ -249,6 +250,7 @@ def load_run(folder: Path) -> Run:
         reviewer_effort=record["reviewer"].get("effort", ""),
         spans=frozenset((span["key"], span["locator"]) for span in record["span"]),
         has_attempt_before_reveal=record.get("self_check", {}).get("revealed_after_attempt", False),
+        solved_again=record.get("self_check", {}).get("solved_again", True),
         reruns=tuple(
             Rerun(row["execution"], row["exit_status"], {value["label"]: value["got"] for value in row["values"]})
             for row in record["rerun"]

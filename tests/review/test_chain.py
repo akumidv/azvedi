@@ -300,7 +300,7 @@ def test_hunk_must_name_a_known_finding(desk, capsys):
     assert review(desk, capsys)[0] == 0
     desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
     wrong = answer_with(impact_bounded=True, hunk=[{"id": "H1", "outcome": "finding", "finding": "ghost"}])
-    fresh_answers(desk, "I loop it.", wrong, answer_with(impact_bounded=True, hunk=ACCEPTED))
+    fresh_answers(desk, wrong, answer_with(impact_bounded=True, hunk=ACCEPTED))  # no attempt: R24.16
     assert review(desk, capsys, "--mode", "change")[0] == 0
     assert "must name a finding" in desk.steps()[-1]["prompt"]
 
