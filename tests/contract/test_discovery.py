@@ -18,7 +18,10 @@ def test_unit_id_case_significant(project):
     project.edit("units/bowline/brief.md", "prerequisites = []", 'prerequisites = ["units/Knot"]')
     project.write("units/knot/README.md", "# x\n\n**Status:** draft\n")
     report = run.run(project.root, study.load(project.root / "study.toml"), ["units/bowline"])
-    assert [f.message for f in report.findings] == ["prerequisite 'units/Knot' is not an existing unit (a gap)"]
+    assert [f.message for f in report.findings] == [
+        "claims 'holds' planned at E1-E3 or E6 name no sources",
+        "prerequisite 'units/Knot' is not an existing unit (a gap)",
+    ]
     assert report.errors == 0
 
 

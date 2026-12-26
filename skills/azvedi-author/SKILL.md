@@ -20,11 +20,11 @@ reads, a mid-level model writes. Read it again after the context was compacted.
 1. **New unit:** `azvedi new <unit path> --title "<title>"` writes `brief.md`, `README.md` and `solution.md` and never
    overwrites a file. An old unit is reworked in place.
 2. **Brief first:** in `brief.md` set `author_family`, the outcome, the prerequisites, the example, the self-check and one
-   `[[claim]]` per statement the outcome depends on.
+   `[[claim]]` per statement the outcome depends on, naming the source keys it rests on in `sources`.
 3. **Sources before prose:** look in the learner's local library (`azvedi library find WORDS...`), then in the project's
    source copies, then on the network. Cite only a place you opened; model memory is not evidence. A site that refuses you
    goes to the skill `azvedi-sources`, not off the list. Narrow or drop a claim
-   you cannot support.
+   you cannot support. The text still names the source next to the claim in words the reader understands.
 4. **Write** the article and mark each claim with `<!-- azvedi:claim ID -->`.
 5. **Check:** `azvedi check <unit id>`; fix every `ERROR`, read every `note`. Add `--run` when the brief declares
    executions: it runs them from the project root and compares the numbers they print.

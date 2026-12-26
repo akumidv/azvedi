@@ -200,7 +200,7 @@ never parsed. The schemas are the first deliverable of the contract step of the 
 design names, accepted by the owner as a data-shape decision before code reads them, and from then on the owner of
 their field sets. The closed enumerations they use are fixed here:
 
-- independence `cross-family|same-family-clean`; contamination `no|yes|unknown`; review mode as in §7;
+- independence `cross-family|mixed|same-family-clean`; contamination `no|yes|unknown`; review mode as in §7;
 - finding severity `blocking|major|minor`; finding origin `introduced|worsened|pre-existing`; disposition
   `fixed|rejected|deferred`; change class `editorial|substantive`;
 - evidence kinds `E1`–`E7`; rungs `R0`–`R5`; row outcome `supports|contradicts|partial|not-opened`; access
@@ -293,11 +293,16 @@ re-authoring, not migration (D-RUBRIC-MAP decides whether existing blocks map on
 A review is a clean-context pass at the `verifier` level (§16). The driver chooses the engine from the contract's
 ladder in order of **independence**:
 
-1. `cross-family` (the default): a strong engine of a model family other than the author's.
-2. `same-family-clean`: used when the contract declares no verifier-level engine of another family. The engine is
+1. `cross-family` (the default): a `verifier`-level engine of a model family other than the author's.
+2. `mixed` (ADR 0007 D05): the next kind plus a `worker`-level engine of another family on narrow checks, both on one
+   digest. The narrow checks are written after the reference's measurement.
+3. `same-family-clean`: used when the contract declares no verifier-level engine of another family. The engine is
    of the author's family but runs in a fresh context: a new process or session with no author transcript, memory,
    scratch area or prior report, and only the review pack as input. It runs the adversarial variant of the checklist
    to offset blind spots the two models share.
+
+The contract states each engine's `level`; a `worker`-level engine alone never gives a stamp, and a failed engine is never
+replaced by the tool.
 
 A same-family engine inside the author's context is never a review. The run and the stamp record `independence`. A
 `same-family-clean` stamp is a full stamp; `status --independence` lists such units, so an `upgrade` review can follow
@@ -387,9 +392,10 @@ The claim-kind table and authority classes are contract data with these defaults
 
 **The claim inventory** (D-CLAIMS) makes the gate enumerable. The skeleton (`brief.md`, §17) carries a TOML block of
 `[[claim]]` entries: `id` (ASCII), `kind`, `outcome_required`, `planned_evidence` (E1–E6), `time_sensitive`, `section`
-(a rubric marker id), optional `depends_on` (claim ids) and, for a claim planned at E5, `execution` (the id of
-its `[[execution]]` record in the same block). The article binds a citation to its claim with an ASCII
-marker next to it, `<!-- azvedi:claim <id> -->`. `check` fails an article marker with no inventory entry, an
+(a rubric marker id), optional `depends_on` (claim ids), optional `sources` (the keys it rests on; ADR 0002 D06)
+and, for a claim planned at E5, `execution` (the id of its `[[execution]]` record in the same block). The article
+binds a citation to its claim with an ASCII marker next to it, `<!-- azvedi:claim <id> -->`. `check` fails an
+article marker with no inventory entry, an
 outcome-required claim with no marker, and a duplicate id. The reviewer confirms the inventory complete for the
 outcome; a missing claim is a finding. Kind, `outcome_required` and `time_sensitive` are read from the inventory,
 never from a report row.

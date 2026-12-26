@@ -14,8 +14,8 @@ from pathlib import Path
 from azvedi.contract import markers, schema, study
 from azvedi.library import keys as book_keys
 from azvedi.library import text as book_text
+from azvedi.sources import grammar
 
-_KEY = re.compile(r"`((?:doi|arxiv|ssrn|git|web|lib|wiki):[^\s`]+)`")
 _PDF_TIMEOUT = 300
 
 
@@ -31,7 +31,7 @@ class Copy:
 
 def citations(text: str) -> list[tuple[int, str]]:
     """List `(line, key)` of every source key an article writes in backticks."""
-    return [(number, key) for number, line in markers.prose_lines(text) for key in _KEY.findall(line)]
+    return [(number, key) for number, line in markers.prose_lines(text) for key in grammar.BACKTICK.findall(line)]
 
 
 def cited(text: str) -> list[str]:
@@ -46,7 +46,7 @@ def copies(
 
     With a shelf, `lib:` keys are books of the local library; every other key is looked up in the manifest.
     """
-    books = [key for key in keys if shelf and key.startswith("lib:")]
+    books = [key for key in keys if shelf and grammar.is_lib(key)]
     found = {key: copy for key in books if (copy := _book(key, shelf)) is not None}
     manifest = root / contract.sources.manifest
     if not manifest.is_file():

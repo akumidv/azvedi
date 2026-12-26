@@ -118,3 +118,29 @@ Decision-ID: DEC-0007/D04 · Code: D-OUTLINE-DUAL
 - **Reconsider if:** the M0 pilot shows the second outline pass adds no item that review or the first pass's coverage
   report would not have surfaced.
 - **Links:** design §16, §17; spec [R27](../specs/azvedi.spec.md).
+
+<a id="d05"></a>
+### D05 — An engine declares its level; a stamp shows one of three kinds of independence
+
+Decision-ID: DEC-0007/D05 · Code: D-REVIEW-LEVELS
+
+- **Scope:** which engines can give a stamp, and what a reader sees about the review behind it. Amends D02.
+- **Premises:** the contract knows an engine's family, not its strength, so a weak model of another family would give the
+  best stamp; on two units of the reference the weak engine noticed 3 of the 18 accepted major findings of the strong
+  one, all as minor, and found 12 minor ones the strong one missed (one weak model, one triage).
+- **Choice:** `[engines.<name>].level` is `verifier` or `worker`, set by the project's owner; azvedi never guesses it from
+  a name. The independence of a stamp is, best first:
+  1. `cross-family` — a verifier-level engine of another family;
+  2. `mixed` — a verifier-level engine of the author's family in a clean context (D02) and a worker-level engine of
+     another family on narrow checks with a verifiable answer, both on one digest, neither seeing the other's report;
+  3. `same-family-clean` — the first half of `mixed` alone.
+  A worker-level engine alone never gives a stamp; its report is kept. In `mixed` the verifier-level engine meets the
+  conditions of the gate; a `contradicts` of the worker-level one blocks the stamp until the triage settles it with a
+  place in the source. The status stays one word, `verified`; the kind stands next to it. A failed engine or a spent
+  limit never lowers the kind: a lower one is started only by an explicit command.
+- **Alternatives rejected:** (a) two kinds, `mixed` added after a measurement — the owner wants it in the design now;
+  (c) no level — a weak engine can stamp.
+- **Consequences:** an engine without a level cannot review for a stamp; run records carry the reviewer's level; the
+  narrow checks of `mixed` are written from the reference's measurement, not before it.
+- **Reconsider if:** the measurement shows that the worker-level pass adds no accepted findings to the clean-context one.
+- **Links:** design §7; spec [R12](../specs/azvedi.spec.md).

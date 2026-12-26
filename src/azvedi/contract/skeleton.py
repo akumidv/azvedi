@@ -23,6 +23,7 @@ class Claim:
     execution: str
     outcome_required: bool
     depends_on: tuple[str, ...]
+    sources: tuple[str, ...]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -67,6 +68,7 @@ def load(path: Path) -> Skeleton:
                 execution=claim.get("execution", ""),
                 outcome_required=claim["outcome_required"],
                 depends_on=tuple(claim["depends_on"]),
+                sources=tuple(claim["sources"]),
             )
             for claim in record["claim"]
         ),

@@ -17,6 +17,7 @@ exclusions = []
 # outcome_required = true
 # planned_evidence = "E1"  # allowed: $allowed_planned_evidence
 # section = "explanation"  # allowed: $allowed_section
+# sources = ["doi:10.1016/0304-405X(76)90024-6"]  # the keys the claim rests on; the article cites each of them
 
 # A run that prints a number of the article; the claim names it: execution = "table".
 # [[execution]]

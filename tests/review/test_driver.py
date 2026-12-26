@@ -180,6 +180,29 @@ def test_engine_timeout(desk, capsys, monkeypatch):
     assert (code, "the engine lens failed" in printed, "timed out" in printed) == (2, True, True)
 
 
+def test_failed_engine_is_not_replaced(desk, capsys):
+    """R12.11: the chosen engine failing stops the review; the other one is never started and nothing is written."""
+    broken = desk.tools / "broken.py"
+    noise = "print('the reason' + 'w' * 9000, file=sys.stderr)"
+    broken.write_text(f"import sys\n{noise}\nsys.exit(3)\n", encoding="utf-8")
+    ran = desk.root / "other-ran"
+    other = desk.tools / "other.py"
+    other.write_text(f"import pathlib\npathlib.Path({str(ran)!r}).write_text('started')\n", encoding="utf-8")
+    study = (desk.root / "study.toml").read_text(encoding="utf-8")
+    study = study.replace(
+        json.dumps([sys.executable, str(desk.tools / "engine.py")]), json.dumps([sys.executable, str(broken)])
+    )
+    study += f'\n[engines.other]\nfamily = "z"\ncommand = {json.dumps([sys.executable, str(other)])}\n'
+    desk.write("study.toml", study)
+    before = (desk.root / "units/bowline/README.md").read_bytes()
+    for options in ([], ["--engine", "lens"]):  # chosen by the driver, and named
+        code, printed = review(desk, capsys, *options)
+        assert code == 2 and "the engine lens failed" in printed and "the reason" in printed
+        assert not ran.exists()  # the other engine is not started
+        assert not (desk.root / "docs/reviews/bowline-1").exists()  # no run, report or result
+        assert (desk.root / "units/bowline/README.md").read_bytes() == before  # the unit is unchanged
+
+
 def test_no_rerun_and_no_answers_is_one_step(desk, capsys):
     desk.edit("units/bowline/brief.md", 'planned_evidence = "E5"', 'planned_evidence = "E4"')
     (desk.root / "units/bowline/solution.md").unlink()

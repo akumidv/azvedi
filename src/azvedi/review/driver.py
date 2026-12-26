@@ -20,10 +20,11 @@ from azvedi.checks import run as checks
 from azvedi.contract import schema, skeleton, study, units
 from azvedi.library import keys as book_keys
 from azvedi.review import records, rerun, toml
-from azvedi.sources import library
+from azvedi.sources import grammar, library
 from azvedi.status import derived, digest
 
 ENGINE_TIMEOUT = 3600
+_KEPT_OF_FAILURE = 1500  # characters of each end of what a failed engine said
 _JSON_BLOCK = re.compile(r"```json[ \t]*\n(.*?)\n```", re.DOTALL)
 _ATTEMPT = """
 
@@ -107,7 +108,7 @@ class Session:
                 check=False,
             )
             if done.returncode or not answer.is_file():
-                reason = done.stderr.strip()[-1500:] or "it wrote no answer"
+                reason = _shortened(done.stderr.strip()) or "it wrote no answer"
                 raise schema.RecordError(f"{failed}: {reason}")
             reply = json.loads(done.stdout)
             text = answer.read_text(encoding="utf-8")
@@ -116,6 +117,11 @@ class Session:
         if not isinstance(reply, dict) or not reply.get("session"):
             raise schema.RecordError(f"the adapter of {self.engine.name} reported no session")
         return reply, text
+
+
+def _shortened(text: str) -> str:
+    """Keep both ends of a long failure: an adapter puts the engine's reason first, a crash ends with its own."""
+    return text if len(text) <= 2 * _KEPT_OF_FAILURE else f"{text[:_KEPT_OF_FAILURE]}\n...\n{text[-_KEPT_OF_FAILURE:]}"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -149,7 +155,7 @@ def prepare(path: str, root: Path, contract: study.Contract, environ: Mapping[st
     if errors:
         raise ValueError("`azvedi check` fails, fix it first:\n" + "\n".join(errors))
     keys = library.cited(unit.article.read_text(encoding="utf-8"))
-    shelf = book_keys.shelf(environ) if any(key.startswith("lib:") for key in keys) else None
+    shelf = book_keys.shelf(environ) if any(grammar.is_lib(key) for key in keys) else None
     copies = library.copies(keys, root, contract, shelf)
     if missing := [key for key in keys if key not in copies]:
         raise ValueError(f"no local copy in {contract.sources.manifest} for: {', '.join(missing)}")

@@ -7,9 +7,14 @@ session id, usage. There is no complete log of what was read.
 """
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
+
+_LIMIT = 1500
+_LIMITS = re.compile(r"credit|usage limit|quota", re.I)
+_HINT = "no report was written, the unit is unchanged, run the same command again later"
 
 
 def main() -> int:
@@ -26,7 +31,7 @@ def main() -> int:
     with Path(request["log"]).open("a", encoding="utf-8") as log:
         log.write(done.stdout + done.stderr)
     if done.returncode:
-        print((done.stderr or done.stdout)[-1500:], file=sys.stderr)
+        _failure(done.stdout, done.stderr)
         return done.returncode
     session, usage = request["session"], {"input": 0, "cached": 0, "output": 0}
     for line in done.stdout.splitlines():
@@ -42,6 +47,33 @@ def main() -> int:
             usage["output"] += spent.get("output_tokens", 0)
     print(json.dumps({"session": session, "usage": usage}))
     return 0
+
+
+def _failure(out: str, err: str) -> None:
+    """Say the engine's own reason first, whole, then what stderr holds; a spent credit gets a hint."""
+    message = _event_message(out)
+    if message:
+        print(message, file=sys.stderr)
+        if _LIMITS.search(message):
+            print(_HINT, file=sys.stderr)
+    tail = err or ("" if message else out)
+    if tail.strip():
+        print(tail[-_LIMIT:], file=sys.stderr)
+
+
+def _event_message(out: str) -> str:
+    """The message of the last `error` or `turn.failed` event stdout holds; "" when it holds none."""
+    message = ""
+    for line in out.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict) or event.get("type") not in ("error", "turn.failed"):
+            continue
+        error = event.get("error") or event
+        message = (error if isinstance(error, str) else str(error.get("message") or "")) or message
+    return message
 
 
 if __name__ == "__main__":

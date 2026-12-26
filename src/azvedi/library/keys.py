@@ -8,6 +8,7 @@ from pathlib import Path
 
 from azvedi.contract import schema
 from azvedi.library import catalogue, places, text
+from azvedi.sources import grammar
 
 FORMAT_ORDER = ("pdf", "epub", "fb2")
 
@@ -41,7 +42,7 @@ def shelf(environ: Mapping[str, str]) -> Shelf | None:
 
 def lookup(listed: catalogue.Catalogue, key: str) -> Match | None:
     """Return what a key names: a work's key, else an old key of one file, else `key@format`; `lib:` may lead."""
-    key = key.removeprefix("lib:")
+    key = grammar.bare(key)
     works = {work.key: work for work in listed.works}
     if key in works:
         return Match(works[key], _preferred([file for file in listed.files if file.work == key]))

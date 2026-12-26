@@ -11,10 +11,12 @@ from pathlib import Path
 from azvedi.checks import links
 from azvedi.checks.finding import Finding
 from azvedi.contract import markers, skeleton, study, units
+from azvedi.sources import grammar, library
 from azvedi.status import declared
 
 REQUIRED_PARTS = ("outcome", "prerequisites", "explanation", "example", "self-check")
 _CLAIM = re.compile(r"<!--\s*azvedi:claim\s+(.*?)\s*-->")
+_SOURCED = ("E1", "E2", "E3", "E6")  # the evidence levels a claim must name a source key for
 
 
 @dataclasses.dataclass(frozen=True)
@@ -65,6 +67,7 @@ def brief(unit: units.Unit, plan: skeleton.Skeleton, text: str, scope: Scope) ->
             yield Finding(file, 0, f"no link to the prerequisite {current!r} that {units.BRIEF} declares")
     yield from _executions(plan, brief_file)
     yield from _claims(plan, text, file, brief_file)
+    yield from _sources(plan, text, brief_file)
 
 
 def _executions(plan: skeleton.Skeleton, brief_file: str) -> Iterator[Finding]:
@@ -100,3 +103,22 @@ def _claims(plan: skeleton.Skeleton, text: str, file: str, brief_file: str) -> I
     needed = {claim.id for claim in plan.claims if claim.outcome_required}
     for claim_id in needed - {claim_id for claim_id, _ in placed}:
         yield Finding(file, 0, f"planned claim {claim_id!r} has no <!-- azvedi:claim {claim_id} --> marker")
+
+
+def _sources(plan: skeleton.Skeleton, text: str, brief_file: str) -> Iterator[Finding]:
+    """Check that a claim names the source keys it rests on, and that the article cites each of them."""
+    cited = {key.casefold() for _, key in library.citations(text)}
+    unnamed = []
+    for claim in plan.claims:
+        for key in claim.sources:
+            if not grammar.named(key) or grammar.malformed(key):
+                yield Finding(brief_file, 0, f"claim {claim.id!r} names the malformed source key {key!r}")
+            elif key.casefold() not in cited:
+                yield Finding(
+                    brief_file, 0, f"claim {claim.id!r} names the source key {key!r}, which the article does not cite"
+                )
+        if not claim.sources and claim.planned_evidence in _SOURCED:
+            unnamed.append(claim.id)
+    if unnamed:
+        listed = ", ".join(map(repr, unnamed))
+        yield Finding(brief_file, 0, f"claims {listed} planned at E1-E3 or E6 name no sources", is_note=True)

@@ -105,6 +105,53 @@ def test_computed_claim_names_its_run(project, claim, execution, expected):
     assert expected in "".join(found)
 
 
+def test_claim_sources_are_cited(project):
+    project.edit(ARTICLE, "It holds.", "It holds `web:knots`.")
+    keys = '["web:knots", "doi:abc", "web:uncited.example/guide", "knots-guide"]'
+    project.edit(BRIEF, 'planned_evidence = "E1"', f'planned_evidence = "E1"\nsources = {keys}')
+    assert errors(project) == [
+        "ERROR units/bowline/brief.md: claim 'holds' names the malformed source key 'doi:abc'",
+        "ERROR units/bowline/brief.md: claim 'holds' names the malformed source key 'knots-guide'",
+        "ERROR units/bowline/brief.md: claim 'holds' names the source key "
+        "'web:uncited.example/guide', which the article does not cite",
+    ]
+
+
+def test_claim_sources_compare_as_the_project_compares_them(project):
+    project.edit(ARTICLE, "It holds.", "It holds `web:Knots` and `lib:book@ru`.")
+    project.edit(BRIEF, 'planned_evidence = "E1"', 'planned_evidence = "E1"\nsources = ["web:knots", "lib:book@en"]')
+    environ = {"XDG_CONFIG_HOME": str(project.root / "nowhere")}  # no library on this machine, whatever it is
+    found = [
+        str(finding)
+        for finding in run.run(project.root, study.load(project.root / "study.toml"), environ=environ).findings
+        if not finding.is_note
+    ]
+    assert found == [
+        "ERROR units/bowline/brief.md: claim 'holds' names the source key 'lib:book@en', "
+        "which the article does not cite"
+    ]  # letter case is one key; a lib format is part of it
+
+
+def test_claims_without_sources_are_one_note(project):
+    project.edit(
+        BRIEF,
+        'section = "explanation"\n```',
+        'section = "explanation"\n\n[[claim]]\nid = "other"\nkind = "definition"\n'
+        'outcome_required = false\nplanned_evidence = "E6"\nsection = "explanation"\n```',
+    )
+    found = run.run(project.root, study.load(project.root / "study.toml")).findings
+    assert [str(finding) for finding in found if finding.is_note] == [
+        "note  units/bowline/brief.md: claims 'holds', 'other' planned at E1-E3 or E6 name no sources"
+    ]
+    assert not [finding for finding in found if not finding.is_note]
+
+
+def test_e4_claims_need_no_sources(project):
+    project.edit(BRIEF, 'planned_evidence = "E1"', 'planned_evidence = "E4"')
+    found = run.run(project.root, study.load(project.root / "study.toml")).findings
+    assert not [finding for finding in found if finding.is_note]
+
+
 def test_fewer_expected_numbers_than_e5_claims_is_a_note(project):
     claims = "".join(
         f'[[claim]]\nid = "n{number}"\nkind = "computed"\noutcome_required = false\nplanned_evidence = "E5"\n'
@@ -116,10 +163,13 @@ def test_fewer_expected_numbers_than_e5_claims_is_a_note(project):
     project.edit(BRIEF, 'section = "explanation"\n', f'section = "explanation"\n{claims}{run_block}')
     contract = study.load(project.root / "study.toml")
     assert [str(finding) for finding in run.run(project.root, contract).findings] == [
-        "note  units/bowline/brief.md: execution 'table' backs 2 E5 claims, but `expect` has 1"
+        "note  units/bowline/brief.md: claims 'holds' planned at E1-E3 or E6 name no sources",
+        "note  units/bowline/brief.md: execution 'table' backs 2 E5 claims, but `expect` has 1",
     ]
     project.edit(BRIEF, f"[{row}]", f"[{row}, {row}]")
-    assert run.run(project.root, contract).findings == ()
+    assert [str(finding) for finding in run.run(project.root, contract).findings] == [
+        "note  units/bowline/brief.md: claims 'holds' planned at E1-E3 or E6 name no sources"
+    ]
 
 
 def test_new_unit_outside_the_legacy_list_needs_a_brief(consumer):

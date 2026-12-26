@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 
 from azvedi.contract import schema, study
 from azvedi.library import books, catalogue, naming, places, scan
+from azvedi.sources import grammar
 
 SKETCH_CACHE = "library-sketch.json"
 _OTHER_FORMATS = frozenset({"doc", "docx", "rtf"})
@@ -133,7 +134,7 @@ def read_old_registry(path: Path) -> dict[str, list[str]]:
             continue
         try:
             record = json.loads(line)
-            key, prefix = str(record["key"]).removeprefix("lib:"), str(record["sha256_16"]).lower()
+            key, prefix = grammar.bare(str(record["key"])), str(record["sha256_16"]).lower()
         except (ValueError, KeyError, TypeError) as error:
             raise schema.RecordError(f"{path}:{number}: not a row with `key` and `sha256_16`") from error
         if len(prefix) != _PREFIX_LENGTH or not key:

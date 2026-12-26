@@ -397,6 +397,25 @@ accept a `pre-check` run or a run inside the author's context.
 - **R12.10 — Review copy.** GIVEN a unit with a prior report, scratch notes and cached source copies in the consumer
   tree · WHEN the review copy is built · THEN it holds only the current covered files, including uncommitted edits, and
   the pack. Test: `unit tests/review/test_driver.py::test_review_copy_contents`.
+- **R12.11 — A failed engine is not replaced.** GIVEN two engines able to review and the chosen one failing, whether named
+  with `--engine` or chosen by the driver · WHEN `review` runs · THEN it stops with the engine's reason, the other engine
+  is not started, and no run, report or change of the unit is written. Test:
+  `unit tests/review/test_driver.py::test_failed_engine_is_not_replaced`.
+- **R12.13 — Level of an engine.** GIVEN engines of another family without `level`, with `worker` and with `verifier` · WHEN
+  `review` runs without `--engine` · THEN the verifier-level one is used; an engine without a level is refused before any
+  model call, with the line to add to `study.toml`; a worker-level one runs only when named. Test:
+  `unit tests/review/test_driver.py::test_engine_level_decides_who_reviews`.
+- **R12.14 — A worker-level run never stamps.** GIVEN a complete run of a worker-level engine, or a run record without a
+  reviewer's level · WHEN `stamp` runs · THEN it refuses, naming the engine and its level. Test:
+  `unit tests/review/test_stamp.py::test_worker_level_run_cannot_stamp`.
+- **R12.15 — The kind is visible.** GIVEN a verified unit · WHEN `status` runs · THEN its line shows the independence of the
+  review, and `status --json` carries the same value. Test: `unit tests/status/test_status.py::test_status_shows_independence`.
+- **R12.16 — Mixed review.** GIVEN a `same-family-clean` run and a worker-level cross-family run on one digest · WHEN `stamp`
+  is given both · THEN the stamp is `mixed`; different digests, or an unsettled `contradicts` of the worker-level run,
+  are refused. Test: `unit tests/review/test_stamp.py::test_mixed_needs_two_runs_on_one_digest`.
+- **R12.12 — The reason of a failure.** GIVEN an engine that reports its error as an event on standard output and an
+  unrelated warning on standard error · WHEN the adapter fails · THEN the event's message is shown first. Test:
+  `unit tests/review/test_codex_adapter.py::test_error_event_comes_before_stderr`.
 
 ## Checks
 
@@ -1029,6 +1048,11 @@ from a sources-checked row, whose rows reference `claim_id`.
 - **R29.8 — Execution record declared.** GIVEN a claim planned at E5 with no `execution` id, and another whose `execution`
   id names no `[[execution]]` record · WHEN `check` runs · THEN both fail naming the claim and, for the second, the
   id. Test: `unit tests/checks/test_articles.py::test_computed_claim_names_its_run`.
+- **R29.9 — Sources of a claim.** GIVEN claims whose `sources` hold a malformed key, a key the article does not cite and
+  a key it cites · WHEN `check` runs · THEN the first two fail naming the claim and the key, and the third passes. Test:
+  `unit tests/checks/test_articles.py::test_claim_sources_are_cited`.
+- **R29.10 — Claims without sources.** GIVEN claims planned at E1–E3 or E6 with no `sources` · WHEN `check` runs · THEN
+  one note per unit names them. Test: `unit tests/checks/test_articles.py::test_claims_without_sources_are_one_note`.
 
 ### R30 — A review run is a driver record plus a validated result · ADDED (D-REVIEW-RECORD) · A17.5
 

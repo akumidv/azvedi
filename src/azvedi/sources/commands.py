@@ -7,18 +7,16 @@ import datetime
 import hashlib
 import json
 import os
-import re
 import shutil
 import unicodedata
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from azvedi.checks.run import select
-from azvedi.contract import study, units
+from azvedi.contract import schema, skeleton, study, units
 from azvedi.library import catalogue, keys
-from azvedi.sources import access, library
+from azvedi.sources import access, grammar, library
 
-CITATION = re.compile(r"(?:doi|arxiv|ssrn|git|web|lib|wiki):[^\s`]+")
 ADDABLE = ("doi", "arxiv", "ssrn", "web")
 ORDERS = ("needs-human", "untried", "received", "missing", "differs", "paywalled", "dead")
 NAME_LIMIT = 200
@@ -101,20 +99,6 @@ def _save(rows: Sequence[object], manifest: Path) -> None:
     catalogue.write_atomic(json.dumps(list(rows), indent=2, ensure_ascii=False) + "\n", manifest)
 
 
-def _built(key: str) -> str:
-    """Return the address a key names, built from its scheme and id."""
-    scheme, _, ident = key.partition(":")
-    if scheme == "doi":
-        return f"https://doi.org/{ident}"
-    if scheme == "arxiv":
-        return f"https://arxiv.org/abs/{ident}"
-    if scheme == "ssrn":
-        return f"https://ssrn.com/abstract={ident}"
-    if scheme == "git":
-        return f"https://github.com/{ident.partition('@')[0]}"
-    return f"https://{ident}"
-
-
 def _safe(ident: str) -> str:
     """Return a key id as file-name letters: lower case, `_` and `-` for `/` and spaces, the rest dropped."""
     folded = ident.lower().replace("/", "_").replace(" ", "-")
@@ -146,7 +130,7 @@ def _row(key: str, source: Path, data: bytes, args: argparse.Namespace, record: 
     row: dict[str, object] = {
         "key": key,
         "origin": "original",
-        "url": args.url or _built(key),
+        "url": args.url or grammar.address(key),
         "source": None,
         "availability": "bot-filtered" if record.state == "needs-human" else "unknown",
         "path": f"{key.partition(':')[0]}/{_name(key, source.suffix)}",
@@ -173,7 +157,7 @@ def _copy_path(manifest: Path, key: str, source: Path, row: dict[str, object], d
 
 def _refusals(key: str, args: argparse.Namespace) -> None:
     """Raise when the key or the way the copy arrived cannot be registered."""
-    if not CITATION.fullmatch(key):
+    if not grammar.KEY.fullmatch(key):
         raise ValueError(f"{key!r} is not a source key of the grammar doi:, arxiv:, ssrn:, web:, git:, lib:, wiki:")
     scheme = key.partition(":")[0]
     if scheme not in ADDABLE:
@@ -235,7 +219,7 @@ def _mark(args: argparse.Namespace) -> int:
     """Record an obstacle of a key, or a place of its copy that was read."""
     root, contract = _project(args)
     key = args.key
-    if not CITATION.fullmatch(key):
+    if not grammar.KEY.fullmatch(key):
         raise ValueError(f"{key!r} is not a source key of the grammar doi:, arxiv:, ssrn:, web:, git:, lib:, wiki:")
     manifest = _manifest(root, contract)
     records = access.load(access.path_of(manifest))
@@ -281,6 +265,7 @@ def _todo(args: argparse.Namespace) -> int:
     rows = _rows(manifest)
     records = access.load(access.path_of(manifest))
     shelf = keys.shelf(os.environ)
+    waiting = _waiting(chosen)
     entries = []
     for folded, places in cites.items():
         spelling = spellings[folded]
@@ -293,20 +278,23 @@ def _todo(args: argparse.Namespace) -> int:
             row = rows[index]
             state = _copy_state(manifest, row)
             key = str(row.get("key") or spelling)
-            address = str(row.get("url") or "") or _built(key)
+            address = str(row.get("url") or "") or grammar.address(key)
         else:
             state = record.state or "untried"
             key = stored or spelling
-            address = _built(key)
+            address = grammar.address(key)
         if record.read and state == "received":
             continue  # a read copy serves; a read mark on a copy that no longer serves does not
-        entries.append((state, key, address, list(dict.fromkeys(places)), record.note))
+        claims = list(dict.fromkeys(waiting.get(folded, [])))
+        entries.append((state, key, address, list(dict.fromkeys(places)), record.note, claims))
     entries.sort(key=lambda entry: (ORDERS.index(entry[0]), entry[1]))
-    for state, key, address, places, note in entries:
+    for state, key, address, places, note, claims in entries:
         shown = ", ".join(places[:PLACES_SHOWN]) + (
             f" +{len(places) - PLACES_SHOWN} more" if len(places) > PLACES_SHOWN else ""
         )
         head = f"{state:<11} {_plain(key)}  {_plain(address)}  {_plain(shown)}"
+        if claims:
+            head += f"  claims: {_plain(', '.join(claims))}"
         print(head + (f"  ({_plain(note)})" if note else ""))
     counts = {state: sum(1 for entry in entries if entry[0] == state) for state in ORDERS}
     listed = ", ".join(f"{state} {count}" for state, count in counts.items() if count)
@@ -314,9 +302,25 @@ def _todo(args: argparse.Namespace) -> int:
     return 0
 
 
+def _waiting(chosen: Sequence[units.Unit]) -> dict[str, list[str]]:
+    """Name the claims that rest on each key, by unit and claim id; a broken brief is `check`'s business."""
+    waiting: dict[str, list[str]] = {}
+    for unit in chosen:
+        if not unit.brief.is_file():
+            continue
+        try:
+            plan = skeleton.load(unit.brief)
+        except schema.RecordError:
+            continue
+        for claim in plan.claims:
+            for source in claim.sources:
+                waiting.setdefault(source.casefold(), []).append(f"{unit.id}#{claim.id}")
+    return waiting
+
+
 def _cited(key: str, shelf: keys.Shelf | None) -> bool:
     """Tell whether a cited key belongs on the list: wiki is left out, a lib book with a file here too."""
-    scheme = key.partition(":")[0]
+    scheme = grammar.scheme(key)
     if scheme == "wiki":
         return False
     if scheme == "lib" and shelf is not None:

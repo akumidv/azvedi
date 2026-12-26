@@ -64,6 +64,12 @@
           "time_sensitive": { "type": "boolean", "default": false },
           "section": { "enum": ["outcome", "prerequisites", "explanation", "example", "self-check", "practice"] },
           "depends_on": { "type": "array", "default": [], "items": { "type": "string" } },
+          "sources": {
+            "type": "array",
+            "default": [],
+            "items": { "type": "string" },
+            "description": "The source keys the claim rests on (ADR 0002 D06); the article cites each of them."
+          },
           "execution": { "type": "string", "description": "Id of the [[execution]] that prints the number; required for planned evidence E5." }
         }
       }

@@ -18,8 +18,9 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
      id with no unit yet is reported as a gap, not an error.
    - `example` and `self_check`: what will be built and asked. In a survey article, one that compares
      tools or approaches and computes nothing, one line each is enough and `practice` may be empty.
-   - `[[claim]]`: each statement the outcome depends on, with its kind and the evidence planned for it. `brief.md`
-     lists the allowed values of `kind`, `planned_evidence` and `section` as comments; take a value from there.
+   - `[[claim]]`: each statement the outcome depends on, with its kind and the evidence planned for it, and the
+     source keys it rests on in `sources`. `brief.md` lists the allowed values of `kind`, `planned_evidence` and
+     `section` as comments; take a value from there.
 3. **Find the evidence**, then narrow or drop a claim you cannot support. Model memory is never evidence.
    Look in the learner's local library first (`azvedi library find <words>`), then in the project's source copies, then on
    the network.
@@ -36,6 +37,8 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
      root and fails when it exits non-zero, when a label is not printed, or when a number is outside its tolerance.
      Give every computed claim at least one row of its own in `expect`.
    - `E6`: agreement of independent sources, only for a definition, convention or practice.
+   A claim planned at E1–E3 or E6 names its keys in `sources`; the text still names the source next to the claim in
+   words the reader understands.
 4. **Write the article** from the brief. Put `<!-- azvedi:claim <id> -->` next to each planned claim.
 5. **Check:** `azvedi check <unit path>` — add `--run` when the brief declares `[[execution]]`; it runs them and
    compares the numbers. Fix every `ERROR`; read every `note`.

@@ -17,7 +17,8 @@ after the context was compacted.
 
 1. **Review:** `azvedi check <unit id>` must be clean; then `azvedi review <unit id>` (`--engine NAME` picks one). It needs
    an engine in `study.toml` of another family than `author_family` of `brief.md`, and a local copy of every cited source.
-   It calls that engine, which costs money or quota, and runs the commands of `[[execution]]` in the project.
+   It calls that engine, which costs money or quota, and runs the commands of `[[execution]]` in the project. When the
+   engine fails, the review stops with its reason: start another engine only when the project's owner says so.
 2. **Read** `report.md` in the run folder it prints.
 3. **Decide on every finding.** The author of the unit never decides on findings: an independent agent or the owner does.
    Record each decision in the run's `result.toml`:

@@ -128,3 +128,22 @@ Decision-ID: DEC-0002/D05 · Code: D-FRESHNESS
   ([0001 D06](0001-trust-loop.md#d06)); the offline gate requires evidence within cadence (D01).
 - **Reconsider if:** refetching costs more than the changes it detects.
 - **Links:** design §6, §8, §11; spec [R5, R11](../specs/azvedi.spec.md).
+
+<a id="d06"></a>
+### D06 — A claim names its sources in the skeleton
+
+Decision-ID: DEC-0002/D06 · Code: D-CLAIM-SOURCES
+
+- **Scope:** where the source a claim rests on is declared for the tool.
+- **Premises:** the inventory (D04) records the kind of evidence, not the source; of the 27 source-backed claims of
+  the four units with a brief in the reference, 10 have a key or a tag in the claim's paragraph, the others do not:
+  many name the source in words, which a tool cannot resolve.
+- **Choice:** a `[[claim]]` entry may carry `sources`, a list of source keys. `check` fails a malformed key and a key
+  the article does not cite, and gives a note, not an error, for claims planned at E1–E3 or E6 without `sources`.
+- **Alternatives rejected:** (b) a key or a tag required in the claim's paragraph — rewrites most claims and makes the
+  text harder to read; (c) no declaration — only the reviewer can tell which source a claim rests on.
+- **Consequences:** the key stands in the article and in the skeleton, and `check` compares the two; a review can serve
+  each claim its own source; the tool does not see whether the prose names the source next to the claim, so the
+  reviewer still checks that.
+- **Reconsider if:** authors leave the field empty in most new units.
+- **Links:** design §8; spec [R29](../specs/azvedi.spec.md).

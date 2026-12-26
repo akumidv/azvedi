@@ -187,6 +187,23 @@ def test_todo_without_units_covers_all_of_them(project, capsys):
     assert "summary: untried 2" in out
 
 
+def test_todo_names_the_claims_waiting_for_a_key(project, capsys):
+    line = cite(project, "web:a")
+    project.edit("units/bowline/brief.md", 'planned_evidence = "E1"', 'planned_evidence = "E1"\nsources = ["web:a"]')
+    capsys.readouterr()
+    assert run(project, "todo") == 0
+    out = capsys.readouterr().out
+    assert f"untried     web:a  https://a  units/bowline:{line}  claims: units/bowline#holds\n" in out
+
+
+def test_todo_ignores_a_broken_brief(project, capsys):
+    cite(project, "web:a")
+    project.write("units/bowline/brief.md", "```toml\nschema = 99\n```\n")
+    capsys.readouterr()
+    assert run(project, "todo") == 0
+    assert "claims:" not in capsys.readouterr().out
+
+
 def test_mark_read_needs_a_copy(project, capsys):
     assert run(project, "mark", "web:a", "--read", "p. 1") == 2
     assert "no registered copy" in capsys.readouterr().err
