@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import azvedi
+from azvedi.checks import citations
 from azvedi.checks import run as checks
 from azvedi.contract import schema, skeleton, study, units
 from azvedi.review import chain, changes, records, rerun, toml
@@ -202,6 +203,7 @@ class Material:
     basis: str
     plan: skeleton.Skeleton | None
     copies: Mapping[str, library.Copy]
+    labelled: frozenset[str] = frozenset()
     review: records.ReviewFile | None = None
 
     def is_answer(self, name: str) -> bool:
@@ -224,9 +226,12 @@ def prepare(path: str, root: Path, contract: study.Contract, environ: Mapping[st
     errors = [str(finding) for finding in report.findings if not finding.is_note]
     if errors:
         raise ValueError("`azvedi check` fails, fix it first:\n" + "\n".join(errors))
-    keys = library.cited(unit.article.read_text(encoding="utf-8"))
+    text = unit.article.read_text(encoding="utf-8")
+    keys = library.cited(text)
     copies = library.found(keys, root, contract, environ)
-    if missing := [key for key in keys if key not in copies]:
+    needed = citations.unlabelled(text, contract)  # a labelled entry needs no copy (R43.4)
+    wanted = keys if needed is None else [key for key in keys if key.casefold() in needed]
+    if missing := [key for key in wanted if key not in copies]:
         raise ValueError(f"no local copy in {contract.sources.manifest} for: {', '.join(missing)}")
     rests_on = digest.basis(unit.kind, contract)
     files = tuple(digest.covered(unit, found, rests_on))
@@ -242,7 +247,8 @@ def prepare(path: str, root: Path, contract: study.Contract, environ: Mapping[st
         rests_on.id,
         plan,
         copies,
-        records.review_of(unit),
+        labelled=citations.labelled(text, contract),
+        review=records.review_of(unit),
     )
 
 
@@ -372,7 +378,7 @@ def review(
         )
     tell(f"{engine.name}: reviewing")
     ask = template.format(answers=answers, language=language)
-    result = _result(session, ask if session.id else method + changes_method + ask, mode, plan)
+    result = _result(session, ask if session.id else method + changes_method + ask, mode, plan, material.labelled)
     folder = _new_folder(material.unit, root, contract)
     (folder / records.SNAPSHOT).write_text(snapshot, encoding="utf-8")
     record = {
@@ -501,6 +507,9 @@ def _build_copy(
     others = [key for key in material.copies if key not in given]
     if others:  # R24.17: the index names the keys the pack does not serve
         index.append(f"Not given: {', '.join(others)}")
+    if material.labelled:  # R43.4: the article says itself that nobody read them
+        index.append("# Not verified, support nothing")
+        index += [f"- `{key}`" for key in sorted(material.labelled)]
     (copy / "sources" / "INDEX.md").write_text("\n".join(index) + "\n", encoding="utf-8")
     (copy / "rerun").mkdir()
     for output in outputs:
@@ -550,7 +559,9 @@ def _copy_files(material: Material, copy: Path, names: Sequence[str]) -> None:
             target.write_bytes(file.read_bytes())
 
 
-def _result(session: Session, prompt: str, mode: str, plan: chain.Start | None) -> dict[str, Any]:
+def _result(
+    session: Session, prompt: str, mode: str, plan: chain.Start | None, labelled: frozenset[str]
+) -> dict[str, Any]:
     """Ask for the review.
 
     An answer of the wrong form gets one chance to correct the form, and one that withholds the stamp without a
@@ -560,14 +571,14 @@ def _result(session: Session, prompt: str, mode: str, plan: chain.Start | None) 
         ({hunk.id for hunk in plan.hunks}, {row.id for row in plan.previous}) if plan is not None else (set(), set())
     )
     try:
-        record = _parsed(session.ask(prompt), mode, *known)
+        record = _parsed(session.ask(prompt), mode, *known, labelled)
     except ValueError as error:
-        record = _parsed(session.ask(_RETRY.format(problem=error)), mode, *known)
+        record = _parsed(session.ask(_RETRY.format(problem=error)), mode, *known, labelled)
     lacking = _without_a_finding(record)
     if not lacking:
         return record
     try:  # a review is never lost for this: the first answer stands when the retry does not fit or the engine fails
-        return _parsed(session.ask(_REFUSAL.format(what=lacking)), mode, *known)
+        return _parsed(session.ask(_REFUSAL.format(what=lacking)), mode, *known, labelled)
     except (ValueError, schema.RecordError):
         return record
 
@@ -589,7 +600,9 @@ def _without_a_finding(record: Mapping[str, Any]) -> str:
     return "; ".join(lacking)
 
 
-def _parsed(answer: str, mode: str, hunk_ids: set[str], previous_ids: set[str]) -> dict[str, Any]:
+def _parsed(
+    answer: str, mode: str, hunk_ids: set[str], previous_ids: set[str], labelled: frozenset[str]
+) -> dict[str, Any]:
     blocks = _JSON_BLOCK.findall(answer)
     raw = json.loads(blocks[-1] if blocks else answer)
     if not isinstance(raw, dict) or raw.get("disposition"):
@@ -606,6 +619,12 @@ def _parsed(answer: str, mode: str, hunk_ids: set[str], previous_ids: set[str]) 
         for key, value in record.items()
         if key != "disposition" and not (isinstance(value, list) and not value)
     }
+    for row in record.get("source", []):  # R43.4: a labelled source was never read, so it proves nothing
+        if labelled and row["evidence"] in ("E1", "E2", "E3") and row.get("key", "").casefold() in labelled:
+            raise ValueError(
+                f"the source row for claim {row['claim']!r} is {row['evidence']} on {row['key']}, which the article "
+                "labels as not read: a labelled source gives no evidence row"
+            )
     if mode != "full":
         _known_ids(record.get("hunk", []), hunk_ids, "hunk")
         _known_ids(record.get("previous", []), previous_ids, "earlier finding")

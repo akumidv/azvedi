@@ -35,7 +35,8 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
    Look in the learner's local library first (`azvedi library find <words>`), then in the project's source copies, then on
    the network.
    A source that refuses an ordinary request is not missing: record it with `azvedi sources mark KEY --state needs-human` and
-   return the list, or open it with the learner as the skill `azvedi-sources` says. Narrow the claim only after that.
+   return the list, or open it with the learner as the skill `azvedi-sources` says, before the text is written. Narrow the claim
+   only after that.
    - `E1` to `E3`: a source you opened, cited next to the claim with its key and place (page, section, equation).
      `E1` is the original at its own address; `E2` is an identical copy or mirror of it, with proof that it is the
      same text; `E3` is a local copy or excerpt with its version.
@@ -52,10 +53,16 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
    **Number the sources**, as a scientific text does, so that the reader sees what is taken from a source:
    - Right after a statement taken from a source write its number and the place in it: `[1, §12.2.4]`, `[2, p. 15]`.
      Several sources are `[1], [3]`; `[1, 3]` reads as an interval.
-   - The sources part is a list numbered 1, 2, 3 …; each entry has the author, the title and the key in backticks. One source
-     has one number in the article and in `solution.md`.
+   - The sources part is a list numbered 1, 2, 3 …; each entry has the author, the title and the key in backticks, and
+     the title links the source's address: `[Title](https://…)`. One source has one number in the article and in
+     `solution.md`. No path to a copy goes in an article: azvedi finds a copy by its key (`azvedi sources open KEY`).
    - Put no number on your own reasoning, example or calculation. Number the premises it takes from a source.
-   - Write a number only for a place you opened and found the statement in.
+   - Write a number with a place only when you opened it and found the statement there.
+   - **A useful source nobody could open stays, marked.** Its entry starts with the project's label and a dash, `5. Not verified — …`,
+     and says what it is needed for and what stands in the way; the text writes the label in place of the page, `[5, not verified]`.
+     What is known at second hand is labelled `Indirect — …`, with the way: quoted by `[2]`, an abstract, a catalogue entry. The
+     labels are `[labels]` of `study.toml`, else the language's own. Such a source supports nothing alone: a required claim needs one
+     that was read. Once it is read, the page replaces the label and the number stays.
    - A new source takes the next number. When you remove one, give its number to the last entry and correct its references.
    - Suggested reading that the text does not use goes to a separate list without numbers.
    - Write an array index or a one-element list such as `[1]` as code, in backticks.

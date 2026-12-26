@@ -99,7 +99,18 @@
       "default": {},
       "properties": {
         "manifest": { "type": "string", "minLength": 1, "default": "sources/manifest.json", "description": "List of the local copies of sources; their paths start from its folder." },
-        "pdf_text": { "type": "array", "default": [], "items": { "type": "string" }, "description": "Command that prints the text of a PDF; the file is added as its last argument. {adapters} is azvedi's folder of adapters." }
+        "pdf_text": { "type": "array", "default": [], "items": { "type": "string" }, "description": "Command that prints the text of a PDF; the file is added as its last argument. {adapters} is azvedi's folder of adapters." },
+        "browser": { "type": "string", "default": "", "description": "The browser window the project shares with the learner for the sources nobody can open; empty: none." }
+      }
+    },
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "description": "The words an article writes for a source that was not read or is known at second hand; the language's catalogue holds the defaults. A language without a catalogue and without this table keeps no labels.",
+      "properties": {
+        "unverified": { "type": "string", "description": "The word for a source that was not read; empty: that label is off." },
+        "indirect": { "type": "string", "description": "The word for a source known at second hand; empty: that label is off." }
       }
     },
     "engines": {

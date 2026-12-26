@@ -24,4 +24,4 @@ $self_check
 
 $sources
 
-<!-- The sources the text cites, numbered from 1, one source one number, the key in backticks. Recommended reading the text does not use: a separate list without numbers. -->
+<!-- The sources the text cites, numbered from 1, one source one number; the title of an entry links the source's address and the key stands in backticks. No path to a copy goes in the article: azvedi finds a copy by its key. Recommended reading the text does not use: a separate list without numbers. An entry: 1. [A knot guide](https://example.com/guide) `web:example.com/guide`. -->

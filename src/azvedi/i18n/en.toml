@@ -8,3 +8,7 @@ example = ["## Example"]
 self-check = ["## Check yourself"]
 practice = ["## Practice"]
 sources = ["## Sources"]
+
+[labels]
+unverified = "not verified"
+indirect = "indirect"

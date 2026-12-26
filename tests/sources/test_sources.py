@@ -1,9 +1,13 @@
+import argparse
 import datetime
 import hashlib
 import json
 
+import pytest
+
 from azvedi import cli
-from azvedi.sources import access
+from azvedi.contract import schema
+from azvedi.sources import access, commands
 
 MANIFEST = "sources/manifest.json"
 
@@ -155,12 +159,17 @@ def test_todo_states_and_order(project, capsys):
 
 def test_todo_leaves_out_read_and_present_library_books(project, bookshelf, capsys):
     bookshelf.add("hull", ["one"])
-    line = cite(project, "web:done", "lib:hull", "web:else")
+    line = cite(project, "web:done", "lib:hull", "lib:nothere", "web:else")
     assert run(project, "add", "web:done", str(book(project, "done"))) == 0
     run(project, "mark", "web:done", "--read", "p. 105-110")
     capsys.readouterr()
     assert run(project, "todo") == 0
-    assert capsys.readouterr().out == f"untried     web:else  https://else  units/bowline:{line}\nsummary: untried 1\n"
+    # lib:hull has a file here and is left out; lib:nothere has none, and no address is invented for it
+    assert capsys.readouterr().out == (
+        f"untried     lib:nothere    units/bowline:{line}\n"
+        f"untried     web:else  https://else  units/bowline:{line}\n"
+        "summary: untried 2\n"
+    )
 
 
 def test_todo_lists_units_lines_and_notes(project, capsys):
@@ -358,3 +367,118 @@ def test_plain_drops_format_characters(project, capsys):
     assert run(project, "todo") == 0
     out = capsys.readouterr().out
     assert "paidonly" in out and "\u202e" not in out and "\u2028" not in out
+
+
+def test_todo_lists_recorded_keys_no_article_cites(project, capsys):
+    """R43.5: with no UNIT, every recorded key that no article cites is listed as not cited, in the same state
+    column as the others; with a UNIT, only that unit's cited keys are listed."""
+    run(project, "mark", "web:x", "--state", "needs-human")
+    assert run(project, "add", "web:z", str(book(project, "z"))) == 0
+    line = cite(project, "web:a")
+    capsys.readouterr()
+    assert run(project, "todo") == 0
+    out = capsys.readouterr().out
+    assert "needs-human web:x  https://x  not cited\n" in out
+    assert "received    web:z  https://z  not cited\n" in out
+    assert f"untried     web:a  https://a  units/bowline:{line}\n" in out
+    assert "summary: needs-human 1, untried 1, received 1\n" in out
+    run(project, "mark", "web:z", "--read", "p. 1")
+    capsys.readouterr()
+    assert run(project, "todo") == 0
+    assert "web:z" not in capsys.readouterr().out  # read: nothing waits for it
+    capsys.readouterr()
+    assert run(project, "todo", "units/bowline") == 0
+    assert "not cited" not in capsys.readouterr().out
+
+
+def test_todo_names_the_browser_window_when_a_source_waits(project, capsys):
+    """R43.6: `sources todo` ends with the window's name when a source needs the learner and the contract names
+    one; it ends with the summary when nothing waits or no window is named."""
+    project.edit(
+        "study.toml", 'language = { texts = "en" }\n', 'language = { texts = "en" }\n[sources]\nbrowser = "chrome"\n'
+    )
+    run(project, "mark", "web:x", "--state", "needs-human")
+    capsys.readouterr()
+    assert run(project, "todo") == 0
+    assert capsys.readouterr().out.endswith("browser: chrome\n")
+    run(project, "mark", "web:x", "--state", "dead")  # a dead source needs no learner
+    capsys.readouterr()
+    assert run(project, "todo") == 0
+    assert capsys.readouterr().out.endswith("summary: dead 1\n")
+    project.write("study.toml", 'schema = 1\ngoal = { kind = "learn" }\nlanguage = { texts = "en" }\n')
+    capsys.readouterr()
+    assert run(project, "todo") == 0
+    assert capsys.readouterr().out.endswith("summary: dead 1\n")
+
+
+def test_open_prints_and_opens_the_copy(project, capsys):
+    """R44.2: `sources open KEY` prints the copy's file:// address and asks the system to open it; --print only
+    prints, and a copy that differs from its record is an error, never opened."""
+    assert run(project, "add", "web:a", str(book(project, "paper", b"the copy"))) == 0
+    capsys.readouterr()
+    opened: list[str] = []
+
+    def opener(url):
+        opened.append(url)
+        return True
+
+    args = argparse.Namespace(root=project.root, key="web:a", print=False)
+    assert commands._open(args, opener=opener) == 0
+    (uri,) = opened
+    assert uri == (project.root / "sources" / rows_of(project)[0]["path"]).resolve().as_uri()
+    assert capsys.readouterr().out.strip() == uri
+    capsys.readouterr()
+    assert commands._open(argparse.Namespace(root=project.root, key="web:a", print=True), opener=opener) == 0
+    assert capsys.readouterr().out.strip() == uri
+    assert len(opened) == 1  # --print opened nothing
+    with pytest.raises(ValueError, match="nothing to open it with"):
+        commands._open(args, opener=lambda url: False)
+    (project.root / "sources" / rows_of(project)[0]["path"]).write_bytes(b"tampered")
+    with pytest.raises(schema.RecordError):
+        commands._open(args, opener=opened.append)
+    assert len(opened) == 1  # the differing copy was never opened
+
+
+def test_open_without_a_copy_names_the_address(project, capsys):
+    """R44.3: a key without a copy opens nothing; the refusal names the address when the key gives one, and the
+    command exits non-zero. A `lib:` key has no address of its own."""
+    opened: list[str] = []
+    args = argparse.Namespace(root=project.root, key="web:x", print=False)
+    with pytest.raises(ValueError, match="no local copy for web:x; its address: https://x"):
+        commands._open(args, opener=opened.append)
+    assert opened == []
+    assert run(project, "open", "web:x") == 2
+    assert "its address: https://x" in capsys.readouterr().err
+    with pytest.raises(ValueError, match=r"no local copy for lib:book$"):
+        commands._open(argparse.Namespace(root=project.root, key="lib:book", print=False), opener=opened.append)
+
+
+def test_links_list_the_entries_of_a_unit(project, capsys):
+    """R44.4: `sources links UNIT --json` gives each entry's number, key, title, address and the copy's path or
+    null; a copy that differs from its record gives null and a reason."""
+    (project.root / "units/bowline/README.md").write_text(
+        "# Bowline\n\n## Sources\n\n"
+        "1. [Knot guide](https://knots.example/guide) `web:knots`.\n"
+        "2. Locked page `lib:locked`.\n"
+        "3. **Not verified** — Broken copy `doi:10.1000/bow`.\n",
+        encoding="utf-8",
+    )
+    assert run(project, "add", "web:knots", str(book(project, "knots", b"the copy"))) == 0
+    assert run(project, "add", "doi:10.1000/bow", str(book(project, "bow", b"old"))) == 0
+    (project.root / "sources" / rows_of(project)[1]["path"]).write_bytes(b"tampered")
+    capsys.readouterr()
+    assert run(project, "links", "units/bowline", "--json") == 0
+    document = json.loads(capsys.readouterr().out)
+    assert document["unit"] == "units/bowline"
+    knots, locked, broken = document["sources"]
+    assert knots == {
+        "number": 1,
+        "key": "web:knots",
+        "title": "Knot guide",
+        "address": "https://knots",  # the address follows from the key, as the method says
+        "path": str((project.root / "sources" / rows_of(project)[0]["path"]).resolve()),
+    }
+    assert locked["number"] == 2 and locked["title"] == "Locked page"
+    assert locked["address"] is None and locked["path"] is None  # `lib:` has no page and no copy here
+    assert broken["number"] == 3 and broken["title"] == "Broken copy"
+    assert broken["path"] is None and "differs" in broken["reason"]

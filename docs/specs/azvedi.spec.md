@@ -1441,7 +1441,7 @@ unit or of another one in the same folder; any other TOML file stays covered. Ru
   WHEN that run is stamped · THEN the new file keeps only the other. Test:
   `unit tests/review/test_review_file.py::test_obsolete_remark_is_dropped` · A17.5.
 - **R41.12 — Plan in the data file.** GIVEN a `README.toml` with `[plan]` · WHEN `check` runs · THEN it reads the plan there; a `brief.md` beside it is
-  reported as no longer read. Not built yet.
+  noted as no longer read; without `[plan]` a `brief.md` is an error that says to move it. Not built yet.
 - **R41.13 — What the digest takes.** GIVEN a stamped unit · WHEN a comment of `[plan]` or anything of `[review]` changes · THEN the digest stays; when a claim
   changes · THEN the unit is changed after review. Not built yet.
 - **R41.14 — Each writer its table.** GIVEN a `[plan]` with comments · WHEN `stamp` writes `[review]` · THEN the text of `[plan]` stays byte for byte. Not built yet.
@@ -1487,18 +1487,22 @@ or a comment, a link, and a bracket whose second part is a number or a single le
 hand. `check` SHALL compare them in the text and in the list and SHALL fail a required claim that refers to labelled entries only;
 a review SHALL not ask for copies of labelled sources and SHALL tell the reviewer that they support nothing.
 
-- **R43.1 — Label in both places.** GIVEN `[2, not verified]` and an entry 2 without the label, or a labelled entry referred to with a page ·
-  WHEN `check` runs · THEN it fails naming the number.
+- **R43.1 — Label in both places.** GIVEN `[2, not verified]` and an entry 2 without the label, or a labelled entry referred to with a page or
+  with a bare `[2]` · WHEN `check` runs · THEN it fails naming the number. A mark follows a label: an entry or a place that starts with "Indirect inference" is not labelled.
+  Tests: `unit tests/checks/test_citations.py::test_a_label_must_be_in_both_places`, `::test_a_title_that_starts_with_the_label_word_is_no_label`.
 - **R43.2 — Required claim.** GIVEN a required claim whose only references carry a label · WHEN `check` runs · THEN it fails naming the claim; with one
-  more reference to a source that was read it passes.
+  more reference to a source that was read it passes. Test: `unit tests/checks/test_citations.py::test_a_required_claim_needs_a_source_that_was_read`.
 - **R43.3 — How many wait.** GIVEN two labelled entries · WHEN `check` runs · THEN one note per unit counts them; an entry whose copy is recorded as
-  read is named as ready to lose its label.
+  read is named as ready to lose its label. Test: `unit tests/checks/test_citations.py::test_labelled_entries_are_one_note`.
 - **R43.4 — Review without the copy.** GIVEN a labelled source and suggested reading outside the numbered list, neither with a copy · WHEN `review`
-  runs · THEN it does not refuse for them, and the source index calls the labelled one not verified.
+  runs · THEN it does not refuse for them, and the source index calls the labelled one not verified. The source that quotes an
+  indirect one keeps the standing of its own entry. Tests: `unit tests/review/test_driver.py::test_review_keeps_a_labelled_source_without_a_copy`,
+  `::test_evidence_rows_on_a_labelled_key_go_to_retry`, `unit tests/checks/test_citations.py::test_the_source_that_quotes_an_indirect_one_keeps_its_own_standing`.
 - **R43.5 — Recorded, not cited.** GIVEN a key marked `needs-human` that no article cites · WHEN `sources todo` runs for the whole project · THEN it is listed as
-  not cited.
+  not cited; one whose copy was read is left out. Test: `unit tests/sources/test_sources.py::test_todo_lists_recorded_keys_no_article_cites`.
 - **R43.6 — Window of the project.** GIVEN `[sources].browser` · WHEN the contract is parsed · THEN it carries the name, and an empty one by
-  default; `sources todo` ends with the name when a source needs the learner.
+  default; `sources todo` ends with the name when a source needs the learner. Tests: `unit tests/contract/test_contract.py::test_browser_defaults_to_empty_and_carries_a_name`,
+  `unit tests/sources/test_sources.py::test_todo_names_the_browser_window_when_a_source_waits`.
 
 ### R44 — From an entry to the source · ADDED (D-LINK-WEB, D-LINK-LOCAL) · A17.21
 

@@ -26,10 +26,19 @@ class UnitGroup:
 
 @dataclasses.dataclass(frozen=True)
 class Sources:
-    """Where local copies of sources are listed and how a PDF is turned into text."""
+    """Where local copies of sources are listed, how a PDF is turned into text, and the learner's browser window."""
 
     manifest: str
     pdf_text: tuple[str, ...]
+    browser: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class Labels:
+    """The words an article writes for a source nobody read; empty: the project keeps no labels."""
+
+    unverified: str = ""
+    indirect: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -79,6 +88,7 @@ class Contract:
     delegation: Delegation
     sources: Sources
     engines: tuple[Engine, ...]
+    labels: Labels = Labels()
 
     def digest_exclude(self, kind: str) -> tuple[str, ...]:
         """Return the patterns that every group of this kind leaves out of a digest."""
@@ -103,7 +113,9 @@ def load(path: Path) -> Contract:
 def parse(raw: Mapping[str, object], source: str = FILE_NAME) -> Contract:
     """Validate a contract record and fill in the package defaults."""
     record = schema.validated(raw, "study", source)
-    markers = {**_catalogue(record["language"]["texts"]), **record["markers"]}
+    catalogue = _catalogue(record["language"]["texts"])
+    markers = {**catalogue.get("markers", {}), **record["markers"]}
+    labels = Labels(**{**catalogue.get("labels", {}), **record.get("labels", {})})
     delegation = Delegation(
         mode=record["delegation"]["mode"],
         worker=record["delegation"].get("worker", ""),
@@ -136,7 +148,10 @@ def parse(raw: Mapping[str, object], source: str = FILE_NAME) -> Contract:
         providers=tuple(record["attach"]["providers"]),
         attach_command=record["attach"].get("command", '"$CLAUDE_PROJECT_DIR/.venv/bin/azvedi"'),
         delegation=delegation,
-        sources=Sources(record["sources"]["manifest"], adapter_command(record["sources"]["pdf_text"])),
+        sources=Sources(
+            record["sources"]["manifest"], adapter_command(record["sources"]["pdf_text"]), record["sources"]["browser"]
+        ),
+        labels=labels,
         engines=tuple(
             Engine(
                 name,
@@ -158,9 +173,9 @@ def adapter_command(words: Sequence[str]) -> tuple[str, ...]:
     return tuple(word.replace("{adapters}", adapters) for word in words)
 
 
-def _catalogue(language: str) -> dict[str, list[str]]:
-    """Return the markers shipped for the language; empty when the package ships none for it."""
+def _catalogue(language: str) -> dict[str, object]:
+    """Return the record shipped for the language; empty when the package ships none for it."""
     path = resources.files("azvedi") / "i18n" / f"{language}.toml"
     if not path.is_file():
         return {}
-    return tomllib.loads(path.read_text(encoding="utf-8"))["markers"]
+    return tomllib.loads(path.read_text(encoding="utf-8"))

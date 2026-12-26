@@ -56,9 +56,14 @@ def malformed(key: str) -> bool:
     return scheme != "web" or ("." in value and "/" in value)
 
 
-def address(key: str) -> str:
-    """Return the electronic address a key names, built from its scheme and id."""
+def address(key: str) -> str | None:
+    """Return the electronic address a key names, built from its scheme and id; None for a key with no page.
+
+    A `lib:` or `wiki:` key names a book or a page that has no public address of its own; none is invented.
+    """
     scheme, _, ident = key.partition(":")
+    if scheme in ("lib", "wiki"):
+        return None
     if scheme == "doi":
         return f"https://doi.org/{ident}"
     if scheme == "arxiv":

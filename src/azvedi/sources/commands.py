@@ -7,20 +7,25 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import shutil
 import unicodedata
-from collections.abc import Mapping, Sequence
+import webbrowser
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from azvedi.checks.run import select
 from azvedi.contract import schema, skeleton, study, units
 from azvedi.library import catalogue, keys
-from azvedi.sources import access, grammar, library
+from azvedi.sources import access, grammar, library, numbered
 
 ADDABLE = ("doi", "arxiv", "ssrn", "web")
 ORDERS = ("needs-human", "untried", "received", "missing", "differs", "paywalled", "dead")
 NAME_LIMIT = 200
 PLACES_SHOWN = 3
+# The link text and the address of an entry, for the title `sources links` gives (R44.4).
+_LINK_TEXT = re.compile(r"\[([^\[\]]*)\]\(\s*https?://[^)]*\)")
+_ADDRESS = re.compile(r"<\s*https?://[^>]*>|https?://\S+")
 
 
 def add_parser(commands: argparse._SubParsersAction) -> None:
@@ -35,7 +40,7 @@ def add_parser(commands: argparse._SubParsersAction) -> None:
         parser.set_defaults(sources_run=function)
         return parser
 
-    todo = add("todo", _todo, "list every cited source that is not read yet")
+    todo = add("todo", _todo, "list every cited source that is not read yet, and recorded keys no article cites")
     todo.add_argument("unit", nargs="*", metavar="UNIT", help="unit ids or folders above them; default: all of them")
     mark = add("mark", _mark, "record an obstacle of a source, or a place of its copy that was read")
     mark.add_argument("key", metavar="KEY", help="a source key as the articles write it")
@@ -52,6 +57,12 @@ def add_parser(commands: argparse._SubParsersAction) -> None:
     added.add_argument("--url", help="the address of the source; built from the key without it")
     added.add_argument("--partial", help="what a fragment holds; an excerpt needs it")
     added.add_argument("--replace", action="store_true", help="replace the row of a key that already has one")
+    opening = add("open", _open, "open a source's copy, or name its address when there is no copy here")
+    opening.add_argument("key", metavar="KEY", help="a source key as the articles write it")
+    opening.add_argument("--print", action="store_true", help="print the address only; open nothing")
+    listing = add("links", _links, "list a unit's numbered sources for a reader: number, key, title, address, copy")
+    listing.add_argument("unit", metavar="UNIT", help="unit id or folder above it")
+    listing.add_argument("--json", action="store_true", help="print one JSON document")
 
 
 def run(args: argparse.Namespace) -> int:
@@ -253,7 +264,11 @@ def _mark(args: argparse.Namespace) -> int:
 
 
 def _todo(args: argparse.Namespace) -> int:
-    """List every cited source that is not read yet, the obstacles first."""
+    """List every cited source that is not read yet, the obstacles first.
+
+    With no UNIT, also the recorded keys that no article cites (R43.5), and the shared browser window when a
+    source waits for the learner (R43.6).
+    """
     root, contract = _project(args)
     chosen = select(units.discover(root, contract), args.unit)
     cites: dict[str, list[str]] = {}
@@ -273,22 +288,14 @@ def _todo(args: argparse.Namespace) -> int:
         spelling = spellings[folded]
         if not _cited(spelling, shelf):
             continue
-        stored = _stored_key(records, spelling)
-        record = records[stored] if stored else access.Record()
-        index = _row_of(rows, spelling)
-        if index >= 0:
-            row = rows[index]
-            state = _copy_state(manifest, row)
-            key = str(row.get("key") or spelling)
-            address = str(row.get("url") or "") or grammar.address(key)
-        else:
-            state = record.state or "untried"
-            key = stored or spelling
-            address = grammar.address(key)
+        state, key, address = _state_of(manifest, rows, records, spelling)
+        record = _record_of(records, spelling)
         if record.read and state == "received":
             continue  # a read copy serves; a read mark on a copy that no longer serves does not
         claims = list(dict.fromkeys(waiting.get(folded, [])))
         entries.append((state, key, address, list(dict.fromkeys(places)), record.note, claims))
+    if not args.unit:  # R43.5: keys recorded for the whole project that no article cites
+        entries += _uncited(records, rows, cites, shelf, manifest)
     entries.sort(key=lambda entry: (ORDERS.index(entry[0]), entry[1]))
     for state, key, address, places, note, claims in entries:
         shown = ", ".join(places[:PLACES_SHOWN]) + (
@@ -301,7 +308,127 @@ def _todo(args: argparse.Namespace) -> int:
     counts = {state: sum(1 for entry in entries if entry[0] == state) for state in ORDERS}
     listed = ", ".join(f"{state} {count}" for state, count in counts.items() if count)
     print(f"summary: {listed}" if listed else "summary: nothing to do")
+    if contract.sources.browser and any(entry[0] in ("needs-human", "untried") for entry in entries):  # R43.6
+        print(f"browser: {contract.sources.browser}")
     return 0
+
+
+def _record_of(records: Mapping[str, access.Record], key: str) -> access.Record:
+    """The access record of a key as it is stored; an empty record when the key has none."""
+    stored = _stored_key(records, key)
+    return records[stored] if stored else access.Record()
+
+
+def _state_of(manifest: Path, rows: Sequence[object], records: Mapping[str, access.Record], key: str) -> tuple:
+    """The state, the spelling and the address of a key, from its manifest row or its access record."""
+    index = _row_of(rows, key)
+    if index < 0:
+        return (
+            _record_of(records, key).state or "untried",
+            _stored_key(records, key) or key,
+            grammar.address(key) or "",  # a `lib:` or `wiki:` key has no address; the column stays empty
+        )
+    row = rows[index]
+    spelling = str(row.get("key") or key)
+    return _copy_state(manifest, row), spelling, str(row.get("url") or "") or grammar.address(spelling) or ""
+
+
+def _uncited(
+    records: Mapping[str, access.Record],
+    rows: Sequence[object],
+    cites: Mapping[str, list[str]],
+    shelf: keys.Shelf | None,
+    manifest: Path,
+) -> list[tuple]:
+    """R43.5: the entries of the recorded keys that no article cites, for a whole-project `todo`."""
+    entries = []
+    for key in _recorded(records, rows):
+        folded = key.casefold()
+        if folded in cites or not _cited(key, shelf):
+            continue
+        state, spelling, address = _state_of(manifest, rows, records, key)
+        record = _record_of(records, key)
+        if not (record.read and state == "received"):  # as for the cited ones: a read copy waits for nothing
+            entries.append((state, spelling, address, ["not cited"], record.note, ()))
+    return entries
+
+
+def _recorded(records: Mapping[str, access.Record], rows: Sequence[object]) -> list[str]:
+    """Every key recorded in access.json or in the manifest, in the spelling each first has."""
+    found: dict[str, str] = {}
+    stored = [*records, *(row["key"] for row in rows if isinstance(row, dict) and isinstance(row.get("key"), str))]
+    for key in stored:
+        found.setdefault(str(key).casefold(), str(key))
+    return list(found.values())
+
+
+def _open(args: argparse.Namespace, opener: Callable[[str], bool] | None = None) -> int:
+    """R44.2, R44.3: print the copy's file:// address and ask the system to open it.
+
+    `--print` prints only; without a copy, the key's address is named when it has one and the command fails.
+    """
+    root, contract = _project(args)
+    key = args.key
+    if not grammar.KEY.fullmatch(key):
+        raise ValueError(f"{key!r} is not a source key of the grammar doi:, arxiv:, ssrn:, web:, git:, lib:, wiki:")
+    copies = library.found([key], root, contract, os.environ)
+    if key not in copies:
+        address = grammar.address(key)
+        raise ValueError(f"no local copy for {key}" + (f"; its address: {address}" if address else ""))
+    url = copies[key].path.resolve().as_uri()
+    print(url)
+    if not args.print and not (opener or webbrowser.open)(url):
+        raise ValueError(f"the system has nothing to open it with; the copy is at {copies[key].path}")
+    return 0
+
+
+def _links(args: argparse.Namespace) -> int:
+    """R44.4: the machine-readable list of a unit's numbered sources: number, key, title, address and copy.
+
+    A copy that differs from its record gives a null path and a reason.
+    """
+    root, contract = _project(args)
+    chosen = select(units.discover(root, contract), [args.unit])
+    if len(chosen) != 1:
+        raise ValueError(f"{args.unit} is not one unit")
+    unit = chosen[0]
+    rows = []
+    for entry in numbered.entries(unit.article.read_text(encoding="utf-8"), contract):
+        key = entry.keys[0] if entry.keys else ""
+        reason = ""
+        try:
+            copies = library.found([key], root, contract, os.environ)
+        except schema.RecordError as error:
+            copies, reason = {}, str(error)
+        row = {
+            "number": entry.number,
+            "key": key,
+            "title": _title(entry),
+            "address": grammar.address(key) if key else None,
+            "path": str(copies[key].path) if key in copies else None,
+        }
+        if reason:
+            row["reason"] = reason
+        rows.append(row)
+    if not rows and not args.json:
+        print(f"{unit.id} has no numbered list of sources")
+    if args.json:
+        print(json.dumps({"schema": 1, "unit": unit.id, "sources": rows}, indent=2, ensure_ascii=False))
+    else:
+        for row in rows:
+            print(f"{row['number']}  {row['key']}  {row['title']}  {row['address'] or '-'}  {row['path'] or 'no copy'}")
+    return 0
+
+
+def _title(entry: numbered.Entry) -> str:
+    """The entry's title: its link text, else its text without label, key and address."""
+    if (hit := _LINK_TEXT.search(entry.text)) and hit[1].strip():
+        return hit[1].strip()
+    text = numbered.unlabelled_text(entry)
+    for key in entry.keys:
+        text = text.replace(f"`{key}`", "")
+    text = _ADDRESS.sub("", text)
+    return " ".join(text.split()).strip(" -—:*.,;")
 
 
 def _waiting(chosen: Sequence[units.Unit]) -> dict[str, list[str]]:

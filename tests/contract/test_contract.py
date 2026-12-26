@@ -44,6 +44,24 @@ def test_language_without_catalogue_gets_no_english_markers():
     assert study.parse({**MINIMAL, "language": {"texts": "ru"}}).markers == {}
 
 
+def test_browser_defaults_to_empty_and_carries_a_name():
+    assert study.parse(MINIMAL).sources.browser == ""
+    assert study.parse({**MINIMAL, "sources": {"browser": "chrome"}}).sources.browser == "chrome"
+
+
+def test_labels_default_from_the_language_catalogue():
+    assert study.parse(MINIMAL).labels == study.Labels("not verified", "indirect")
+    assert study.parse({**MINIMAL, "labels": {"unverified": "не читано"}}).labels == study.Labels(
+        "не читано", "indirect"
+    )
+
+
+def test_a_language_without_catalogue_and_without_labels_keeps_none():
+    assert study.parse({**MINIMAL, "language": {"texts": "ru"}}).labels == study.Labels()
+    ru = study.parse({**MINIMAL, "language": {"texts": "ru"}, "labels": {"indirect": "из вторых рук"}})
+    assert ru.labels == study.Labels("", "из вторых рук")
+
+
 def test_engine_carries_level_model_and_effort():
     engines = {"lens": {"family": "y", "level": "verifier", "model": "m1", "effort": "medium", "command": ["run"]}}
     (engine,) = study.parse({**MINIMAL, "engines": engines}).engines

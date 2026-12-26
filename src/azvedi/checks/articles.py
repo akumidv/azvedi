@@ -8,7 +8,7 @@ import re
 from collections.abc import Iterator, Mapping, Set
 from pathlib import Path
 
-from azvedi.checks import links
+from azvedi.checks import citations, links
 from azvedi.checks.finding import Finding
 from azvedi.contract import markers, schema, skeleton, study, units
 from azvedi.library import keys as book_keys
@@ -95,9 +95,13 @@ def copies(
 ) -> Iterator[Finding]:
     """One note per unit: the article cites source keys with no local copy, and a review would ask for them.
 
+    With a numbered list the keys of its labelled entries need no copy, so a review does not ask for them either.
     `lib:` keys are left out on a machine without a library; a copy or a library that cannot be used is the note.
     """
     keys = [key for key in library.cited(text) if not grammar.malformed(key)]
+    needed = citations.unlabelled(text, contract)
+    if needed is not None:
+        keys = [key for key in keys if key.casefold() in needed]
     try:
         if any(grammar.is_lib(key) for key in keys):  # a key the catalogue lacks is an error of its own
             shelf = book_keys.shelf(environ)

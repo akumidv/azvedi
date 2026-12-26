@@ -3,6 +3,7 @@ import shutil
 import sys
 import tempfile
 import tomllib
+from pathlib import Path
 
 import pytest
 from support import GOOD, RESULT, add_engine, answer_with, fresh_answers, make_desk, review
@@ -427,3 +428,59 @@ def test_effort_depends_on_the_mode(desk, capsys):
     assert {step["effort"] for step in desk.steps()} == {"medium"}
     used = [records.load_run(desk.root / f".azvedi/reviews/bowline-{number}").reviewer_effort for number in (1, 2)]
     assert used == ["high", "medium"]
+
+
+def listed(desk):
+    """A numbered sources list in the desk article: entry 1 has its copy, entry 2 is labelled and has none, and
+    a suggested reading outside the list has none either (R43.4)."""
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds [1] and [2, not verified].")
+    desk.edit(
+        "units/bowline/README.md",
+        "## 3. Check yourself",
+        "## Sources\n\n1. Knot guide `web:knots`.\n2. Not verified — Locked page `web:locked`.\n\n"
+        "Suggested reading: `web:extra`.\n\n## 3. Check yourself",
+    )
+
+
+def test_review_keeps_a_labelled_source_without_a_copy(desk, capsys):
+    """R43.4: a labelled source and a suggested reading outside the list need no copy; the review does not
+    refuse for them, and the source index calls the labelled one not verified."""
+    listed(desk)
+    code, printed = review(desk, capsys)
+    assert code == 0, printed
+    assert len(desk.steps()) == 2  # the attempt and the review; nothing refused along the way
+    fresh_answers(desk, "I loop it.", "no json", "no json")  # a form failure keeps the scratch copy
+    code, printed = review(desk, capsys)
+    assert code != 0
+    work = Path(printed.split("scratch folder ")[1].split(" ")[0])
+    index = (work / "copy" / "sources" / "INDEX.md").read_text(encoding="utf-8")
+    assert "Not verified, support nothing" in index
+    assert "`web:locked`" in index
+
+
+def test_evidence_rows_on_a_labelled_key_go_to_retry(desk, capsys):
+    """R43.4: an evidence row E1 to E3 on a labelled key goes to the retry — the source was never read."""
+    listed(desk)
+    bad = answer_with(
+        source=[
+            {"claim": "holds", "evidence": "E1", "key": "web:locked", "locator": "p. 1", "outcome": "supports"},
+            {"claim": "strength", "evidence": "E5", "outcome": "supports"},
+        ]
+    )
+    desk.answers("I loop it.", bad, GOOD)
+    code, printed = review(desk, capsys)
+    assert code == 0, printed
+    steps = desk.steps()
+    assert len(steps) == 3
+    assert "does not fit" in steps[2]["prompt"]
+    assert "labels as not read" in steps[2]["prompt"]
+
+
+def test_index_names_no_labelled_source_when_the_list_labels_none(desk, capsys):
+    """The index carries the heading only when the article's list labels a source."""
+    desk.answers("I loop it.", "no json", "no json")  # the review fails on form; the scratch copy is kept
+    code, printed = review(desk, capsys)
+    assert code != 0
+    work = Path(printed.split("scratch folder ")[1].split(" ")[0])
+    index = (work / "copy" / "sources" / "INDEX.md").read_text(encoding="utf-8")
+    assert "Not verified" not in index

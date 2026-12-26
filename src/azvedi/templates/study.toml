@@ -16,6 +16,15 @@ mode = "remind"            # off | remind | enforce: the hook holds the main ses
 # remind_kb = 60           # reading since the last delegation: one reminder
 # ask_kb = 160             # then a request to confirm; must be larger than remind_kb
 
+[sources]
+# browser = ""             # the browser window shared with the learner for the sources nobody can open; empty: none
+
+# The words an article writes for a source nobody read; the language's catalogue holds the defaults
+# (English: "not verified", "indirect"). A language without a catalogue and without [labels] keeps none.
+# [labels]
+# unverified = "not verified"
+# indirect = "indirect"
+
 # Reviewing engines for `azvedi review`; the owner sets each one's level, azvedi never guesses it:
 # a stamp needs a verifier-level engine of another family; a worker-level engine runs only when
 # named with --engine, its report is kept and gives no stamp.
