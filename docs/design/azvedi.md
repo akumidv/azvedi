@@ -400,6 +400,14 @@ outcome-required claim with no marker, and a duplicate id. The reviewer confirms
 outcome; a missing claim is a finding. Kind, `outcome_required` and `time_sensitive` are read from the inventory,
 never from a report row.
 
+**Numbered citations** (D-CITE-FORM). A statement taken from a source carries the source's number and the place in it,
+`[1, §12.2.4]`; the part marked `sources` lists the sources from 1, each entry with its key. A statement with no number is
+the author's own: a derivation, a calculation or an explanation. `check` fails a number with no entry, an entry nothing refers
+to, a list whose numbers are not 1, 2, 3 …, and a claim whose text does not refer to the `sources` its inventory
+entry names. The tool sees that a reference is there; whether the place supports the statement, and whether an
+unnumbered one was taken from somewhere, the reviewer judges. An older article without a numbered list gets one note until
+its next rework (D-CITE-OLD).
+
 **Escalation ladder when the original is unavailable.** Each accepted key claim records the rung it rests on.
 
 | Rung | When | Recorded | Checked by | Stamp binds |
@@ -498,6 +506,14 @@ arrive on write or re-review and never in a bulk pass (a human acknowledgement m
 §17), and the graph computes a blast radius but never decides editorial vs
 substantive.
 
+**The engine under the graph is chosen before plans are built.** `alatyr`, the owner's separate standard-library-only
+package for graphs of declared links, is designed for this use: its design names azvedi as a consumer, with `requires`
+and a study gap in azvedi's own ontology (its kind `gap` is reserved, so a study gap is `study_gap` there). It has no
+implementation yet, so nothing waits for it. When work on `plan/` starts, the owner decides between its core, if that
+works by then, and a graph of azvedi's own of the v1 size above; taking it means one exception to the rule that the
+core imports nothing outside the standard library (ADR [0005 D01](../adr/0005-packaging-attachment.md#d01)). Either way
+the kinds, the three declaration states and the rules of this section stay azvedi's.
+
 ## 10. Similarity and the decision module
 
 Some recurring questions are closed choices that a model can *propose* well and a human or reviewer *accepts*:
@@ -514,9 +530,10 @@ Some recurring questions are closed choices that a model can *propose* well and 
 ships a **similarity port** with a stdlib lexical default (BM25 over unit text); embedding similarity and learned
 deciders come from an **external decision module** reached through an adapter — a process adapter (JSON ask on stdin,
 answer on stdout) or a library adapter — configured in the consumer's contract. azvedi declares its points as data
-and feeds labelled outcomes (the human's or reviewer's acceptance) back to the module. The module is akmon's design
-`metis` (`ask`/`answer`/`outcome` messages, points as config, `knn-embedding` deciders, promotion only by a
-statistical test on held-out labels); azvedi depends on its message schema, never on akmon (D-DECISION).
+and feeds labelled outcomes (the human's or reviewer's acceptance) back to the module. The module is `veta`, a separate
+package (ADR 0003 D03 names it by its earlier design name in akmon, `metis`): `ask`/`answer`/`outcome` messages, points
+as config, deciders promoted only by a statistical test on held-out labels. Its answering core and adapters are built,
+its learning cycle is not. azvedi depends on its message schema, never on akmon (D-DECISION).
 
 **Embeddings save input, not judgement.** An embedding score is model-versioned and not tool-verifiable, so it is
 never a `tool`-level fact (§16). Through the external adapter it may rank candidates for retrieval points —
@@ -935,6 +952,10 @@ and accepted the disposition of the four external reviews of v1.
 | D-REVIEW-RECORD | driver-written `run.toml` plus a validated `result.toml`; review copy built by the tool; derived `access`; contamination `no\|yes\|unknown` | [0001 D05](../adr/0001-trust-loop.md#d05) |
 | D-REVIEW-RECORDS | one tool-written review file beside the article (`README.toml`); run folders in `.azvedi/reviews/`, out of git | [0001 D09](../adr/0001-trust-loop.md#d09) |
 | D-ARTICLE-DATA | the data file keeps only what belongs to the article and cannot be computed again; derived data in `.azvedi/`, views in the reader | [0001 D09](../adr/0001-trust-loop.md#d09) |
+| D-CITE-FORM, D-CITE-OLD | a statement taken from a source carries `[number, place]`, checked against a numbered list; older articles at their next rework | [0002 D07](../adr/0002-evidence.md#d07) |
+| D-REVIEW-SEVERITY, D-REVIEW-LATE | major = misleads in what the article teaches; from the last round a late major finding on old text may be deferred | [0001 D10](../adr/0001-trust-loop.md#d10) |
+| D-PLAN-IN-TOML | the plan is `[plan]` of `README.toml`, `[review]` stays the tool's; replaces `brief.md` (not built yet) | [0001 D11](../adr/0001-trust-loop.md#d11) |
+| D-SRC-WINDOW, D-SRC-LABEL, D-SRC-INDIRECT | unread sources: sought alone, then with the learner before writing; numbered and labelled; never the only support of a required claim | [0002 D08](../adr/0002-evidence.md#d08) |
 | D-REVIEW-MODES | `full`, `change`, `evidence`, `upgrade`, `editorial`, `pre-check`; tool-computed impact set; snapshots | [0001 D06](../adr/0001-trust-loop.md#d06) |
 | D-CHANGE-BASE | a change review starts from any reviewed text, stamped or not; the stamp rests on a chain of runs from a `full` or a stamped one | [0001 D04](../adr/0001-trust-loop.md#d04) |
 | D-ENGINE-ADAPTER | the driver runs a declared adapter process; capabilities from a closed set, shown or the run fails, absent ones fail closed; `azvedi engines` | [0001 D07](../adr/0001-trust-loop.md#d07) |

@@ -21,3 +21,7 @@ $practice
 $self_check
 
 <!-- One task on a changed input or a nearby case. Put the answer in solution.md and link it here. -->
+
+$sources
+
+<!-- The sources the text cites, numbered from 1, one source one number, the key in backticks. Recommended reading the text does not use: a separate list without numbers. -->

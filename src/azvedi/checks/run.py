@@ -8,7 +8,7 @@ import os
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 
-from azvedi.checks import articles, executions, library_keys, links
+from azvedi.checks import articles, citations, executions, library_keys, links
 from azvedi.checks.finding import Finding
 from azvedi.contract import markers, schema, skeleton, study, units
 from azvedi.review import records
@@ -142,6 +142,7 @@ def _unit_findings(
                 tally.counts["claims"] += len(plan.claims)
                 tally.counts["declared"] += len(plan.executions)
                 yield from articles.brief(unit, plan, text, scope)
+                yield from citations.findings(unit, plan, text, contract, scope.root)
                 if tally.say is not None:
                     yield from executions.run_all(root, unit, plan, tally.say, tally.counts)
     for page in pages:

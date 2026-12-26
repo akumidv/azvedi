@@ -134,6 +134,11 @@ def _holds(pattern: Sequence[str], parts: Sequence[str]) -> bool:
     return fnmatch.fnmatchcase(parts[0], pattern[0]) and _holds(tuple(pattern[1:]), parts[1:])
 
 
+def matches(path: str, patterns: Sequence[str]) -> bool:
+    """Whether a path (posix, from the unit folder) matches any of the contract's declared patterns."""
+    return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
+
+
 def resolve(declared: str, aliases: Mapping[str, str]) -> str:
     """Return the current id of a declared unit, following the contract's moves."""
     current = unit_id(declared)

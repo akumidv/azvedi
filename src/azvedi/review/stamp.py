@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import dataclasses
-import fnmatch
 import re
 import tomllib
 from collections.abc import Mapping, Sequence
@@ -38,7 +37,7 @@ def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> unit
     files = digest.covered(unit, found, rests_on)
     current = digest.digest(unit, found, rests_on)
     plan = skeleton.load(unit.brief) if unit.brief.is_file() else None
-    answers = [path for path, _ in files if _matches(path, contract.answers(unit.kind))]
+    answers = [path for path, _ in files if units.matches(path, contract.answers(unit.kind))]
     built = chain.build(root, contract, unit, folder)
     reasons = gate.refusals(built, plan, answers, current)
     if built.runs and built.runs[0].run.basis != rests_on.id:
@@ -179,10 +178,6 @@ def _other_tables(unit: units.Unit) -> Mapping[str, Any]:
     except ValueError as error:
         raise RefusedError([f"{unit.data.name} is not valid TOML, a stamp would lose its tables: {error}"]) from error
     return {key: value for key, value in raw.items() if key not in ("schema", "review")}
-
-
-def _matches(path: str, patterns: Sequence[str]) -> bool:
-    return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
 
 
 def _write(path: Path, text: str) -> None:

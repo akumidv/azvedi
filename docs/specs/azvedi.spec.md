@@ -271,6 +271,10 @@ no review file, or whose digits differ from the recorded digest, is no stamp.
 - **R6.22 — Affected claim without a new row.** GIVEN a change run whose impact set holds a required claim and whose result
   has no row for it, while the run before has one · WHEN `stamp` runs · THEN it refuses naming the claim; an unaffected
   claim keeps its earlier row. Test: `unit tests/review/test_stamp.py::test_affected_claim_needs_a_new_row` · A17.5.
+- **R6.23 — Late major finding.** GIVEN a chain whose latest run is of the last round or later, and a major, not blocking finding that the
+  triage `deferred` with a reason · WHEN the line it names stood in the text an earlier run reviewed · THEN `stamp` lets it pass and keeps
+  it; in an earlier round, on new text, without a line or without a reason it refuses, naming the finding and what is
+  missing. Test: `unit tests/review/test_stamp.py::test_late_major_finding_may_be_deferred`.
 
 ### R7 — Editorial and basis restamps are bounded · ADDED (D-EDITORIAL (a), D-DIGEST (a), amended) · A17.3, A17.18
 
@@ -442,6 +446,11 @@ accept a `pre-check` run or a run inside the author's context.
   · WHEN a `full` and a `change` review run · THEN the adapter gets `high` and `medium`, and each run records the effort it
   used; a mode that is not named takes `effort`. Test:
   `unit tests/review/test_driver.py::test_effort_depends_on_the_mode`.
+- **R12.20 — No limit on serious findings.** GIVEN the review method · WHEN a prompt is built · THEN it asks for every blocking and major
+  finding and limits only the minor ones. Test: `unit tests/review/test_driver.py::test_only_minor_findings_are_limited`.
+- **R12.21 — A refusal has its finding.** GIVEN an answer with `inventory_complete` or `coverage_confirmed` false, or a row `partial` or
+  `contradicts`, and no major or blocking finding · WHEN it is read · THEN the reviewer is asked once more, and told which answer lacks its finding.
+  Test: `unit tests/review/test_driver.py::test_refusal_without_a_finding_is_asked_again`.
 - **R12.18 — Size and spend.** GIVEN a review · WHEN it runs · THEN before the first model call it prints the engine, the
   model, the effort and the size of the review copy, and at the end the input, cached and output tokens, marked as
   estimated when the adapter reported none. Test: `unit tests/review/test_driver.py::test_size_and_spend_are_printed`.
@@ -900,6 +909,12 @@ refuse an outcome-required row whose `access` is below the D-CARDS minimum for i
 - **R24.15 — Text that did not change.** GIVEN a unit whose digest is the one of its latest run · WHEN a `change` review is
   requested · THEN it is refused before any model call. Test:
   `unit tests/review/test_pack.py::test_change_of_unchanged_text_refused` · A17.5.
+- **R24.16 — Self-check solved again only when touched.** GIVEN a unit with an answer file and a change that touches neither the answer
+  files, nor the self-check part, nor a claim marked in that part · WHEN a `change` review runs · THEN no attempt is asked for, the run records
+  why, the answer is in the copy from the start, and `stamp` accepts the run. Test: `unit tests/review/test_pack.py::test_untouched_self_check_is_not_solved_again`.
+- **R24.17 — Sources of the affected claims.** GIVEN a change that reaches one of two claims with different sources · WHEN a `change` pack is
+  built · THEN it holds the copies for the impact set and the changed places, the index names the others as not given, and an evidence row
+  that rests on one of those is sent back. Test: `unit tests/review/test_pack.py::test_change_pack_holds_only_affected_sources`.
 
 ### R25 — Escalation is on signal and budgets are reserved · ADDED (ADR 0006 D03, amended) · A17.5, A17.18
 
@@ -1097,6 +1112,11 @@ from a sources-checked row, whose rows reference `claim_id`.
   `unit tests/checks/test_articles.py::test_claim_sources_are_cited`.
 - **R29.10 — Claims without sources.** GIVEN claims planned at E1–E3 or E6 with no `sources` · WHEN `check` runs · THEN
   one note per unit names them. Test: `unit tests/checks/test_articles.py::test_claims_without_sources_are_one_note`.
+- **R29.11 — Evidence that cannot be accepted.** GIVEN a required claim of kind `inference` planned at E5 · WHEN `check` runs · THEN it fails naming the
+  claim, its kind and the evidence that kind allows; one planned at E6, which the gate does not accept yet, gets a note. Test:
+  `unit tests/checks/test_articles.py::test_planned_evidence_must_fit_the_kind`.
+- **R29.12 — Copies a review will ask for.** GIVEN a unit with a skeleton that cites a source without a local copy · WHEN `check` runs · THEN one
+  note per unit names the keys. Test: `unit tests/checks/test_articles.py::test_missing_copies_are_one_note`.
 
 ### R30 — A review run is a driver record plus a validated result · ADDED (D-REVIEW-RECORD) · A17.5
 
@@ -1365,10 +1385,10 @@ settings of the harness, SHALL keep every other entry, and with the mode `off` S
 session only, SHALL name the level that should do the work with the project's agent or model for it, and SHALL let the call
 through when it fails itself.
 
-- **R40.1 — Unit edit.** GIVEN `enforce` · WHEN the main session changes more than three lines of a unit's article, code or chart ·
-  THEN the call is denied with the way to hand it over; three lines pass; with `remind` the call passes with the same text. Test:
+- **R40.1 — Unit edit.** GIVEN `enforce` · WHEN the main session changes more than ten lines of a unit's article, code or chart ·
+  THEN the call is denied with the way to hand it over; ten lines pass; with `remind` the call passes with the same text. Test:
   `unit tests/attach/test_delegation.py::test_unit_edit`.
-- **R40.2 — Small edits add up.** GIVEN `enforce` · WHEN the lines changed in units since the last delegation exceed twelve · THEN the next
+- **R40.2 — Small edits add up.** GIVEN `enforce` · WHEN the lines changed in units since the last delegation exceed thirty · THEN the next
   small edit is denied. Test: `unit tests/attach/test_delegation.py::test_small_edits_add_up`.
 - **R40.3 — Shell write.** GIVEN `enforce` · WHEN a shell command redirects into, or edits in place, a file of a unit · THEN it is denied; a
   command that only reads or runs that file passes. Test: `unit tests/attach/test_delegation.py::test_shell_write`.
@@ -1419,6 +1439,11 @@ unit or of another one in the same folder; any other TOML file stays covered. Ru
 - **R41.11 — Obsolete remark.** GIVEN a stamped unit with two kept remarks and a change run that answers `obsolete` on one ·
   WHEN that run is stamped · THEN the new file keeps only the other. Test:
   `unit tests/review/test_review_file.py::test_obsolete_remark_is_dropped` · A17.5.
+- **R41.12 — Plan in the data file.** GIVEN a `README.toml` with `[plan]` · WHEN `check` runs · THEN it reads the plan there; a `brief.md` beside it is
+  reported as no longer read. Not built yet.
+- **R41.13 — What the digest takes.** GIVEN a stamped unit · WHEN a comment of `[plan]` or anything of `[review]` changes · THEN the digest stays; when a claim
+  changes · THEN the unit is changed after review. Not built yet.
+- **R41.14 — Each writer its table.** GIVEN a `[plan]` with comments · WHEN `stamp` writes `[review]` · THEN the text of `[plan]` stays byte for byte. Not built yet.
 - **R41.9 — Other tables.** GIVEN a data file with a top-level table besides `[review]` · WHEN `stamp` and `restamp --basis` run, and
   when that table changes · THEN its values stay, and the unit stays `verified` with `check` green. Test:
   `unit tests/review/test_review_file.py::test_other_tables_are_kept`.
@@ -1428,12 +1453,58 @@ unit or of another one in the same folder; any other TOML file stays covered. Ru
 - **R41.8 — Moved unit.** GIVEN a stamped unit whose folder is moved with its review file · WHEN `status` runs · THEN it stays
   `verified`. Test: `unit tests/review/test_review_file.py::test_stamp_moves_with_the_unit`.
 
+### R42 — Numbered citations · ADDED (D-CITE-FORM, D-CITE-OLD) · A17.4
+
+For a unit with a skeleton whose `sources` part holds a numbered list, `check` SHALL compare the references `[N]` and
+`[N, place]` of the article and its Markdown answer files with the list, and SHALL fail each mismatch below. Text in code
+or a comment, a link, and a bracket whose second part is a number or a single letter SHALL NOT count as a reference.
+
+- **R42.1 — Number with no entry.** GIVEN a list of two sources and `[3]` in the article or an answer file · WHEN `check` runs
+  · THEN it fails naming the number, the file and the line. Test:
+  `unit tests/checks/test_citations.py::test_a_reference_to_no_entry_fails`.
+- **R42.2 — Unused entry.** GIVEN an entry no reference uses · WHEN `check` runs · THEN it fails naming the number. Test:
+  `unit tests/checks/test_citations.py::test_an_entry_no_reference_uses_fails`.
+- **R42.3 — List order.** GIVEN a list numbered 1, 3 · WHEN `check` runs · THEN it fails. Test:
+  `unit tests/checks/test_citations.py::test_entries_must_be_numbered_in_order`.
+- **R42.4 — One source, one number.** GIVEN two entries with one key, in any letter case · WHEN `check` runs · THEN it fails naming
+  the key. Test:
+  `unit tests/checks/test_citations.py::test_one_key_may_be_the_first_key_of_one_entry_only`.
+- **R42.5 — Claim and its source.** GIVEN a claim whose `sources` name a key and whose text refers to no entry with it · WHEN
+  `check` runs · THEN it fails naming the claim and the key. Test:
+  `unit tests/checks/test_citations.py::test_a_claim_text_must_cite_its_entry`.
+- **R42.6 — Not a reference.** GIVEN `[1, 3]`, `[0, T]`, `[1](#a)` and `x[1]` in a code span · WHEN `check` runs · THEN none counts. Test:
+  `unit tests/checks/test_citations.py::test_what_is_no_reference`.
+- **R42.7 — Older article.** GIVEN an article that cites keys without a numbered list · WHEN `check` runs · THEN it gives one note and
+  no error. Test:
+  `unit tests/checks/test_citations.py::test_a_cited_key_without_a_list_is_one_note`.
+- **R42.8 — Entry without a key.** GIVEN an entry with no key in backticks · WHEN `check` runs · THEN a note names its number. Test:
+  `unit tests/checks/test_citations.py::test_an_entry_without_a_key_is_a_note`.
+
+### R43 — Sources nobody read are kept and marked · ADDED (D-SRC-WINDOW, D-SRC-LABEL, D-SRC-INDIRECT) · A17.21
+
+`[labels].unverified` and `[labels].indirect` are the words an article writes for a source that was not read, or is known at second
+hand. `check` SHALL compare them in the text and in the list and SHALL fail a required claim that refers to labelled entries only;
+a review SHALL not ask for copies of labelled sources and SHALL tell the reviewer that they support nothing.
+
+- **R43.1 — Label in both places.** GIVEN `[2, not verified]` and an entry 2 without the label, or a labelled entry referred to with a page ·
+  WHEN `check` runs · THEN it fails naming the number.
+- **R43.2 — Required claim.** GIVEN a required claim whose only references carry a label · WHEN `check` runs · THEN it fails naming the claim; with one
+  more reference to a source that was read it passes.
+- **R43.3 — How many wait.** GIVEN two labelled entries · WHEN `check` runs · THEN one note per unit counts them; an entry whose copy is recorded as
+  read is named as ready to lose its label.
+- **R43.4 — Review without the copy.** GIVEN a labelled source and suggested reading outside the numbered list, neither with a copy · WHEN `review`
+  runs · THEN it does not refuse for them, and the source index calls the labelled one not verified.
+- **R43.5 — Recorded, not cited.** GIVEN a key marked `needs-human` that no article cites · WHEN `sources todo` runs for the whole project · THEN it is listed as
+  not cited.
+- **R43.6 — Window of the project.** GIVEN `[sources].browser` · WHEN the contract is parsed · THEN it carries the name, and an empty one by
+  default; `sources todo` ends with the name when a source needs the learner.
+
 | Athlos | Requirements |
 |---|---|
 | A17.1 reference baseline and golden fixtures | R21.1 |
 | A17.2 contract, markers, discovery, work levels, machine-record schemas (first deliverable, owner-accepted) | R1, R2, R3, R22.1, R22.2 |
 | A17.3 digest, status, stamp, restamp, stamp gate | R4, R6.1, R6.2, R5.1–R5.10, R6.4–R6.12, R6.15–R6.17, R7.1–R7.5 |
-| A17.4 sources, manifest, claim inventory, quote cards, evidence gate, freshness | R8, R9, R10, R23.1–R23.4, R23.6–R23.10, R27.1, R29, R32.1–R32.5 |
+| A17.4 sources, manifest, claim inventory, quote cards, evidence gate, freshness | R8, R9, R10, R23.1–R23.4, R23.6–R23.10, R27.1, R29, R32.1–R32.5, R42 |
 | A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15 |
 | A17.6 mechanical checks | R5.11, R13 |
 | A17.7 reference adoption through shims and first stamps | R21.2–R21.5 |
@@ -1449,7 +1520,7 @@ unit or of another one in the same folder; any other TOML file stays covered. Ru
 | A17.17 outline packs and two-pass merge, basis-mapping coverage and outline acceptance | R26.1–R26.5, R27.2–R27.10, R27.12–R27.14, R28.5–R28.10 |
 | A17.18 change, evidence, editorial and upgrade modes, snapshots and impact set, budgets with reservation and escalation | R6.14, R7.6, R24.7, R24.8, R25.1–R25.3, R25.5, R25.7–R25.9 |
 | A17.20 local library: catalogue, places, update, duplicates, folder hints, full text, `lib:` keys | R34, R37 |
-| A17.21 sources gathered with the learner | R38 |
+| A17.21 sources gathered with the learner | R38, R43 |
 | A17.22 delegation: method text and the hook | R40 |
 
 Split requirements keep their header on the earlier step and tag each scenario: R6 and R7 (A17.3 gate and restamps;

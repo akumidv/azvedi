@@ -37,9 +37,19 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
      root and fails when it exits non-zero, when a label is not printed, or when a number is outside its tolerance.
      Give every computed claim at least one row of its own in `expect`.
    - `E6`: agreement of independent sources, only for a definition, convention or practice.
-   A claim planned at E1–E3 or E6 names its keys in `sources`; the text still names the source next to the claim in
-   words the reader understands.
+   A claim planned at E1–E3 or E6 names its keys in `sources`, and the text refers to them by number (below).
 4. **Write the article** from the brief. Put `<!-- azvedi:claim <id> -->` next to each planned claim.
+   **Number the sources**, as a scientific text does, so that the reader sees what is taken from a source:
+   - Right after a statement taken from a source write its number and the place in it: `[1, §12.2.4]`, `[2, p. 15]`.
+     Several sources are `[1], [3]`; `[1, 3]` reads as an interval.
+   - The sources part is a list numbered 1, 2, 3 …; each entry has the author, the title and the key in backticks. One source
+     has one number in the article and in `solution.md`.
+   - Put no number on your own reasoning, example or calculation. Number the premises it takes from a source.
+   - Write a number only for a place you opened and found the statement in.
+   - A new source takes the next number. When you remove one, give its number to the last entry and correct its references.
+   - Suggested reading that the text does not use goes to a separate list without numbers.
+   - Write an array index or a one-element list such as `[1]` as code, in backticks.
+   An older article gets its numbers when it is next reworked; until then `check` prints a note.
 5. **Check:** `azvedi check <unit path>` — add `--run` when the brief declares `[[execution]]`; it runs them and
    compares the numbers. Fix every `ERROR`; read every `note`.
 6. **Leave the status as draft.** Only a review followed by the stamp tool changes it.

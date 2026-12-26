@@ -13,6 +13,10 @@ def cite(project, keys):
 
 
 NOTE = "note  units/bowline/brief.md: claims 'holds' planned at E1-E3 or E6 name no sources"
+UNCOUNTED = (
+    "note  units/bowline/README.md: the article cites {count} source key(s), but the sources are not a numbered"
+    " list, so the citations were not checked"
+)
 
 
 def test_unknown_key_reported(project, bookshelf, capsys):
@@ -21,6 +25,7 @@ def test_unknown_key_reported(project, bookshelf, capsys):
     code, output = check(project, capsys)
     assert code == 1
     assert output[:-2] == [
+        UNCOUNTED.format(count=5),
         f"ERROR units/bowline/README.md:{line}: the library catalogue has no key `lib:absent`",
         f"ERROR units/bowline/README.md:{line}: the library catalogue has no key `lib:known@epub`",
         NOTE,
@@ -34,6 +39,7 @@ def test_skipped_without_catalogue(project, tmp_path, monkeypatch, capsys):
     assert code == 0
     assert output[:-2] == [
         "note  library: 2 `lib:` key(s) skipped: no library on this machine",
+        UNCOUNTED.format(count=2),
         NOTE,
     ]
 
@@ -44,4 +50,4 @@ def test_proposed_key_noted(project, bookshelf, capsys):
     code, output = check(project, capsys)
     assert code == 0
     note = "`lib:draft-book` cites a work that is still proposed: its key may change"
-    assert output[:-2] == [f"note  units/bowline/README.md:{line}: {note}", NOTE]
+    assert output[:-2] == [UNCOUNTED.format(count=1), f"note  units/bowline/README.md:{line}: {note}", NOTE]
