@@ -26,8 +26,8 @@ reads, a mid-level model writes. Read it again after the context was compacted.
    goes to the skill `azvedi-sources`, not off the list. Narrow or drop a claim
    you cannot support.
 4. **Write** the article and mark each claim with `<!-- azvedi:claim ID -->`.
-5. **Check:** `azvedi check <unit id>`; fix every `ERROR`, read every `note`. It does not run the unit's code: run it and
-   compare the numbers yourself.
+5. **Check:** `azvedi check <unit id>`; fix every `ERROR`, read every `note`. Add `--run` when the brief declares
+   executions: it runs them from the project root and compares the numbers they print.
 6. **State:** `azvedi status <unit id>`. Leave a new unit as a draft; only a review and `azvedi stamp` make it verified.
 
 When only the project's owner can decide something, ask as `questions.md` in the method folder says.

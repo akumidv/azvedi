@@ -2,7 +2,7 @@ import tomllib
 
 from azvedi import cli
 from azvedi.checks import run
-from azvedi.contract import study
+from azvedi.contract import schema, study
 
 UNIT = "tea/questions/01_brewing/02_steep"
 
@@ -34,6 +34,14 @@ def test_brief_template_is_valid_toml(consumer, capsys):
     cli.main(["new", UNIT, "--title", "x", "--root", str(consumer)])
     text = (consumer / UNIT / "brief.md").read_text(encoding="utf-8")
     assert tomllib.loads(text.split("```toml\n")[1].split("```")[0])["schema"] == 1
+
+
+def test_brief_lists_the_allowed_values(consumer, capsys):
+    cli.main(["new", UNIT, "--title", "x", "--root", str(consumer)])
+    text = (consumer / UNIT / "brief.md").read_text(encoding="utf-8")
+    claim = schema.load_schema("skeleton")["properties"]["claim"]["items"]["properties"]
+    for name in ("kind", "planned_evidence", "section"):
+        assert " | ".join(claim[name]["enum"]) in text
 
 
 def test_brief_is_headed_by_the_unit_title(consumer, capsys):

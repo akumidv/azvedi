@@ -17,7 +17,7 @@ def test_unknown_key_reported(project, bookshelf, capsys):
     line = cite(project, "`lib:known` `lib:old-name` `lib:known@pdf` `lib:absent` `lib:known@epub`")
     code, output = check(project, capsys)
     assert code == 1
-    assert output[:-1] == [
+    assert output[:-2] == [
         f"ERROR units/bowline/README.md:{line}: the library catalogue has no key `lib:absent`",
         f"ERROR units/bowline/README.md:{line}: the library catalogue has no key `lib:known@epub`",
     ]
@@ -28,7 +28,7 @@ def test_skipped_without_catalogue(project, tmp_path, monkeypatch, capsys):
     cite(project, "`lib:one` `lib:two` `lib:one`")
     code, output = check(project, capsys)
     assert code == 0
-    assert output[:-1] == ["note  library: 2 `lib:` key(s) skipped: no library on this machine"]
+    assert output[:-2] == ["note  library: 2 `lib:` key(s) skipped: no library on this machine"]
 
 
 def test_proposed_key_noted(project, bookshelf, capsys):
@@ -37,4 +37,4 @@ def test_proposed_key_noted(project, bookshelf, capsys):
     code, output = check(project, capsys)
     assert code == 0
     note = "`lib:draft-book` cites a work that is still proposed: its key may change"
-    assert output[:-1] == [f"note  units/bowline/README.md:{line}: {note}"]
+    assert output[:-2] == [f"note  units/bowline/README.md:{line}: {note}"]

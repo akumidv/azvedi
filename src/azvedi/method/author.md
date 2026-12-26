@@ -16,8 +16,10 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
      are two units.
    - `prerequisites`: unit ids the explanation relies on. The article links every one of them. An
      id with no unit yet is reported as a gap, not an error.
-   - `example` and `self_check`: what will be built and asked.
-   - `[[claim]]`: each statement the outcome depends on, with its kind and the evidence planned for it.
+   - `example` and `self_check`: what will be built and asked. In a survey article, one that compares
+     tools or approaches and computes nothing, one line each is enough and `practice` may be empty.
+   - `[[claim]]`: each statement the outcome depends on, with its kind and the evidence planned for it. `brief.md`
+     lists the allowed values of `kind`, `planned_evidence` and `section` as comments; take a value from there.
 3. **Find the evidence**, then narrow or drop a claim you cannot support. Model memory is never evidence.
    Look in the learner's local library first (`azvedi library find <words>`), then in the project's source copies, then on
    the network.
@@ -30,10 +32,13 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
    - `E5`: a number printed by code. Name its run in the claim (`execution`) and describe the run in `[[execution]]`:
      the command, the text printed right before the number, the value as the article states it, and a tolerance.
      Arithmetic shown in full in the text is `E4` and needs no run. If the program prints tables, let it also print
-     each key number on its own labelled line. `azvedi check` does not run the command: run it and compare yourself.
+     each key number on its own labelled line. `azvedi check --run <unit path>` runs the command from the project
+     root and fails when it exits non-zero, when a label is not printed, or when a number is outside its tolerance.
+     Give every computed claim at least one row of its own in `expect`.
    - `E6`: agreement of independent sources, only for a definition, convention or practice.
 4. **Write the article** from the brief. Put `<!-- azvedi:claim <id> -->` next to each planned claim.
-5. **Check:** `azvedi check <unit path>`. Fix every `ERROR`; read every `note`.
+5. **Check:** `azvedi check <unit path>` — add `--run` when the brief declares `[[execution]]`; it runs them and
+   compares the numbers. Fix every `ERROR`; read every `note`.
 6. **Leave the status as draft.** Only a review followed by the stamp tool changes it.
 7. **After a review**, follow [revise.md](revise.md): who decides on a finding, and when to stop.
 
@@ -51,3 +56,4 @@ When only the project's owner can decide something, ask as [questions.md](questi
 | Self-check | One task applies the idea to a changed input or a nearby case. It is not a question already answered in the practice part. |
 
 The self-check answer goes to `solution.md`, linked from the task, so that a learner and a reviewer can try it first.
+Answers to coding tasks go where the project's rules put them, each linked from its own task.

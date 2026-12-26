@@ -10,7 +10,9 @@ from azvedi.library import keys
 from azvedi.sources import library
 
 
-def findings(articles: Mapping[str, Path], environ: Mapping[str, str]) -> list[Finding]:
+def findings(
+    articles: Mapping[str, Path], environ: Mapping[str, str], counts: dict[str, int] | None = None
+) -> list[Finding]:
     """Report unknown keys and proposed works; `articles` maps the name shown to the file.
 
     Without a library on this machine the keys cannot be checked: one note says how many were left out.
@@ -21,6 +23,8 @@ def findings(articles: Mapping[str, Path], environ: Mapping[str, str]) -> list[F
         for number, key in library.citations(article.read_text(encoding="utf-8"))
         if key.startswith("lib:")
     ]
+    if counts is not None:
+        counts["keys"] += len({key for _, _, key in cited})
     if not cited:
         return []
     shelf = keys.shelf(environ)

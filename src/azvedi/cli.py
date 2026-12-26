@@ -82,6 +82,13 @@ def _parser() -> argparse.ArgumentParser:
         command.set_defaults(run=function)
         if name == "status":
             command.add_argument("--json", action="store_true", help="print one JSON document (R39) instead of lines")
+        if name == "check":
+            command.add_argument(
+                "--run",
+                dest="do_run",  # `run` is the command function's own default name
+                action="store_true",
+                help="run each declared execution and compare the numbers it prints",
+            )
     reviewing = commands.add_parser("review", help="have a unit reviewed by an engine of another family")
     reviewing.add_argument("unit", help="unit id")
     reviewing.add_argument("--engine", default="", help="engine of study.toml; default: the first of another family")
@@ -165,11 +172,24 @@ def _restamp(root: Path, contract: study.Contract, args: argparse.Namespace) -> 
 
 
 def _check(root: Path, contract: study.Contract, args: argparse.Namespace) -> int:
-    report = run.run(root, contract, args.paths)
+    if args.do_run and not args.paths:
+        raise ValueError("--run needs at least one unit path")
+    report = run.run(root, contract, args.paths, say=_announce if args.do_run else None)
     for finding in report.findings:
         print(finding)
     print(f"checked {report.checked}, errors {report.errors}, units without brief.md {report.without_brief}")
+    looked = report.looked
+    hint = "" if args.do_run or not looked.declared else " (--run starts them)"
+    print(
+        f"looked at: claims {looked.claims}, links {looked.links}, lib: keys {looked.keys}, "
+        f"executions run {looked.run} of {looked.declared}{hint}"
+    )
     return 1 if report.errors else 0
+
+
+def _announce(text: str) -> None:
+    """Say that one execution starts, before it does."""
+    print(text, flush=True)
 
 
 def _sync(root: Path, contract: study.Contract, args: argparse.Namespace) -> int:

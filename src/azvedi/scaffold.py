@@ -34,4 +34,6 @@ def _values(contract: study.Contract, title: str) -> dict[str, str]:
     if missing:
         raise schema.RecordError(f"{study.FILE_NAME} does not declare markers.{', markers.'.join(missing)}")
     values = {name.replace("-", "_"): contract.markers[name][0] for name in names}
-    return {**values, "title": title, "draft": contract.status_words["draft"]}
+    claim = schema.load_schema("skeleton")["properties"]["claim"]["items"]["properties"]
+    allowed = {f"allowed_{name}": " | ".join(claim[name]["enum"]) for name in ("kind", "planned_evidence", "section")}
+    return {**values, **allowed, "title": title, "draft": contract.status_words["draft"]}

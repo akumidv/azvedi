@@ -18,10 +18,12 @@ _HTML_ID = re.compile(r"<[^>]*\s(?:id|name)=[\"']([^\"']+)[\"']")
 _INLINE_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 
 
-def broken_links(path: Path, root: Path) -> Iterator[Finding]:
+def broken_links(path: Path, root: Path, counts: dict[str, int] | None = None) -> Iterator[Finding]:
     """Report every relative link of a Markdown file whose target or anchor does not exist."""
     file = path.relative_to(root).as_posix()
     for number, target in _relative_targets(path):
+        if counts is not None:
+            counts["links"] += 1
         if problem := _problem(path, target):
             yield Finding(file, number, f"{problem}: {target}")
 

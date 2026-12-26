@@ -444,6 +444,20 @@ without any extra installed.
 - **R13.14 — Prerequisite not linked.** GIVEN a `brief.md` declaring an existing unit the article does not link · WHEN
   `check` runs · THEN it fails naming the prerequisite; a declared unit that does not exist is a note. Test:
   `unit tests/checks/test_articles.py::test_declared_prerequisite_must_be_linked`.
+- **R13.15 — Numbers of a run.** GIVEN a unit whose `[[execution]]` states expected numbers · WHEN `check --run` runs on
+  it · THEN it runs each command from the project root and fails, naming the unit, the execution and the label, when the
+  command ends with a non-zero status, a label is not printed, or a number is outside its tolerance; without `--run` no
+  command is started, and `--run` without a path is refused before anything is started. Test:
+  `unit tests/checks/test_executions.py::test_run_compares_printed_numbers`.
+- **R13.16 — Fewer numbers than computed claims.** GIVEN an execution named by more claims planned at E5 than its
+  `expect` has rows · WHEN `check` runs · THEN a note names the execution and both counts. Test:
+  `unit tests/checks/test_articles.py::test_fewer_expected_numbers_than_e5_claims_is_a_note`.
+- **R13.17 — What was checked.** GIVEN any selection · WHEN `check` ends · THEN after the findings it prints how many
+  planned claims, local links and `lib:` keys it looked at, and how many executions it ran out of those declared. Test:
+  `unit tests/checks/test_run.py::test_summary_counts_what_was_checked`.
+- **R13.18 — Allowed values in the skeleton.** GIVEN a unit made by `new` · WHEN its `brief.md` is read · THEN it lists
+  the allowed values of `kind`, `planned_evidence` and `section`, taken from the skeleton schema. Test:
+  `unit tests/test_scaffold.py::test_brief_lists_the_allowed_values`.
 
 ## Graph and plans
 

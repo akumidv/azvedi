@@ -23,6 +23,7 @@ def test_core_commands_without_extras(consumer):
         "ERROR knots/questions/00_loops/02_eight/README.md: 0 status lines, expected exactly one",
         "ERROR tea/questions/01_brewing/01_time/README.md:7: missing link target: ../02_missing/README.md",
         "checked 10, errors 2, units without brief.md 5",
+        "looked at: claims 0, links 8, lib: keys 0, executions run 0 of 0",
     ]
 
 

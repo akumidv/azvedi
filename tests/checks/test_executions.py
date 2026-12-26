@@ -1,0 +1,130 @@
+"""`azvedi check --run` runs the brief's executions and compares the numbers they print (R13.15)."""
+
+import sys
+
+from azvedi import cli
+from azvedi.checks import run
+from azvedi.contract import study
+
+BRIEF = "units/bowline/brief.md"
+
+ROPE = """# Rope
+
+**Status:** draft
+
+**Outcome:** knot it.
+
+**Prerequisites:** none
+
+## Explanation
+
+It holds.
+
+## Example
+
+A line.
+
+## Check yourself
+
+Tie it.
+"""
+
+ROPE_BRIEF = """```toml
+schema = 1
+outcome = "knot it"
+prerequisites = []
+example = "a line"
+self_check = "tie it"
+
+[[execution]]
+id = "table"
+command = "{command}"
+expect = [{ label = "total =", value = 6.09, tolerance = 0.01 }]
+```
+"""
+
+
+def errors(project, *paths, do_run=False):
+    report = run.run(project.root, study.load(project.root / "study.toml"), paths, say=_announce if do_run else None)
+    return [str(finding) for finding in report.findings if not finding.is_note]
+
+
+def _announce(text: str) -> None:
+    print(text, flush=True)
+
+
+def declare(project, brief, command, expect='expect = [{ label = "total =", value = 6.09, tolerance = 0.01 }]'):
+    block = f'\n[[execution]]\nid = "table"\ncommand = "{command}"\n{expect}\n'
+    project.edit(brief, 'section = "explanation"\n', f'section = "explanation"\n{block}')
+
+
+def test_run_compares_printed_numbers(project):
+    project.write("units/bowline/count.py", 'print("total = 6.09")\n')
+    declare(project, BRIEF, f"{sys.executable} units/bowline/count.py")
+    assert errors(project, "units/bowline", do_run=True) == []
+    project.write("units/bowline/count.py", 'print("total = 7.5")\n')
+    found = errors(project, "units/bowline", do_run=True)
+    assert len(found) == 1
+    assert "units/bowline" in found[0] and "'table'" in found[0] and "'total ='" in found[0]
+
+
+def test_two_units_run_each_execution_once(project):
+    project.write("units/bowline/count.py", 'print("total = 6.09")\n')
+    declare(project, BRIEF, f"{sys.executable} units/bowline/count.py")
+    project.write("units/rope/count.py", 'print("total = 6.09")\n')
+    project.write("units/rope/README.md", ROPE)
+    project.write("units/rope/brief.md", ROPE_BRIEF.replace("{command}", f"{sys.executable} units/rope/count.py"))
+    contract = study.load(project.root / "study.toml")
+    report = run.run(project.root, contract, ["units/bowline", "units/rope"], say=_announce)
+    assert (report.looked.run, report.looked.declared) == (2, 2)
+    assert [str(finding) for finding in report.findings if not finding.is_note] == []
+
+
+def test_missing_command_fails_once(project):
+    expect = 'expect = [{ label = "a =", value = 1.0 }, { label = "b =", value = 2.0 }]'
+    declare(project, BRIEF, "no-such-command", expect)
+    found = errors(project, "units/bowline", do_run=True)
+    assert len(found) == 1  # one finding for the run, not one per label
+    assert "exited 127" in found[0]
+
+
+def test_failed_run_shows_its_last_line(project):
+    project.write("units/bowline/count.py", "import sys\nprint('noise')\nsys.exit(3)\n")
+    expect = 'expect = [{ label = "a =", value = 1.0 }, { label = "b =", value = 2.0 }]'
+    declare(project, BRIEF, f"{sys.executable} units/bowline/count.py", expect)
+    found = errors(project, "units/bowline", do_run=True)
+    assert len(found) == 1
+    assert found[0].endswith("exited 3: noise")
+
+
+def test_absent_label_fails(project):
+    project.write("units/bowline/count.py", "print('nothing here')\n")
+    declare(project, BRIEF, f"{sys.executable} units/bowline/count.py")
+    found = errors(project, "units/bowline", do_run=True)
+    assert len(found) == 1
+    assert "did not print label 'total ='" in found[0]
+
+
+def test_comma_decimal_is_the_same_number(project):
+    project.write("units/bowline/count.py", "print('total = 6,09')\n")
+    declare(project, BRIEF, f"{sys.executable} units/bowline/count.py")
+    assert errors(project, "units/bowline", do_run=True) == []
+
+
+def test_without_run_no_command_starts(project):
+    project.write("units/bowline/count.py", "open('raced.txt', 'w').write('x')\n")
+    declare(project, BRIEF, f"{sys.executable} units/bowline/count.py")
+    assert errors(project, "units/bowline") == []
+    assert not (project.root / "raced.txt").exists()
+
+
+def test_each_command_is_announced(project, capsys):
+    project.write("units/bowline/count.py", "print('total = 6.09')\n")
+    declare(project, BRIEF, f"{sys.executable} units/bowline/count.py")
+    run.run(project.root, study.load(project.root / "study.toml"), ["units/bowline"], say=_announce)
+    assert "running units/bowline table" in capsys.readouterr().out
+
+
+def test_run_without_a_path_is_refused(project, capsys):
+    assert cli.main(["check", "--run", "--root", str(project.root)]) == 2
+    assert "--run needs" in capsys.readouterr().err

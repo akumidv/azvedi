@@ -105,6 +105,23 @@ def test_computed_claim_names_its_run(project, claim, execution, expected):
     assert expected in "".join(found)
 
 
+def test_fewer_expected_numbers_than_e5_claims_is_a_note(project):
+    claims = "".join(
+        f'[[claim]]\nid = "n{number}"\nkind = "computed"\noutcome_required = false\nplanned_evidence = "E5"\n'
+        f'section = "example"\nexecution = "table"\n'
+        for number in (1, 2)
+    )
+    row = '{ label = "a =", value = 1.0 }'
+    run_block = f'[[execution]]\nid = "table"\ncommand = "x"\nexpect = [{row}]\n'
+    project.edit(BRIEF, 'section = "explanation"\n', f'section = "explanation"\n{claims}{run_block}')
+    contract = study.load(project.root / "study.toml")
+    assert [str(finding) for finding in run.run(project.root, contract).findings] == [
+        "note  units/bowline/brief.md: execution 'table' backs 2 E5 claims, but `expect` has 1"
+    ]
+    project.edit(BRIEF, f"[{row}]", f"[{row}, {row}]")
+    assert run.run(project.root, contract).findings == ()
+
+
 def test_new_unit_outside_the_legacy_list_needs_a_brief(consumer):
     contract = consumer / "study.toml"
     contract.write_text(contract.read_text(encoding="utf-8") + 'legacy_units = "old.txt"\n', encoding="utf-8")

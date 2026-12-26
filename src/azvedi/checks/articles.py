@@ -3,17 +3,27 @@
 from __future__ import annotations
 
 import collections
+import dataclasses
 import re
 from collections.abc import Iterator, Mapping, Set
 from pathlib import Path
 
 from azvedi.checks import links
 from azvedi.checks.finding import Finding
-from azvedi.contract import markers, schema, skeleton, study, units
+from azvedi.contract import markers, skeleton, study, units
 from azvedi.status import declared
 
 REQUIRED_PARTS = ("outcome", "prerequisites", "explanation", "example", "self-check")
 _CLAIM = re.compile(r"<!--\s*azvedi:claim\s+(.*?)\s*-->")
+
+
+@dataclasses.dataclass(frozen=True)
+class Scope:
+    """Where an article is and what its names mean: the project root, the existing unit ids and the aliases."""
+
+    root: Path
+    known: Set[str]
+    aliases: Mapping[str, str]
 
 
 def status_line(text: str, file: str, contract: study.Contract) -> Iterator[Finding]:
@@ -42,19 +52,14 @@ def rubric(text: str, file: str, contract: study.Contract) -> Iterator[Finding]:
             yield Finding(file, found[0].line, f"the part {contract.markers[name][0]!r} (marker.{name}) is empty")
 
 
-def brief(unit: units.Unit, text: str, root: Path, known: Set[str], aliases: Mapping[str, str]) -> Iterator[Finding]:
+def brief(unit: units.Unit, plan: skeleton.Skeleton, text: str, scope: Scope) -> Iterator[Finding]:
     """Check the skeleton and that the article carries the claims it plans."""
-    file = unit.article.relative_to(root).as_posix()
+    file = unit.article.relative_to(scope.root).as_posix()
     brief_file = f"{unit.id}/{units.BRIEF}"
-    try:
-        plan = skeleton.load(unit.brief)
-    except schema.RecordError as error:
-        yield Finding(brief_file, 0, str(error))
-        return
-    linked = links.linked_folders(unit.article, root)
+    linked = links.linked_folders(unit.article, scope.root)
     for declared_id in plan.prerequisites:
-        current = units.resolve(declared_id, aliases)
-        if current not in known:
+        current = units.resolve(declared_id, scope.aliases)
+        if current not in scope.known:
             yield Finding(brief_file, 0, f"prerequisite {declared_id!r} is not an existing unit (a gap)", is_note=True)
         elif current not in linked:
             yield Finding(file, 0, f"no link to the prerequisite {current!r} that {units.BRIEF} declares")
@@ -71,6 +76,13 @@ def _executions(plan: skeleton.Skeleton, brief_file: str) -> Iterator[Finding]:
             yield Finding(brief_file, 0, f"claim {claim.id!r} names the unknown execution {claim.execution!r}")
         elif claim.planned_evidence == "E5" and not claim.execution:
             yield Finding(brief_file, 0, f"claim {claim.id!r} plans E5 but names no execution")
+    computed = collections.Counter(claim.execution for claim in plan.claims if claim.planned_evidence == "E5")
+    for execution_id, rows in plan.expected.items():
+        if computed[execution_id] > len(rows):
+            message = (
+                f"execution {execution_id!r} backs {computed[execution_id]} E5 claims, but `expect` has {len(rows)}"
+            )
+            yield Finding(brief_file, 0, message, is_note=True)
 
 
 def _claims(plan: skeleton.Skeleton, text: str, file: str, brief_file: str) -> Iterator[Finding]:

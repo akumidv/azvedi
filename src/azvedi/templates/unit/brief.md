@@ -13,10 +13,10 @@ exclusions = []
 # One block per key claim; the article marks it with <!-- azvedi:claim ID -->.
 # [[claim]]
 # id = "early-exercise"
-# kind = "definition"
+# kind = "definition"  # allowed: $allowed_kind
 # outcome_required = true
-# planned_evidence = "E1"
-# section = "explanation"
+# planned_evidence = "E1"  # allowed: $allowed_planned_evidence
+# section = "explanation"  # allowed: $allowed_section
 
 # A run that prints a number of the article; the claim names it: execution = "table".
 # [[execution]]
