@@ -1528,10 +1528,11 @@ ask for a path to it in an article.
 ### R45 — A reviewer gets the project's rules · ADDED (D-RULES-LAYERS, ADR 0005 D09) · A17.5
 
 `[review].rules` SHALL list the rule files a review puts into the reviewer's copy. `{theme}` in a path stands for the first folder of the unit. The
-reviewer SHALL be told that they are requirements on the article, that the stricter rule wins, and that they never change the form of the answer.
+reviewer SHALL be told that they are requirements on the article, that the stricter rule wins, that a breach of a rule marked `[major]` is `major`
+(D-RULES-SEVERITY, ADR 0005 D10), and that they never change the form of the answer.
 
 - **R45.1 — In the copy.** GIVEN `rules = ["_rules/review.md", "_rules/{theme}.md"]` and a unit of the theme `ds` · WHEN `review` runs · THEN `rules/` of the copy
-  holds both files, the prompt names them, and the run record keeps the path and sha256 of each. Test:
+  holds both files, the prompt names them and the mark `[major]`, and the run record keeps the path and sha256 of each. Test:
   `unit tests/review/test_rules.py::test_rules_reach_the_reviewer`.
 - **R45.2 — Missing file.** GIVEN a listed path without `{theme}` that does not exist, is outside the project or is no UTF-8 text · WHEN `check` runs · THEN it fails naming
   it. A `{theme}` path without a file for some theme is no error. Test:

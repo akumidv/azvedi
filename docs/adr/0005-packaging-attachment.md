@@ -185,3 +185,18 @@ Decision-ID: DEC-0005/D09 · Code: D-RULES-LAYERS, D-RULES-SELFCHECK, D-RULES-SE
   while the tool is in use, and links to moved headings are checked by the project's own scripts.
 - **Reconsider if:** articles written under the split rules break project rules more often than before.
 - **Links:** design §14; spec [R19, R36](../specs/azvedi.spec.md).
+
+<a id="d10"></a>
+### D10 — A project rule may make its breach a major finding
+
+Decision-ID: DEC-0005/D10 · Code: D-RULES-SEVERITY
+
+- **Scope:** the severity of a breach of a rule from `[review].rules`. Extends [D09](#d09).
+- **Premises:** by [0001 D10](0001-trust-loop.md#d10) a finding is `major` when a reader who trusts the text errs. A table copied from a book, or
+  a colleague's name in the text, misleads no reader, so its breach would be `minor`, though the reference's rules call it major.
+- **Choice:** (a) a rule may carry the mark `[major]`; its breach is then `major`. A rule without the mark keeps the severities of the method, and
+  no mark makes a breach `blocking`.
+- **Alternatives rejected:** no mark — a breach of rights could pass as a trifle.
+- **Consequences:** the project answers for the number of marks: each one can hold a stamp back.
+- **Reconsider if:** reviews stop ending because of marked rules.
+- **Links:** spec [R45](../specs/azvedi.spec.md); [method/review.md](../../src/azvedi/method/review.md).

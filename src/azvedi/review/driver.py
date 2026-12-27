@@ -112,10 +112,11 @@ _RULES = """
 # The project's rules
 
 `rules/` holds this project's rules for the article: its requirements on what the article teaches and how.
-A breach of one is a finding, with the severities of the method. Where a rule and the method differ, the stricter
-rule wins. A rule never changes the form of your answer, the severities, or what counts as evidence. A link in a
-rule file to a file outside your copy is not followed. In a change review they apply to the changed text; a breach in
-unchanged text is not reported.
+A breach of one is a finding, with the severities of the method;
+a breach of a rule marked `[major]` is `major`, even when no reader would err because of it.
+Where a rule and the method differ, the stricter rule wins. A rule never changes the form of your answer, the meaning of
+the severities otherwise, or what counts as evidence. A link in a rule file to a file outside your copy is not followed.
+In a change review they apply to the changed text; a breach in unchanged text is not reported.
 The rule files are: {files}
 """
 _RETRY = """The JSON block does not fit: {problem}

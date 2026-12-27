@@ -37,6 +37,7 @@ def test_rules_reach_the_reviewer(desk, capsys):
     assert "rules/review.md" in prompt and "rules/units.md" in prompt
     assert "requirements on what the article teaches" in prompt
     assert "the stricter" in prompt and "never changes the form of your answer" in prompt
+    assert "a breach of a rule marked `[major]` is `major`" in prompt
     run = run_record(desk, "bowline-1")
     assert [(row["path"], row["sha256"]) for row in run["rules"]] == [
         ("_rules/review.md", hashlib.sha256(b"Keep every term plain.\n").hexdigest()),
