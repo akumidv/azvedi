@@ -132,7 +132,7 @@ texts are English. Nothing the tools parse depends on a natural language:
 discovery with exclusion globs per unit kind, markers, status/label text, the renderer's slug rule (`[render]`),
 evidence policy (authority classes, corroboration threshold, refresh cadence per key scheme `[evidence.refresh]`,
 card window), defaults of the reproduction sandbox (timeout, environment, network policy — §8), the list of units older
-than the contract (`[check].legacy_units`: any other unit must have a `brief.md`), answer-bearing files per unit kind (`answers` globs, default `solution*`, §7),
+than the contract (`[check].legacy_units`: any other unit must have a plan), answer-bearing files per unit kind (`answers` globs, default `solution*`, §7),
 engines (`[engines.<id>]`: work level — §16 `worker`, `author`, `verifier` — model family, batch capability, optional
 token budgets, and the adapter with its declared capabilities, §7), ladder, planning budget, a default effort per unit
 kind (§11), tracks (`[plan.tracks.<id>]` with goal, conditions, targets, priorities and an optional
@@ -165,7 +165,7 @@ longest alias wins, and a heading's number is ignored. A heading opens a part up
 of its level or higher; any other marker line opens a part up to the end of its paragraph, its own text included. A part
 may occur several times and is empty only when all its occurrences are.
 
-**Prerequisites have one owner:** `brief.md` where it exists, by unit id, and the article must link each of them; in an
+**Prerequisites have one owner:** the plan (`[plan]` of `README.toml`) where it exists, by unit id, and the article must link each of them; in an
 older unit the article's links are the only declaration.
 
 **The rubric** (normative here until the method split moves it into `method/`, which then owns it and this section
@@ -182,7 +182,7 @@ links to it). Each part is located through its marker id (§4), never through a 
 
 The rubric is the same for every goal; only the self-check form follows the goal. An illustration earns its place
 when it helps the learner do the task. `check` fails a unit missing a required part and a marker whose part is
-empty (spec R13), for every unit or, with `[check].rubric = "with-skeleton"`, for units that have a `brief.md`
+empty (spec R13), for every unit or, with `[check].rubric = "with-skeleton"`, for units that have a plan
 (D-A17-FAST); a missing, unsolvable or misleading self-check, a material error or an unsupported
 outcome-required claim is a blocking review finding (§6). The layout rules (one article per unit, companions in the
 unit folder, a separately assessable outcome as a separate unit, section pages as navigation) are those of this
@@ -390,7 +390,7 @@ memory). **E7 never counts, alone or in any number.**
 
 The claim-kind table and authority classes are contract data with these defaults; a theme may tighten them.
 
-**The claim inventory** (D-CLAIMS) makes the gate enumerable. The skeleton (`brief.md`, §17) carries a TOML block of
+**The claim inventory** (D-CLAIMS) makes the gate enumerable. The skeleton (`[plan]` of `README.toml`, §17) carries a TOML block of
 `[[claim]]` entries: `id` (ASCII), `kind`, `outcome_required`, `planned_evidence` (E1–E6), `time_sensitive`, `section`
 (a rubric marker id), optional `depends_on` (claim ids), optional `sources` (the keys it rests on; ADR 0002 D06)
 and, for a claim planned at E5, `execution` (the id of its `[[execution]]` record in the same block). The article
@@ -428,7 +428,7 @@ claim marked `time_sensitive` needs a declared cadence for its keys, or `check` 
 refetches: a changed sha256 derives `evidence-changed`, and an elapsed cadence without a refresh derives
 `evidence-stale`, which a `--verified-only` plan does not count as verified. An `evidence` review (§7) clears either.
 
-**Reproduction sandbox.** Each claim planned at E5 names an execution record, `[[execution]]` in the unit's `brief.md`
+**Reproduction sandbox.** Each claim planned at E5 names an execution record, `[[plan.execution]]` in the unit's `README.toml`
 (command, inputs, the outputs it produces, a tolerance per output value — absolute or relative —, timeout,
 environment, network policy); one record may serve several claims. The E5 rerun executes the command in a temporary
 directory holding copies of the declared inputs, with a timeout, an environment cleared except declared variables, and
@@ -798,7 +798,7 @@ task with a task statement owned by the package**, not a by-product of drafting.
 | Artifact | Covers | Contents | Where | Accepted by |
 |---|---|---|---|---|
 | theme outline | a theme or section | items (concepts, methods, conditions and limits, competing conventions, common errors, applications, goal practice), each with an id, intended outcome, depth per goal, proposed prerequisites and `basis`; an `out-of-scope` list with reasons; an `unsure` list | `outline.toml` at the theme root (path declared in the contract; ASCII keys, surface text in the material language) | the owner (D-OUTLINE-ACCEPT) |
-| unit skeleton | one unit | outcome, prerequisites, the rubric's sections, the claim inventory (§8), the example to build, the self-check task for the goal and any goal practice tasks, `effort_minutes` (optional), exclusions, the outline item id and outline digest it was cut from (none only while the theme has no accepted outline; once it has one, `check` fails a skeleton without an id) | the unit's brief (`brief.md`: a TOML block plus prose) | the orchestrator |
+| unit skeleton | one unit | outcome, prerequisites, the rubric's sections, the claim inventory (§8), the example to build, the self-check task for the goal and any goal practice tasks, `effort_minutes` (optional), exclusions, the outline item id and outline digest it was cut from (none only while the theme has no accepted outline; once it has one, `check` fails a skeleton without an id) | `[plan]` of the unit's `README.toml` ([0001 D11](../adr/0001-trust-loop.md#d11)) | the orchestrator |
 
 **A separate task in a clean context.** The orchestrator launches each outline or skeleton pass in a fresh context.
 `azvedi pack outline <theme>` and `azvedi pack skeleton <unit>` assemble the pack:
@@ -955,7 +955,7 @@ and accepted the disposition of the four external reviews of v1.
 | D-ARTICLE-DATA | the data file keeps only what belongs to the article and cannot be computed again; derived data in `.azvedi/`, views in the reader | [0001 D09](../adr/0001-trust-loop.md#d09) |
 | D-CITE-FORM, D-CITE-OLD | a statement taken from a source carries `[number, place]`, checked against a numbered list; older articles at their next rework | [0002 D07](../adr/0002-evidence.md#d07) |
 | D-REVIEW-SEVERITY, D-REVIEW-LATE | major = misleads in what the article teaches; from the last round a late major finding on old text may be deferred | [0001 D10](../adr/0001-trust-loop.md#d10) |
-| D-PLAN-IN-TOML | the plan is `[plan]` of `README.toml`, `[review]` stays the tool's; replaces `brief.md` (not built yet) | [0001 D11](../adr/0001-trust-loop.md#d11) |
+| D-PLAN-IN-TOML | the plan is `[plan]` of `README.toml`, `[review]` stays the tool's; replaces `brief.md` | [0001 D11](../adr/0001-trust-loop.md#d11) |
 | D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBACK | one table `[work]`: executors per kind of work, tried in order, the machine's file over the project's; access failures remembered; worker-level work may end at the session's own model, a review never does (not built yet) | [0006 D06](../adr/0006-token-economy.md#d06) |
 | D-RULES-COVERAGE | theses with probable sources from memory first, then checked and extended by the sources, the text last | [0005 D09](../adr/0005-packaging-attachment.md#d09) |
 | D-SRC-WATCH, D-SRC-DOWNLOAD | the agent sees the end of a site's check by the tab's title; an open file is saved without asking | [0002 D10](../adr/0002-evidence.md#d10) |

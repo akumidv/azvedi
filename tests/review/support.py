@@ -59,8 +59,8 @@ def make_desk(reviewed: Any, tmp_path_factory: Any) -> Any:
     project.write("study.toml", f"{study_text}\n{engine}")
     project.edit("units/bowline/README.md", "It holds.", "It holds `web:knots`.")
     project.edit("units/bowline/README.md", "A line.", "A line takes 2.5. <!-- azvedi:claim strength -->")
-    project.edit("units/bowline/brief.md", "python load.py", f"{sys.executable} units/bowline/load.py")
-    project.edit("units/bowline/brief.md", 'outcome = "tie', 'author_family = "x"\noutcome = "tie')
+    project.edit("units/bowline/README.toml", "python load.py", f"{sys.executable} units/bowline/load.py")
+    project.edit("units/bowline/README.toml", 'outcome = "tie', 'author_family = "x"\noutcome = "tie')
     project.write("units/bowline/load.py", 'print("load = 2.5")\n')
     project.write("sources/web/knots.html", PAGE)
     row = {"key": "web:knots", "path": "web/knots.html", "sha256": hashlib.sha256(PAGE.encode()).hexdigest()}

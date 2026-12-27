@@ -118,12 +118,50 @@ def test_new_companion_changes_digest(project):
 
 
 def test_review_file_is_not_covered(project):
-    """R41.3: the data file of the article is never covered, whatever the contract says; every other .toml stays."""
-    base = digest_of(project.root)
-    project.write("units/bowline/README.toml", "# Technical data\nschema = 1\n")
+    """R41.3 + R41.13: the data file is never covered; the [plan] values are one more entry, [review] counts for
+    nothing; every other .toml stays covered."""
+    base = digest_of(project.root)  # the fixture's plan stands in the data file
+    text = (project.root / "units/bowline/README.toml").read_text(encoding="utf-8")
+    project.write("units/bowline/README.toml", text + '\n[review]\nrun = "x"\n')
     assert digest_of(project.root) == base
     project.write("units/bowline/knot.toml", "a = 1\n")
     assert digest_of(project.root) != base
+
+
+def test_digest_takes_the_values_of_the_plan(project):
+    """R41.13: the digest takes the values of [plan]; its comments, layout and key order do not count."""
+    base = digest_of(project.root)
+    path = project.root / "units/bowline/README.toml"
+    text = path.read_text(encoding="utf-8")
+    project.write(
+        "units/bowline/README.toml",
+        text.replace('outcome = "tie a bowline"', '# from memory\noutcome = "tie a bowline"  # as written'),
+    )
+    assert digest_of(project.root) == base  # a comment changes no value
+    project.write(
+        "units/bowline/README.toml",
+        text.replace('outcome = "tie a bowline"', 'outcome = "haul a bowline"'),
+    )
+    assert digest_of(project.root) != base  # a changed value reopens the unit
+
+
+def test_a_date_in_the_plan_does_not_stop_the_digest(project):
+    """R41.13: `check` names the wrong value; `status` still gives an answer."""
+    path = project.root / "units/bowline/README.toml"
+    text = path.read_text(encoding="utf-8")
+    base = digest_of(project.root)
+    path.write_text(text.replace("[plan]\n", "[plan]\nmade = 2020-01-01\n", 1), encoding="utf-8")
+    assert digest_of(project.root) != base
+
+
+def test_a_unit_without_a_plan_keeps_its_digest(project):
+    """R41.13: a unit without [plan] keeps its digest — no entry stands, and comments and [review] change nothing."""
+    project.write("units/bowline/README.toml", "# no plan\nschema = 1\n")
+    base = digest_of(project.root)
+    path = project.root / "units/bowline/README.toml"
+    text = path.read_text(encoding="utf-8")
+    project.write("units/bowline/README.toml", text + '\n# a comment\n\n[review]\nrun = "x"\n')
+    assert digest_of(project.root) == base
 
 
 def test_generated_block_is_neutral(project):

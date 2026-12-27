@@ -16,7 +16,7 @@ from azvedi.status import digest
 
 RUN, RESULT, SNAPSHOT = "run.toml", "result.toml", "snapshot.json"
 WHOLE = "*"  # locator of a source served in full
-HEADING = "Technical data of the article. The [review] table is written by azvedi; do not edit it."
+HEADING = "Technical data of the article. The author writes [plan]; azvedi writes [review] and keeps the rest."
 
 
 @dataclasses.dataclass(frozen=True)
@@ -369,8 +369,8 @@ def review_of(unit: units.Unit) -> ReviewFile | None:
         return None
 
 
-def article_text(review: ReviewFile, others: Mapping[str, Any]) -> str:
-    """Render a data file: the new `[review]` table, then every other table as it was."""
+def review_table(review: ReviewFile) -> dict[str, Any]:
+    """The `[review]` table as a record: every field it holds, with the seal over the rest of it."""
     body = {
         "run": review.run,
         "date": review.date,
@@ -400,8 +400,38 @@ def article_text(review: ReviewFile, others: Mapping[str, Any]) -> str:
         **({"rejected": [_remark_row(row) for row in review.rejected]} if review.rejected else {}),
         **({"deferred": [_remark_row(row) for row in review.deferred]} if review.deferred else {}),
     }
-    record = {"schema": 1, "review": {**body, "seal": _seal({**body, **tables}), **tables}, **others}
-    return toml.dumps(record, HEADING)
+    return {**body, **tables, "seal": _seal({**body, **tables})}
+
+
+def plan_text(unit: units.Unit) -> str | None:
+    """The unit's data file as the author wrote it, `[review]` blanked so line numbers stay; None without a plan.
+
+    The reviewer sees the plan and nothing of the earlier verdict; a blanked line keeps its place, so a `file:line`
+    of the plan fits the author's file. Trailing blank lines go: the text renders the same before `[review]` stands
+    and after, so a stamp opens no hunk of its own. A file without `[plan]` gives nothing: a review file appearing
+    changes no copy (R41.3).
+    """
+    if not unit.data.is_file():
+        return None
+    try:
+        with unit.data.open(encoding="utf-8", newline="") as file:
+            text = file.read().replace("\r\n", "\n")  # line ends alone are no change of the text
+    except (OSError, UnicodeDecodeError):
+        return None
+    try:
+        if "plan" not in tomllib.loads(text):
+            return None
+    except ValueError:
+        return None
+    lines = text.split("\n")
+    span = toml.table_span(text, "review")
+    if span is not None:
+        lines[span[0] : span[1]] = [""] * (span[1] - span[0])
+    if "review" in tomllib.loads("\n".join(lines)):  # an inline or a scattered table the scan does not cover
+        raise schema.RecordError(f"{unit.data.name}: [review] is not one table as `stamp` writes it; restore it")
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return "\n".join(lines) + "\n"
 
 
 def _evidence_row(row: EvidenceRow) -> dict[str, Any]:

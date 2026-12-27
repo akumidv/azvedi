@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "work.toml",
+  "description": "The machine's [work] table: it replaces what it names on that machine; a key it does not hold keeps the project's. No program is declared here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "review": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "The engines a review of this machine tries, in order, each engine[:model][@effort]; it replaces the project's list." },
+    "retry_minutes": { "type": "integer", "minimum": 1, "default": 30, "description": "How long an engine out of reach is not called again on this machine, unless it named a time." }
+  }
+}

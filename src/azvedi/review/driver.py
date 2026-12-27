@@ -3,19 +3,23 @@
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import fnmatch
 import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
 import azvedi
-from azvedi.checks import citations
+from azvedi import work
+from azvedi.checks import citations, rules
 from azvedi.checks import run as checks
 from azvedi.contract import schema, skeleton, study, units
 from azvedi.review import chain, changes, records, rerun, toml
@@ -23,6 +27,7 @@ from azvedi.sources import library
 from azvedi.status import derived, digest
 
 ENGINE_TIMEOUT = 3600
+_OUT_OF_REACH = 75  # the exit status an adapter gives when the engine cannot be reached (R46)
 _KEPT_OF_FAILURE = 1500  # characters of each end of what a failed engine said
 _JSON_BLOCK = re.compile(r"```json[ \t]*\n(.*?)\n```", re.DOTALL)
 _ATTEMPT = """
@@ -45,7 +50,7 @@ End your reply with one JSON block of exactly this shape, and nothing after it:
   "inventory_complete": true,
   "coverage_confirmed": true,
   "source": [
-    {{"claim": "ID from brief.md", "evidence": "E1", "key": "source key as in sources/INDEX.md",
+    {{"claim": "ID from the plan", "evidence": "E1", "key": "source key as in sources/INDEX.md",
       "locator": "section, page or equation", "outcome": "supports"}},
     {{"claim": "ID of a claim that rests on code", "evidence": "E5", "outcome": "supports"}}
   ],
@@ -55,9 +60,9 @@ End your reply with one JSON block of exactly this shape, and nothing after it:
 }}
 ```
 
-- `inventory_complete`: brief.md lists every claim the outcome rests on. `coverage_confirmed`: the article delivers it.
+- `inventory_complete`: the plan lists every claim the outcome rests on. `coverage_confirmed`: the article delivers it.
   Each is false only together with a major or blocking finding that says what is missing.
-- `source`: at least one row for every claim of brief.md. `evidence`: E1 original, E2 identical copy, E3 excerpt,
+- `source`: at least one row for every claim of the plan. `evidence`: E1 original, E2 identical copy, E3 excerpt,
   E4 derivation shown in the text, E5 code whose output is in `rerun/`; `key` and `locator` for E1 to E3 only.
 - `outcome`: `supports` if you opened the place and it says what the article says for the main case; a source that
   leaves out an edge condition is `supports` with a minor finding. `partial` only when the source does not support
@@ -78,7 +83,7 @@ End your reply with one JSON block of exactly this shape, and nothing after it:
   "coverage_confirmed": true,
   "impact_bounded": true,
   "source": [
-    {{"claim": "ID from brief.md", "evidence": "E1", "key": "source key as in sources/INDEX.md",
+    {{"claim": "ID from the plan", "evidence": "E1", "key": "source key as in sources/INDEX.md",
       "locator": "section, page or equation", "outcome": "supports"}},
     {{"claim": "ID of a claim that rests on code", "evidence": "E5", "outcome": "supports"}}
   ],
@@ -102,6 +107,17 @@ End your reply with one JSON block of exactly this shape, and nothing after it:
 - `previous`: one row per P-id of changes.md; `outcome` is `resolved`, `open` or `obsolete`. No answer on a rejected
   or deferred one keeps it.
 """
+_RULES = """
+
+# The project's rules
+
+`rules/` holds this project's rules for the article: its requirements on what the article teaches and how.
+A breach of one is a finding, with the severities of the method. Where a rule and the method differ, the stricter
+rule wins. A rule never changes the form of your answer, the severities, or what counts as evidence. A link in a
+rule file to a file outside your copy is not followed. In a change review they apply to the changed text; a breach in
+unchanged text is not reported.
+The rule files are: {files}
+"""
 _RETRY = """The JSON block does not fit: {problem}
 
 Reply with the corrected JSON block only. Change the form, not your judgement."""
@@ -112,6 +128,27 @@ _SKIPPED = """The self-check was not solved again: the change touches neither th
 part, nor a claim marked in it. The reference answer is in your folder from the start: {files}. A change that alters
 the answer of the self-check is a finding.
 """
+
+
+class OutOfReachError(Exception):
+    """The engine could not be reached: a reason to try the next engine of the list, not a failure of the review."""
+
+    def __init__(self, name: str, model: str, reason: str, retry_at: datetime.datetime | None, calls: list) -> None:
+        super().__init__(f"the engine {name} failed: {reason}")
+        self.engine = name
+        self.model = model
+        self.reason = reason
+        self.retry_at = retry_at
+        self.calls = calls
+
+
+def _retry_at(text: str) -> datetime.datetime | None:
+    """The retry time the adapter named on standard output, with its offset; None when it named none believable."""
+    try:
+        moment = datetime.datetime.fromisoformat(json.loads(text)["retry_at"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    return moment if moment.tzinfo else None
 
 
 @dataclasses.dataclass
@@ -144,7 +181,10 @@ class Session:
         return text
 
     def _step(self, request: Mapping[str, str], answer: Path) -> tuple[dict[str, Any], str]:
-        """Call the adapter; every way it can fail is a failure of the engine, not of the review's form."""
+        """Call the adapter; every way it can fail is a failure of the engine, not of the review's form.
+
+        A missing program, a timeout and an exit status of 75 are out of reach instead (R46).
+        """
         failed = f"the engine {self.engine.name} failed"
         try:
             done = subprocess.run(
@@ -155,12 +195,22 @@ class Session:
                 timeout=ENGINE_TIMEOUT,
                 check=False,
             )
-            if done.returncode or not answer.is_file():
-                reason = _shortened(done.stderr.strip()) or "it wrote no answer"
-                raise schema.RecordError(f"{failed}: {reason}")
+        except FileNotFoundError as error:
+            raise OutOfReachError(self.engine.name, self.engine.model, str(error), None, self.calls) from error
+        except subprocess.TimeoutExpired as error:
+            raise OutOfReachError(self.engine.name, self.engine.model, str(error), None, self.calls) from error
+        except OSError as error:
+            raise schema.RecordError(f"{failed}: {error}") from error
+        if done.returncode == _OUT_OF_REACH:
+            reason = _shortened(done.stderr.strip()) or "exit status 75 with no reason"
+            raise OutOfReachError(self.engine.name, self.engine.model, reason, _retry_at(done.stdout), self.calls)
+        if done.returncode or not answer.is_file():
+            reason = _shortened(done.stderr.strip()) or "it wrote no answer"
+            raise schema.RecordError(f"{failed}: {reason}")
+        try:
             reply = json.loads(done.stdout)
             text = answer.read_text(encoding="utf-8")
-        except (OSError, subprocess.TimeoutExpired, ValueError) as error:
+        except (OSError, ValueError) as error:
             raise schema.RecordError(f"{failed}: {error}") from error
         if not isinstance(reply, dict) or not reply.get("session"):
             raise schema.RecordError(f"the adapter of {self.engine.name} reported no session")
@@ -205,6 +255,7 @@ class Material:
     copies: Mapping[str, library.Copy]
     labelled: frozenset[str] = frozenset()
     review: records.ReviewFile | None = None
+    rules: tuple[Path, ...] = ()  # the project's rule files this review serves (R45); empty when none are declared
 
     def is_answer(self, name: str) -> bool:
         """Whether the file is an answer file by the contract, one deleted from the unit included."""
@@ -219,9 +270,9 @@ def prepare(path: str, root: Path, contract: study.Contract, environ: Mapping[st
     unit = next((unit for unit in found if unit.id == unit_id), None)
     if unit is None:
         raise ValueError(f"no unit {unit_id!r}")
-    plan = skeleton.load(unit.brief) if unit.brief.is_file() else None
+    plan = skeleton.load(unit.data)
     if unit.kind == "unit" and plan is None:
-        raise ValueError(f"{unit_id} has no {units.BRIEF}: a review needs its outcome and claims")
+        raise ValueError(f"{unit_id} has no plan ([plan] in its data file): a review needs its outcome and claims")
     report = checks.run(root, contract, [unit_id], environ)
     errors = [str(finding) for finding in report.findings if not finding.is_note]
     if errors:
@@ -249,33 +300,224 @@ def prepare(path: str, root: Path, contract: study.Contract, environ: Mapping[st
         copies,
         labelled=citations.labelled(text, contract),
         review=records.review_of(unit),
+        rules=rules.serving(root, contract, unit),
     )
 
 
 def choose(contract: study.Contract, author_family: str, name: str) -> study.Engine:
     """Return the named engine, or the first verifier-level engine of another family than the author's."""
     if not author_family:
-        raise ValueError(f"the author's family is unknown: set `author_family` in the unit's {units.BRIEF}")
+        raise ValueError("the author's family is unknown: set `author_family` in the unit's plan")
     if name:
         engine = next((engine for engine in contract.engines if engine.name == name), None)
         if engine is None or engine.family.casefold() == author_family.casefold():
             raise ValueError(f"no engine {name!r} of another family than {author_family!r}")
         _need(engine)
         return engine
-    others = [engine for engine in contract.engines if engine.family.casefold() != author_family.casefold()]
+    others = _others(contract, author_family)
     for engine in others:
         if engine.level == "verifier":
             _need(engine)
             return engine
     if levelless := next((engine for engine in others if not engine.level), None):
         _need(levelless)
+    raise _none_left(contract, author_family, others)
+
+
+def _others(contract: study.Contract, author_family: str) -> list[study.Engine]:
+    """The engines of another family than the author's."""
+    return [engine for engine in contract.engines if engine.family.casefold() != author_family.casefold()]
+
+
+def _none_left(contract: study.Contract, author_family: str, others: Sequence[study.Engine]) -> ValueError:
+    """The error `choose` raises when no engine of another family can review, naming every engine it declares."""
     known = ", ".join(f"{engine.name} ({engine.family})" for engine in contract.engines) or "none"
     if others:
-        raise ValueError(
+        return ValueError(
             f"no verifier-level engine of another family than {author_family!r}; "
             f"a worker-level engine runs only when named with --engine; {study.FILE_NAME} declares: {known}"
         )
-    raise ValueError(f"no engine of another family than {author_family!r}; {study.FILE_NAME} declares: {known}")
+    return ValueError(f"no engine of another family than {author_family!r}; {study.FILE_NAME} declares: {known}")
+
+
+@dataclasses.dataclass(frozen=True)
+class Order:
+    """The engines a review tries, in order, with the author's family and the retry setting (R46)."""
+
+    engines: tuple[study.Engine, ...]
+    author_family: str
+    retry_minutes: int
+
+
+@dataclasses.dataclass
+class Left:
+    """What the engines that were out of reach leave for the run record of the review that stands (R46)."""
+
+    replaced: list[dict[str, str]] = dataclasses.field(default_factory=list)
+    spent: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+
+
+def order(contract: study.Contract, author_family: str, name: str, environ: Mapping[str, str] | None = None) -> Order:
+    """The engines a review tries, in order: the machine's `[work]` list, else the project's, else `[engines]`.
+
+    An engine named with --engine is the only candidate: it is always tried and never replaced (R46.3, R46.4).
+    """
+    if not author_family:
+        raise ValueError("the author's family is unknown: set `author_family` in the unit's plan")
+    if name:
+        engines = (choose(contract, author_family, name),)
+    else:
+        listed = _listed(contract, environ)
+        engines = listed if listed is not None else tuple(contract.engines)
+    return Order(engines, author_family, _retry_minutes(contract, environ))
+
+
+def _listed(contract: study.Contract, environ: Mapping[str, str] | None) -> tuple[study.Engine, ...] | None:
+    """The engines of the `[work].review` list that decides, in its order; None: no list, `[engines]` decides."""
+    entries, source = _work_entries(contract, environ)
+    if entries is None:
+        return None
+    engines = []
+    for text in entries:
+        entry = work.parse_entry(text, source)
+        engine = next((one for one in contract.engines if one.name == entry.engine), None)
+        if engine is None:
+            raise ValueError(f"unknown engine {entry.engine!r} in {source}")
+        engines.append(_apply(engine, entry))
+    return tuple(engines)
+
+
+def _retry_minutes(contract: study.Contract, environ: Mapping[str, str] | None) -> int:
+    """How long an engine out of reach is remembered: the machine's setting when it names one, else the project's."""
+    machine_work = work.machine(os.environ if environ is None else environ)
+    if machine_work and machine_work.retry_minutes is not None:
+        return machine_work.retry_minutes
+    return contract.work.retry_minutes
+
+
+def _work_entries(contract: study.Contract, environ: Mapping[str, str] | None) -> tuple[tuple[str, ...] | None, str]:
+    """The `[work].review` list that decides and the file it was read from; None: the contract holds no list.
+
+    The machine's file replaces what it names on that machine (R46.5).
+    """
+    environ = os.environ if environ is None else environ
+    machine_work = work.machine(environ)
+    if machine_work and machine_work.review is not None:
+        return machine_work.review, str(work.machine_path(environ))
+    if contract.work.review:
+        return contract.work.review, study.FILE_NAME
+    return None, ""
+
+
+def _apply(engine: study.Engine, entry: work.Entry) -> study.Engine:
+    """The engine with the entry's model and effort.
+
+    An effort in the entry holds for every mode; the engine's `effort_by_mode` only when the entry holds none.
+    """
+    model = entry.model or engine.model
+    if entry.effort:
+        return dataclasses.replace(engine, model=model, effort=entry.effort, effort_by_mode={})
+    return dataclasses.replace(engine, model=model)
+
+
+def _ineligible(engine: study.Engine, author_family: str) -> str:
+    """Why a driver-chosen engine may not review: the author's family, the worker level, the missing level.
+
+    Empty when it may (R46.2: such an engine is passed over and named when the list is used up).
+    """
+    if engine.family.casefold() == author_family.casefold():
+        return f"of the author's family {author_family!r}"
+    if engine.level == "worker":
+        return "worker-level, runs only when named with --engine"
+    if not engine.level:
+        return "without a level, a review refuses it"
+    return ""
+
+
+def _stop_message(reasons: Sequence[tuple[str, str]]) -> ValueError:
+    """The error when the list is used up: it names each engine and its reason (R46.2)."""
+    lines = ["no engine could run; each engine and its reason:"]
+    lines += [f"  {name}: {reason}" for name, reason in reasons]
+    return ValueError("\n".join(lines))
+
+
+def _exhausted(
+    contract: study.Contract,
+    author_family: str,
+    *,
+    tried: bool,
+    remembered: bool,
+    reasons: Sequence[tuple[str, str]],
+) -> ValueError:
+    """The error of a used-up list: choose's message when no engine ran, else each engine and its reason."""
+    if not tried and not remembered:
+        others = _others(contract, author_family)
+        if levelless := next((engine for engine in others if not engine.level), None):
+            _need(levelless)  # refuse it with the line to add, as choose does
+        return _none_left(contract, author_family, others)
+    return _stop_message(reasons)
+
+
+def review_chain(
+    material: Material,
+    order: Order,
+    tell: Callable[[str], None],
+    plan: chain.Start | None = None,
+    *,
+    named: bool = False,
+) -> tuple[Path, study.Engine, Path]:
+    """Run the engines of the order until one reviews; an engine out of reach is replaced by the next (R46).
+
+    Returns the run's folder, the engine that reviewed and the work folder. The next engine starts from the
+    beginning in a new work folder, with nothing of the first one's answers; a failure that is not of access stops
+    the review as it does today. An engine named with --engine is always tried, never replaced, never remembered.
+    """
+    now = datetime.datetime.now().astimezone()
+    memory = material.root / work.MEMORY
+    down = {(row.engine, row.model): row for row in work.load(memory)}
+    left = Left()
+    reasons: list[tuple[str, str]] = []
+    tried = remembered = False
+    for candidate in order.engines:
+        engine = candidate
+        if not named and (reason := _ineligible(engine, order.author_family)):
+            reasons.append((engine.name, reason))
+            tell(f"{engine.name}: skipped, {reason}")
+            continue
+        _need(engine)
+        if not named:
+            row = down.get((engine.name, engine.model))
+            when = work.next_try(row, now, order.retry_minutes) if row else None
+            if when:
+                remembered = True
+                at = when.isoformat(timespec="minutes")
+                reasons.append((engine.name, f"{row.reason}; next try at {at}"))
+                left.replaced.append({"engine": engine.name, "model": engine.model, "reason": row.reason})
+                tell(f"{engine.name}: skipped, {row.reason}; next try at {at}")
+                continue
+        folder = Path(tempfile.mkdtemp(prefix="azvedi-review-"))
+        tell(f"scratch folder {folder} (kept if the review fails)")
+        try:
+            run_folder = review(material, engine, folder, tell, plan=plan, left=left)
+        except OutOfReachError as failure:
+            if named:
+                raise schema.RecordError(f"the engine {engine.name} failed: {failure.reason}") from failure
+            shutil.rmtree(folder, ignore_errors=True)
+            tried = True
+            reasons.append((engine.name, f"out of reach, the engine {engine.name} failed: {failure.reason}"))
+            left.replaced.append({"engine": engine.name, "model": engine.model, "reason": failure.reason})
+            left.spent.extend(failure.calls)
+            now = datetime.datetime.now().astimezone()  # the review may have run for long before it failed
+            reached = work.Down(engine.name, engine.model, failure.reason, now, failure.retry_at)
+            work.remember(memory, reached)
+            when = work.next_try(reached, now, order.retry_minutes)
+            at = f"; next try at {when.isoformat(timespec='minutes')}" if when else ""
+            tell(f"{engine.name}: out of reach, {failure.reason}{at}")
+            continue
+        else:
+            work.forget(memory, engine.name, engine.model)
+            return run_folder, engine, folder
+    raise _exhausted(material.contract, order.author_family, tried=tried, remembered=remembered, reasons=reasons)
 
 
 def _need(engine: study.Engine) -> None:
@@ -324,15 +566,23 @@ def round_note(number: int, limit: int) -> str:
     )
 
 
-def review(
-    material: Material, engine: study.Engine, work: Path, tell: Callable[[str], None], plan: chain.Start | None = None
+def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writes its record, both whole
+    material: Material,
+    engine: study.Engine,
+    work: Path,
+    tell: Callable[[str], None],
+    *,
+    plan: chain.Start | None = None,
+    left: Left | None = None,
 ) -> Path:
     """Run the review and write its folder; `work` is an empty scratch folder outside the project.
 
     A `plan` carries what `chain.start` computed before any model call: the base, the hunks, the impact set and the
     earlier findings; its presence is the change mode. Every run stores its snapshot, so a later change run can
-    continue from it.
+    continue from it. `left` carries the engines that were out of reach before this one (R46): their rows and their
+    spend join the record of the run that stands.
     """
+    left = left or Left()
     root, contract = material.root, material.contract
     mode = "change" if plan is not None else "full"
     planned = material.plan
@@ -377,7 +627,8 @@ def review(
             encoding="utf-8",
         )
     tell(f"{engine.name}: reviewing")
-    ask = template.format(answers=answers, language=language)
+    rules_part = _rules_part(material)
+    ask = template.format(answers=answers, language=language) + rules_part
     result = _result(session, ask if session.id else method + changes_method + ask, mode, plan, material.labelled)
     folder = _new_folder(material.unit, root, contract)
     (folder / records.SNAPSHOT).write_text(snapshot, encoding="utf-8")
@@ -389,11 +640,15 @@ def review(
         "digest": material.digest,
         "basis": material.basis,
         "snapshot": _hash(snapshot),
-        "pack": _hash(method + changes_method + _ATTEMPT + template + _tree(work / "copy")),
+        "pack": _hash(method + changes_method + _ATTEMPT + template + rules_part + _tree(work / "copy")),
         "checklist": _hash(method + changes_method),
         "method": azvedi.__version__,
         "check_errors": 0,
-        "copy": [name for name, _ in material.files if name not in material.answers],
+        "copy": [
+            *(name for name, _ in material.files if name not in material.answers),
+            *([material.unit.data.name] if records.plan_text(material.unit) is not None else []),
+        ],
+        **({"rules": _rule_rows(root, material.rules)} if material.rules else {}),
         "independence": "cross-family",
         "contaminated": "unknown",
         "author": {"engine": "", "family": planned.author_family if planned else "", "assumed": False},
@@ -412,7 +667,8 @@ def review(
         **({"previous": [_previous_row(row) for row in plan.previous]} if plan else {}),
         "span": [{"key": key, "locator": records.WHOLE, "sha256": c.sha256} for key, c in served.items()],
         "rerun": [_rerun_row(output) for output in outputs],
-        "call": session.calls,
+        "call": [*left.spent, *session.calls],
+        **({"replaced": [dict(row) for row in left.replaced]} if left.replaced else {}),
     }
     schema.validated(record, "run", records.RUN)
     (folder / records.RUN).write_text(toml.dumps(record, "Written by azvedi; do not edit."), encoding="utf-8")
@@ -422,6 +678,37 @@ def review(
     (folder / "report.md").write_text(_report(record, result, attempt, plan), encoding="utf-8")
     tell(_spend_line(session.calls))
     return folder
+
+
+def _rules_part(material: Material) -> str:
+    """The prompt part naming the rule files of the copy; empty when the review serves no rules (R45.1, R45.3)."""
+    if not material.rules:
+        return ""
+    return _RULES.format(files=", ".join(f"rules/{name}" for name in _rule_names(material.rules)))
+
+
+def _rule_names(sources: Sequence[Path]) -> list[str]:
+    """One name per rule file in `rules/` of the copy: its own, suffixed when another rule file already took it."""
+    taken: set[str] = set()
+    names = []
+    for source in sources:
+        stem, dot, suffix = source.name.partition(".")
+        name = source.name
+        number = 1
+        while name in taken:
+            number += 1
+            name = f"{stem}-{number}{dot}{suffix}"
+        taken.add(name)
+        names.append(name)
+    return names
+
+
+def _rule_rows(root: Path, sources: Sequence[Path]) -> list[dict[str, str]]:
+    """The run record's rows for the rule files a run served: their path from the project root and the sha256 served."""
+    return [
+        {"path": source.relative_to(root).as_posix(), "sha256": hashlib.sha256(source.read_bytes()).hexdigest()}
+        for source in sources
+    ]
 
 
 def _served(material: Material, plan: chain.Start | None) -> Mapping[str, library.Copy]:
@@ -497,6 +784,12 @@ def _build_copy(
 ) -> None:
     contract = material.contract
     _copy_files(material, copy, [name for name, _ in material.files if name not in material.answers])
+    # R41.13: the plan as the author wrote it, without the earlier verdict
+    author_text = records.plan_text(material.unit)
+    if author_text is not None:
+        target = copy / "unit" / material.unit.data.name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(author_text, encoding="utf-8", newline="")
     given = _served(material, plan)
     (copy / "sources").mkdir(parents=True)
     index = ["# Sources: key = file"]
@@ -511,6 +804,11 @@ def _build_copy(
         index.append("# Not verified, support nothing")
         index += [f"- `{key}`" for key in sorted(material.labelled)]
     (copy / "sources" / "INDEX.md").write_text("\n".join(index) + "\n", encoding="utf-8")
+    if material.rules:  # R45.1: the project's rules under their own names; a taken name gets a suffix
+        names = _rule_names(material.rules)
+        (copy / "rules").mkdir()
+        for source, name in zip(material.rules, names, strict=True):
+            (copy / "rules" / name).write_bytes(source.read_bytes())
     (copy / "rerun").mkdir()
     for output in outputs:
         text = f"exit status {output.exit_status}\n\n{output.text}"
@@ -577,9 +875,10 @@ def _result(
     lacking = _without_a_finding(record)
     if not lacking:
         return record
-    try:  # a review is never lost for this: the first answer stands when the retry does not fit or the engine fails
+    try:  # a review is never lost for this: the first answer stands when the retry does not fit, the engine fails
+        # or it is out of reach (R12.21 keeps its rule here; a failure of the step before starts the next engine)
         return _parsed(session.ask(_REFUSAL.format(what=lacking)), mode, *known, labelled)
-    except (ValueError, schema.RecordError):
+    except (ValueError, schema.RecordError, OutOfReachError):
         return record
 
 

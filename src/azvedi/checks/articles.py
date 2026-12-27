@@ -55,23 +55,23 @@ def rubric(text: str, file: str, contract: study.Contract) -> Iterator[Finding]:
             yield Finding(file, found[0].line, f"the part {contract.markers[name][0]!r} (marker.{name}) is empty")
 
 
-def brief(unit: units.Unit, plan: skeleton.Skeleton, text: str, scope: Scope) -> Iterator[Finding]:
+def plan(unit: units.Unit, plan: skeleton.Skeleton, text: str, scope: Scope) -> Iterator[Finding]:
     """Check the skeleton and that the article carries the claims it plans."""
     file = unit.article.relative_to(scope.root).as_posix()
-    brief_file = f"{unit.id}/{units.BRIEF}"
+    plan_file = unit.data.relative_to(scope.root).as_posix()
     linked = links.linked_folders(unit.article, scope.root)
     for declared_id in plan.prerequisites:
         current = units.resolve(declared_id, scope.aliases)
         if current not in scope.known:
-            yield Finding(brief_file, 0, f"prerequisite {declared_id!r} is not an existing unit (a gap)", is_note=True)
+            yield Finding(plan_file, 0, f"prerequisite {declared_id!r} is not an existing unit (a gap)", is_note=True)
         elif current not in linked:
-            yield Finding(file, 0, f"no link to the prerequisite {current!r} that {units.BRIEF} declares")
-    yield from _executions(plan, brief_file)
-    yield from _claims(plan, text, file, brief_file)
-    yield from _sources(plan, text, brief_file)
+            yield Finding(file, 0, f"no link to the prerequisite {current!r} that {plan_file} declares")
+    yield from _executions(plan, plan_file)
+    yield from _claims(plan, text, file, plan_file)
+    yield from _sources(plan, text, plan_file)
 
 
-def evidence(plan: skeleton.Skeleton, brief_file: str) -> Iterator[Finding]:
+def evidence(plan: skeleton.Skeleton, plan_file: str) -> Iterator[Finding]:
     """A required claim's planned evidence must fit its kind; E6, which the gate cannot accept yet, is a note."""
     for claim in plan.claims:
         if not claim.outcome_required:
@@ -80,14 +80,14 @@ def evidence(plan: skeleton.Skeleton, brief_file: str) -> Iterator[Finding]:
         if claim.planned_evidence not in allowed:
             listed = ", ".join(allowed)
             yield Finding(
-                brief_file,
+                plan_file,
                 0,
                 f"claim {claim.id!r} of kind {claim.kind!r} is planned at {claim.planned_evidence}, "
                 f"which the kind does not allow: {listed}",
             )
         elif claim.planned_evidence == "E6":
             note = f"claim {claim.id!r} is planned at E6, which the gate cannot accept yet"
-            yield Finding(brief_file, 0, note, is_note=True)
+            yield Finding(plan_file, 0, note, is_note=True)
 
 
 def copies(
@@ -115,55 +115,55 @@ def copies(
         yield Finding(article, 0, note, is_note=True)
 
 
-def _executions(plan: skeleton.Skeleton, brief_file: str) -> Iterator[Finding]:
+def _executions(plan: skeleton.Skeleton, plan_file: str) -> Iterator[Finding]:
     for execution_id, count in collections.Counter(plan.executions).items():
         if count > 1:
-            yield Finding(brief_file, 0, f"execution id {execution_id!r} is declared {count} times")
+            yield Finding(plan_file, 0, f"execution id {execution_id!r} is declared {count} times")
     for claim in plan.claims:
         if claim.execution and claim.execution not in plan.executions:
-            yield Finding(brief_file, 0, f"claim {claim.id!r} names the unknown execution {claim.execution!r}")
+            yield Finding(plan_file, 0, f"claim {claim.id!r} names the unknown execution {claim.execution!r}")
         elif claim.planned_evidence == "E5" and not claim.execution:
-            yield Finding(brief_file, 0, f"claim {claim.id!r} plans E5 but names no execution")
+            yield Finding(plan_file, 0, f"claim {claim.id!r} plans E5 but names no execution")
     computed = collections.Counter(claim.execution for claim in plan.claims if claim.planned_evidence == "E5")
     for execution_id, rows in plan.expected.items():
         if computed[execution_id] > len(rows):
             message = (
                 f"execution {execution_id!r} backs {computed[execution_id]} E5 claims, but `expect` has {len(rows)}"
             )
-            yield Finding(brief_file, 0, message, is_note=True)
+            yield Finding(plan_file, 0, message, is_note=True)
 
 
-def _claims(plan: skeleton.Skeleton, text: str, file: str, brief_file: str) -> Iterator[Finding]:
+def _claims(plan: skeleton.Skeleton, text: str, file: str, plan_file: str) -> Iterator[Finding]:
     planned = collections.Counter(claim.id for claim in plan.claims)
     for claim_id, count in planned.items():
         if count > 1:
-            yield Finding(brief_file, 0, f"claim id {claim_id!r} is declared {count} times")
+            yield Finding(plan_file, 0, f"claim id {claim_id!r} is declared {count} times")
     for claim in plan.claims:
         for other in set(claim.depends_on) - set(planned):
-            yield Finding(brief_file, 0, f"claim {claim.id!r} depends on the unknown claim {other!r}")
+            yield Finding(plan_file, 0, f"claim {claim.id!r} depends on the unknown claim {other!r}")
     placed = [(claim_id, number) for number, line in markers.prose_lines(text) for claim_id in _CLAIM.findall(line)]
     for claim_id, number in placed:
         if claim_id not in planned:
-            yield Finding(file, number, f"claim {claim_id!r} is not planned in {units.BRIEF}")
+            yield Finding(file, number, f"claim {claim_id!r} is not planned in {plan_file}")
     needed = {claim.id for claim in plan.claims if claim.outcome_required}
     for claim_id in needed - {claim_id for claim_id, _ in placed}:
         yield Finding(file, 0, f"planned claim {claim_id!r} has no <!-- azvedi:claim {claim_id} --> marker")
 
 
-def _sources(plan: skeleton.Skeleton, text: str, brief_file: str) -> Iterator[Finding]:
+def _sources(plan: skeleton.Skeleton, text: str, plan_file: str) -> Iterator[Finding]:
     """Check that a claim names the source keys it rests on, and that the article cites each of them."""
     cited = {key.casefold() for _, key in library.citations(text)}
     unnamed = []
     for claim in plan.claims:
         for key in claim.sources:
             if not grammar.named(key) or grammar.malformed(key):
-                yield Finding(brief_file, 0, f"claim {claim.id!r} names the malformed source key {key!r}")
+                yield Finding(plan_file, 0, f"claim {claim.id!r} names the malformed source key {key!r}")
             elif key.casefold() not in cited:
                 yield Finding(
-                    brief_file, 0, f"claim {claim.id!r} names the source key {key!r}, which the article does not cite"
+                    plan_file, 0, f"claim {claim.id!r} names the source key {key!r}, which the article does not cite"
                 )
         if not claim.sources and claim.planned_evidence in _SOURCED:
             unnamed.append(claim.id)
     if unnamed:
         listed = ", ".join(map(repr, unnamed))
-        yield Finding(brief_file, 0, f"claims {listed} planned at E1-E3 or E6 name no sources", is_note=True)
+        yield Finding(plan_file, 0, f"claims {listed} planned at E1-E3 or E6 name no sources", is_note=True)

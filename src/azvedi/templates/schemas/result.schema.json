@@ -7,7 +7,7 @@
   "required": ["schema", "inventory_complete", "coverage_confirmed"],
   "properties": {
     "schema": { "const": 1 },
-    "inventory_complete": { "type": "boolean", "description": "brief.md lists every claim the outcome rests on." },
+    "inventory_complete": { "type": "boolean", "description": "The plan lists every claim the outcome rests on." },
     "coverage_confirmed": { "type": "boolean", "description": "The article delivers its outcome; reported, not a stamp condition." },
     "source": {
       "type": "array",

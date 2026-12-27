@@ -53,6 +53,17 @@ class Delegation:
 
 
 @dataclasses.dataclass(frozen=True)
+class Work:
+    """Who runs each kind of work (ADR 0006 D06); the first step is the kind `review`.
+
+    Entries are `engine[:model][@effort]`; `retry_minutes` is the memory's setting.
+    """
+
+    review: tuple[str, ...] = ()
+    retry_minutes: int = 30
+
+
+@dataclasses.dataclass(frozen=True)
 class Engine:
     """A reviewing engine and the adapter command that runs it; `level`, `model` and `effort` are empty when absent."""
 
@@ -83,12 +94,14 @@ class Contract:
     legacy_units: str
     runs: str
     max_rounds: int
+    rules: tuple[str, ...]
     providers: tuple[str, ...]
     attach_command: str
     delegation: Delegation
     sources: Sources
     engines: tuple[Engine, ...]
     labels: Labels = Labels()
+    work: Work = Work()
 
     def digest_exclude(self, kind: str) -> tuple[str, ...]:
         """Return the patterns that every group of this kind leaves out of a digest."""
@@ -145,6 +158,7 @@ def parse(raw: Mapping[str, object], source: str = FILE_NAME) -> Contract:
         legacy_units=record["check"].get("legacy_units", ""),
         runs=record["review"]["runs"],
         max_rounds=record["review"]["max_rounds"],
+        rules=tuple(record["review"]["rules"]),
         providers=tuple(record["attach"]["providers"]),
         attach_command=record["attach"].get("command", '"$CLAUDE_PROJECT_DIR/.venv/bin/azvedi"'),
         delegation=delegation,
@@ -164,6 +178,7 @@ def parse(raw: Mapping[str, object], source: str = FILE_NAME) -> Contract:
             )
             for name, engine in record["engines"].items()
         ),
+        work=Work(review=tuple(record["work"]["review"]), retry_minutes=record["work"]["retry_minutes"]),
     )
 
 

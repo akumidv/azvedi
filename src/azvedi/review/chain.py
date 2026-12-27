@@ -221,6 +221,8 @@ def start(material: driver.Material) -> Start:
     now = changes.current_sides(files, unit, rests_on)
     # `restamp --basis` may have left out a file the snapshot holds; a file deleted from the unit stays, as a hunk.
     text = {name: side for name, side in text.items() if not digest.leaves_out(name, rests_on.exclude)}
+    if changes.same_plan(text, now, unit.data.name):
+        now[unit.data.name] = text[unit.data.name]
     hunks = changes.hunks(text, now)
     scope = changes.Scope(
         contract,
@@ -229,6 +231,7 @@ def start(material: driver.Material) -> Start:
         _base_sha(picked),
         _base_keys(picked, below),
         unit.article.name,
+        unit.data.name,
     )
     impact = changes.impact(text, now, scope)
     headings, claims = changes.self_check_parts(now.get(unit.article.name, changes.Side()), contract)
@@ -330,7 +333,7 @@ def _text_of(root: Path, contract: study.Contract, unit_id: str, want: str) -> M
 
 
 def _base_keys(picked: Picked, below: Sequence[ChainRun]) -> dict[str, set[str]]:
-    """The source keys the evidence of each claim rests on so far; `sources` in brief.md is optional."""
+    """The source keys the evidence of each claim rests on so far; `sources` in the plan is optional."""
     keys: dict[str, set[str]] = {}
     rows = [row for entry in below for row in entry.result.sources]
     for row in (*rows, *(picked.stamp.evidence if picked.stamp else ())):

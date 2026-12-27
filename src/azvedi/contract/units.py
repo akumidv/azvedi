@@ -10,8 +10,6 @@ from pathlib import Path, PurePosixPath
 
 from azvedi.contract import study
 
-BRIEF = "brief.md"
-
 
 @dataclasses.dataclass(frozen=True)
 class Unit:
@@ -22,13 +20,8 @@ class Unit:
     article: Path
 
     @property
-    def brief(self) -> Path:
-        """The path of the unit's skeleton, whether or not it exists."""
-        return self.article.parent / BRIEF
-
-    @property
     def data(self) -> Path:
-        """The path of the unit's data file beside the article; `stamp` writes its `[review]` table there."""
+        """The path of the unit's data file beside the article; the author's `[plan]` and `[review]` stand in it."""
         return self.article.parent / f"{self.article.stem}.toml"
 
 
@@ -60,13 +53,11 @@ def unit_of(root: Path, contract: study.Contract, path: Path) -> str | None:
 
     Walk up from the path: a folder is a unit folder when one of its declared articles exists, or the path itself
     is a declared article (a new one); at the first unit folder the path belongs to that unit, unless the group's
-    digest leaves the path out — the digest's own matcher decides that.
+    digest leaves the path out — the digest's own matcher decides that. The unit's data file belongs to no unit here.
     """
     try:
         relative = unicodedata.normalize("NFC", path.relative_to(root).as_posix())
     except ValueError:
-        return None
-    if PurePosixPath(relative).name == BRIEF:
         return None
     # A path that is a folder itself (a copy target, say) stands for its own folder; a file stands for its parent.
     own = PurePosixPath(relative)
@@ -86,6 +77,8 @@ def unit_of(root: Path, contract: study.Contract, path: Path) -> str | None:
                 candidate = unicodedata.normalize("NFC", (folder / declared.name).as_posix())
                 if not _holds(declared.parts, PurePosixPath(candidate).parts):
                     continue
+                if own == PurePosixPath(candidate).with_suffix(".toml"):
+                    return None  # the plan belongs to the main session, as the briefs do
                 if _is_file(root / candidate) or _new_article(declared, own, folder, path):
                     return _belongs(group, folder, own, path)
         folder = folder.parent

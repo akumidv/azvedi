@@ -16,6 +16,21 @@ mode = "remind"            # off | remind | enforce: the hook holds the main ses
 # remind_kb = 60           # reading since the last delegation: one reminder
 # ask_kb = 160             # then a request to confirm; must be larger than remind_kb
 
+# [review]
+# rules = ["_rules/review.md", "_rules/{theme}.md"]  # the rule files a review puts into the reviewer's copy;
+#                                                    # {theme} stands for the unit's first folder; a path that
+#                                                    # leaves the project is refused by check and by review
+
+# [work]
+# review = ["engine-a", "engine-b:another-model@high"]  # the engines a review tries, in order, each
+#                                                       # engine[:model][@effort]; without the list the order is
+#                                                       # that of [engines]. An engine out of reach (no program, no
+#                                                       # sign-in, a spent limit, the network) is replaced by the
+#                                                       # next; any other failure stops the review
+# retry_minutes = 30                                    # how long an engine out of reach is not called again,
+#                                                       # unless it named a time; the machine's work.toml replaces
+#                                                       # what it names
+
 [sources]
 # browser = ""             # the browser window shared with the learner for the sources nobody can open; empty: none
 
@@ -29,7 +44,7 @@ mode = "remind"            # off | remind | enforce: the hook holds the main ses
 # a stamp needs a verifier-level engine of another family; a worker-level engine runs only when
 # named with --engine, its report is kept and gives no stamp.
 # [engines.example]
-# family = "the-vendor"            # vendor of the model; must differ from author_family of the unit's brief.md
+# family = "the-vendor"            # vendor of the model; must differ from author_family of the unit's plan
 # level = "verifier"               # verifier | worker
 # model = "the-exact-model-id"     # every run of this engine names it
 # effort = "medium"                # optional reasoning effort; empty passes nothing to the adapter

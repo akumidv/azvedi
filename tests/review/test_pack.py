@@ -73,10 +73,9 @@ def test_change_pack_scoped(desk, capsys):
 
 def test_impact_set_follows_depends_on(desk, capsys):
     """R24.9: a change to premise claim P reaches the unchanged claim C that depends on it, and the always parts."""
-    brief = desk.root / "units/bowline/brief.md"
-    text = brief.read_text(encoding="utf-8")
+    plan = desk.root / "units/bowline/README.toml"
     claim = """
-[[claim]]
+[[plan.claim]]
 id = "rests"
 kind = "definition"
 outcome_required = false
@@ -85,7 +84,7 @@ section = "explanation"
 depends_on = ["holds"]
 sources = []
 """
-    brief.write_text(text[: text.rindex("```")] + claim + "```\n", encoding="utf-8")
+    plan.write_text(plan.read_text(encoding="utf-8") + claim, encoding="utf-8")
     desk.edit("units/bowline/README.md", "Tie it.", "Tie it. <!-- azvedi:claim rests -->")
     assert review(desk, capsys)[0] == 0
     desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
@@ -184,10 +183,9 @@ def test_lost_self_check_part_asks_an_attempt():
 def test_change_pack_holds_only_affected_sources(desk, capsys):
     """R24.17: a change pack serves the sources of the affected claims and the changed places,
     and names the others as not given."""
-    brief = desk.root / "units/bowline/brief.md"
-    text = brief.read_text(encoding="utf-8")
+    plan = desk.root / "units/bowline/README.toml"
     claim = """
-[[claim]]
+[[plan.claim]]
 id = "calm"
 kind = "definition"
 outcome_required = false
@@ -195,7 +193,7 @@ planned_evidence = "E1"
 section = "explanation"
 sources = ["web:Calm"]
 """
-    brief.write_text(text[: text.rindex("```")] + claim + "```\n", encoding="utf-8")
+    plan.write_text(plan.read_text(encoding="utf-8") + claim, encoding="utf-8")
     desk.edit(
         "units/bowline/README.md",
         "Tie it.",

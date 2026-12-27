@@ -7,6 +7,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import tomllib
 import unicodedata
 from collections.abc import Iterator, Sequence
 from pathlib import Path
@@ -37,12 +38,31 @@ def basis(kind: str, contract: study.Contract) -> Basis:
 
 
 def digest(unit: units.Unit, found: Sequence[units.Unit], rests_on: Basis) -> str:
-    """Return the sha256 of the unit's covered files; `found` is the whole discovery."""
+    """Return the sha256 of the unit's covered files; `found` is the whole discovery.
+
+    The values of the unit's `[plan]` are one more entry (R41.13): its comments, layout and key order do not count,
+    and nothing of `[review]` or of the other tables does; a unit without a plan keeps its digest.
+    """
     result = hashlib.sha256()
     for path, file in covered(unit, found, rests_on):
         for field in (path.encode("utf-8"), content(file, unit, rests_on)):
             result.update(len(field).to_bytes(8, "big") + field)
+    plan = plan_values(unit)
+    if plan:
+        result.update(len(plan).to_bytes(8, "big") + plan)
     return result.hexdigest()
+
+
+def plan_values(unit: units.Unit) -> bytes:
+    """The canonical JSON of the `[plan]` values of the unit's data file; empty when no plan stands there."""
+    try:
+        raw = tomllib.loads(unit.data.read_text(encoding="utf-8"))
+    except (OSError, ValueError):  # an unreadable file has no readable plan; `check` reports it
+        return b""
+    plan = raw.get("plan")
+    if plan is None:
+        return b""
+    return json.dumps(plan, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")  # a TOML date is no JSON
 
 
 def covered(unit: units.Unit, found: Sequence[units.Unit], rests_on: Basis) -> list[tuple[str, Path]]:

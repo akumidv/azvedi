@@ -1,5 +1,4 @@
 import hashlib
-import re
 
 import pytest
 
@@ -18,7 +17,7 @@ pack = "p"
 checklist = "c"
 method = "0.1"
 check_errors = 0
-copy = ["README.md", "brief.md"]
+copy = ["README.md", "README.toml"]
 independence = "cross-family"
 contaminated = "unknown"
 author = {{ engine = "pen", family = "x", assumed = true }}
@@ -56,7 +55,7 @@ outcome = "supports"
 """
 
 CLAIM = """
-[[claim]]
+[[plan.claim]]
 id = "strength"
 kind = "computed"
 outcome_required = true
@@ -64,11 +63,10 @@ planned_evidence = "E5"
 section = "example"
 execution = "load"
 
-[[execution]]
+[[plan.execution]]
 id = "load"
 command = "python load.py"
 expect = [{ label = "load =", value = 2.5, tolerance = 0.1 }]
-```
 """
 
 
@@ -80,8 +78,8 @@ class Reviewed:
     def __init__(self, project) -> None:
         self.project = project
         self.root = project.root
-        text = (self.root / "units/bowline/brief.md").read_text(encoding="utf-8")
-        project.write("units/bowline/brief.md", re.sub(r"```\s*$", lambda _: CLAIM, text))
+        text = (self.root / "units/bowline/README.toml").read_text(encoding="utf-8")
+        project.write("units/bowline/README.toml", text + CLAIM)
         project.write("units/bowline/solution.md", "Around the post, then through the loop.\n")
         self.record()
 

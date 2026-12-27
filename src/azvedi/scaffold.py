@@ -9,7 +9,7 @@ from pathlib import Path
 
 from azvedi.contract import schema, study, units
 
-FILES = ("brief.md", "README.md", "solution.md")
+FILES = ("README.toml", "README.md", "solution.md")
 # The sources part of the article template, with its comment; a contract without the alias must leave no `$sources`.
 _SOURCES = re.compile(r"\n*\$sources\n+<!--.*?-->\n*", re.DOTALL)
 

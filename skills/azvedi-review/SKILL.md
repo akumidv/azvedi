@@ -16,12 +16,12 @@ after the context was compacted.
 ## Steps
 
 1. **Review:** `azvedi check <unit id>` must be clean; then `azvedi review <unit id>` (`--engine NAME` picks one). It needs
-   an engine in `study.toml` of another family than `author_family` of `brief.md`, and a local copy of every cited source.
+   an engine in `study.toml` of another family than `author_family` of the plan, and a local copy of every cited source.
    Each engine `[engines.NAME]` sets `level = "verifier"` (a stamp needs one; a `"worker"` engine runs only when named
    with `--engine`, its report is kept and gives no stamp), `model = "the exact model id"` and, optionally,
    `effort = "high"` with `effort_by_mode = { change = "medium" }`; `azvedi check` notes an engine that lacks `level` or `model`, and `review` refuses it before any
-   model call. It calls that engine, which costs money or quota, and runs the commands of `[[execution]]` in the project.
-   When the engine fails, the review stops with its reason: start another engine only when the project's owner says so.
+   model call. It calls that engine, which costs money or quota, and runs the commands of `[[plan.execution]]` in the project.
+   When the engine is out of reach (no program, no sign-in, a spent limit, the network), the next engine of `[work].review` reviews from the beginning; any other failure stops the review with its reason.
 2. **Read** `report.md` in the run folder it prints.
 3. **Decide on every finding.** The author of the unit never decides on findings: an independent agent or the owner does.
    Record each decision in the run's `result.toml`:

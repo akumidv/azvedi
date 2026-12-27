@@ -6,11 +6,11 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from support import GOOD, RESULT, add_engine, answer_with, fresh_answers, make_desk, review
+from support import GOOD, RESULT, add_engine, answer_with, fresh_answers, make_desk, review, stamp
 
 from azvedi import cli
-from azvedi.contract import skeleton, study
-from azvedi.review import driver, records, rerun
+from azvedi.contract import skeleton, study, units
+from azvedi.review import driver, records, rerun, toml
 from azvedi.sources import library
 from azvedi.status import digest
 
@@ -78,24 +78,19 @@ def test_new_run_skips_a_taken_number(desk, capsys):
 
 
 def test_review_file_is_not_in_the_copy(desk, capsys):
-    """R41.3: the data file of the article is outside the digest, so the review copy stays without it."""
-    review_file = records.ReviewFile(
-        run="bowline-0",
-        date="2026-12-26",
-        digest="0" * 64,
-        basis=digest.Basis((), ()),
-        covered=("README.md",),
-        rounds=1,
-        method="0.1",
-        checklist="c",
-        independence="cross-family",
-        author_family="x",
-        reviewer=records.Reviewer("Lens", "y", "verifier", "m1"),
-    )
-    desk.write("units/bowline/README.toml", records.article_text(review_file, {}))
-    code, printed = review(desk, capsys)
-    assert code == 0, printed
-    assert not [name for name in desk.steps()[0]["files"] if name.endswith(".toml")]
+    """R41.3 + R41.13: the plan text stands in the copy without [review]; a review file appearing or changing
+    alters neither the digest nor that text."""
+    contract = study.load(desk.root / "study.toml")
+    found = units.discover(desk.root, contract)
+    unit = next(one for one in found if one.id == "units/bowline")
+    rests_on = digest.basis(unit.kind, contract)
+    digest_before = digest.digest(unit, found, rests_on)
+    text_before = records.plan_text(unit)
+    assert review(desk, capsys)[0] == 0
+    assert stamp(desk, capsys)[0] == 0
+    assert digest.digest(unit, found, digest.basis(unit.kind, contract)) == digest_before
+    assert records.plan_text(unit) == text_before
+    assert toml.table_span(text_before, "review") is None  # the reviewer never sees the earlier verdict
 
 
 def test_engine_level_decides_who_reviews(desk, capsys):
@@ -242,8 +237,8 @@ def test_second_wrong_form_leaves_no_run(desk, capsys):
     ("change", "reason"),
     [
         (("sources/manifest.json", "web:knots", "web:other"), "no local copy"),
-        (("units/bowline/brief.md", 'author_family = "x"', 'author_family = "y"'), "no engine of another family"),
-        (("units/bowline/brief.md", 'author_family = "x"\n', ""), "author's family is unknown"),
+        (("units/bowline/README.toml", 'author_family = "x"', 'author_family = "y"'), "no engine of another family"),
+        (("units/bowline/README.toml", 'author_family = "x"\n', ""), "author's family is unknown"),
         (("units/bowline/README.md", "**Status:** draft", ""), "azvedi check"),
     ],
 )
@@ -335,7 +330,7 @@ def test_failed_engine_is_not_replaced(desk, capsys):
 
 
 def test_no_rerun_and_no_answers_is_one_step(desk, capsys):
-    desk.edit("units/bowline/brief.md", 'planned_evidence = "E5"', 'planned_evidence = "E4"')
+    desk.edit("units/bowline/README.toml", 'planned_evidence = "E5"', 'planned_evidence = "E4"')
     (desk.root / "units/bowline/solution.md").unlink()
     desk.answers(GOOD)
     code, printed = review(desk, capsys)

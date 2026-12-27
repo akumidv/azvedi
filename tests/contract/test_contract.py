@@ -19,6 +19,23 @@ def test_render_slug_default():
     assert schema.validated(MINIMAL, "study", "x")["render"] == {"slug": "github"}
 
 
+def test_rules_default_empty_and_carry_the_list():
+    assert study.parse(MINIMAL).rules == ()
+    assert study.parse({**MINIMAL, "review": {"rules": ["_rules/review.md"]}}).rules == ("_rules/review.md",)
+
+
+def test_work_defaults_empty_and_carries_the_list():
+    assert study.parse(MINIMAL).work == study.Work((), 30)
+    assert study.parse({**MINIMAL, "work": {"review": ["lens:m1"], "retry_minutes": 5}}).work == study.Work(
+        ("lens:m1",), 5
+    )
+
+
+def test_work_takes_no_other_key():
+    with pytest.raises(schema.RecordError, match=r"work.source-search: unknown field"):
+        study.parse({**MINIMAL, "work": {"source-search": ["own"]}})
+
+
 def test_one_status_word_keeps_the_other_default():
     assert study.parse({**MINIMAL, "status": {"draft": "черновик"}}).status_words["verified"] == "verified"
 

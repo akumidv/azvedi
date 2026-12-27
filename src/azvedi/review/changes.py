@@ -13,6 +13,7 @@ import difflib
 import hashlib
 import json
 import re
+import tomllib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -58,12 +59,19 @@ class Impact:
 
 
 def snapshot(unit: units.Unit, files: Sequence[tuple[str, Path]], rests_on: digest.Basis) -> str:
-    """Render the reviewed text: one JSON file, so that no tool takes the copy for study material."""
+    """Render the reviewed text: one JSON file, so that no tool takes the copy for study material.
+
+    The data file stands under its own name with `[review]` blanked: the reviewer reads the plan and never the
+    earlier verdict (R41.13).
+    """
     copies = {}
     for path, file in files:
         raw = digest.content(file, unit, rests_on)
         is_text = canonical.text_of(raw) is not None
         copies[path] = {"text": raw.decode("utf-8")} if is_text else {"sha256": hashlib.sha256(raw).hexdigest()}
+    plan = records.plan_text(unit)
+    if plan is not None:
+        copies[unit.data.name] = {"text": plan}
     return json.dumps(copies, ensure_ascii=False, indent=1) + "\n"
 
 
@@ -76,7 +84,7 @@ def sides_of_snapshot(text: str) -> dict[str, Side]:
 
 
 def current_sides(files: Sequence[tuple[str, Path]], unit: units.Unit, rests_on: digest.Basis) -> dict[str, Side]:
-    """The covered files as they are now, normalised as the digest sees them."""
+    """The covered files as they are now, normalised as the digest sees them; the plan text as the author wrote it."""
     sides = {}
     for name, file in files:
         raw = file.read_bytes()
@@ -84,7 +92,21 @@ def current_sides(files: Sequence[tuple[str, Path]], unit: units.Unit, rests_on:
             sides[name] = Side(sha256=hashlib.sha256(raw).hexdigest())
         else:
             sides[name] = Side(text=digest.content(file, unit, rests_on).decode("utf-8"))
+    plan = records.plan_text(unit)
+    if plan is not None:
+        sides[unit.data.name] = Side(text=plan)
     return sides
+
+
+def same_plan(base: Mapping[str, Side], now: Mapping[str, Side], name: str) -> bool:
+    """Whether both sides hold a plan under `name` with the same values: comments and layout are no change (R41.13)."""
+    if name not in base or name not in now:
+        return False
+    try:
+        old, new = (tomllib.loads(side.text).get("plan") for side in (base[name], now[name]))
+    except ValueError:
+        return False
+    return old is not None and old == new
 
 
 def hunks(base: Mapping[str, Side], current: Mapping[str, Side]) -> tuple[records.Hunk, ...]:
@@ -171,6 +193,7 @@ class Scope:
     base_sha: Mapping[str, str]
     base_keys: Mapping[str, set[str]]  # the source keys the evidence of a claim rests on so far
     article: str  # the name of its file
+    data: str  # the name of the unit's data file, the `[plan]` of the base stands under it
 
 
 def impact(base: Mapping[str, Side], now: Mapping[str, Side], scope: Scope) -> Impact:
@@ -191,17 +214,18 @@ def impact(base: Mapping[str, Side], now: Mapping[str, Side], scope: Scope) -> I
 def _reached(
     touched: set[tuple[str, str]], base: Mapping[str, Side], now: Mapping[str, Side], scope: Scope
 ) -> set[str]:
-    """The claims the change reaches: by marker, by brief, by source, by code, and all they reach through depends_on."""
+    """The claims the change reaches: by marker, by plan, by source, by code, and all they reach through depends_on."""
     if scope.plan is None:
         return set()
     plan = scope.plan
     before, after = _markers(base), _markers(now)
     claims = {claim for claim, places in after.items() if claim not in before or places & touched}
     claims |= {claim for claim, places in before.items() if places & touched}
-    claims |= _brief_diff(plan, base.get(units.BRIEF))
+    claims |= _plan_diff(plan, base.get(scope.data), scope.data)
     renewed = {key for key, sha in scope.copies.items() if scope.base_sha.get(key, sha) != sha}
     claims |= {claim.id for claim in plan.claims if renewed & {*claim.sources, *scope.base_keys.get(claim.id, set())}}
-    if any(not name.endswith(".md") and base.get(name) != now.get(name) for name in {*now, *base}):
+    others = {name for name in {*now, *base} if not name.endswith(".md") and name != scope.data}
+    if any(base.get(name) != now.get(name) for name in others):  # the plan's own changes are compared above
         claims |= {claim.id for claim in plan.claims if claim.planned_evidence == "E5"}
     return _closure(claims, plan) & {claim.id for claim in plan.claims}
 
@@ -217,17 +241,23 @@ def _markers(sides: Mapping[str, Side]) -> dict[str, set[tuple[str, str]]]:
     return places
 
 
-def _brief_diff(plan: skeleton.Skeleton, base_brief: Side | None) -> set[str]:
-    """The claims whose `[[claim]]` or `[[execution]]` record changed; all of them without a readable base brief."""
+def _plan_diff(plan: skeleton.Skeleton, base_plan: Side | None, name: str) -> set[str]:
+    """The claims whose `[[plan.claim]]` or `[[plan.execution]]` record changed.
+
+    All of them when the base plan cannot be read; a base whose plan was `brief.md`, a file no longer read, is one.
+    """
     try:
-        old = skeleton.parse(base_brief.text if base_brief else "", f"the earlier {units.BRIEF}")
+        old = skeleton.parse(base_plan.text if base_plan else "", f"the earlier plan ({name})")
     except schema.RecordError:
         return {claim.id for claim in plan.claims}
     past = {claim.id: claim for claim in old.claims}
     changed = {claim.id for claim in plan.claims if past.get(claim.id) != claim}
-    for name in plan.commands:
-        if (plan.commands[name], plan.expected[name]) != (old.commands.get(name), old.expected.get(name)):
-            changed |= {claim.id for claim in plan.claims if claim.execution == name}
+    for execution in plan.commands:
+        if (plan.commands[execution], plan.expected[execution]) != (
+            old.commands.get(execution),
+            old.expected.get(execution),
+        ):
+            changed |= {claim.id for claim in plan.claims if claim.execution == execution}
     return changed
 
 

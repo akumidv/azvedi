@@ -6,19 +6,19 @@
   "additionalProperties": false,
   "required": ["schema", "units", "summary"],
   "properties": {
-    "schema": { "const": 1 },
+    "schema": { "const": 2 },
     "units": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "kind", "title", "article", "brief", "files", "state", "declared", "reason", "note", "line", "children", "stamp"],
+        "required": ["id", "kind", "title", "article", "plan", "files", "state", "declared", "reason", "note", "line", "children", "stamp"],
         "properties": {
           "id": { "type": "string" },
           "kind": { "type": "string" },
           "title": { "description": "The first H1 outside fences, or null." },
           "article": { "type": "string" },
-          "brief": { "description": "The path of the unit's brief.md, or null when the file is absent." },
+          "plan": { "description": "The path of the unit's data file when it holds [plan], else null." },
           "files": { "type": "array", "items": { "type": "string" } },
           "state": { "enum": ["draft", "verified", "changed-after-review", "evidence-changed", "evidence-stale", "digest-basis-changed", "unmarked", "malformed"] },
           "declared": { "enum": ["draft", "verified", "unmarked", "malformed"] },

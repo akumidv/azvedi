@@ -6,6 +6,7 @@ import pytest
 from support import GOOD, RESULT, answer_with, fresh_answers, make_desk, review
 
 from azvedi import cli
+from azvedi.contract import schema, study, units
 from azvedi.review import records
 
 FINDING = '\n[[finding]]\nid = "f1"\nseverity = "{}"\nblocking = {}\nplace = "README.md:1"\ntext = "wrong"\n'
@@ -60,7 +61,7 @@ def test_stamp_record_complete(reviewed, capsys):
     written = records.load_review(reviewed.root / "units/bowline/README.toml")
     run = records.load_run(folder)
     assert (written.run, written.digest, written.basis.id) == ("bowline-1", run.digest, run.basis)
-    assert written.covered == ("README.md", "brief.md", "solution.md")
+    assert written.covered == ("README.md", "solution.md")
     assert [(row.claim, row.evidence, row.key, row.locator) for row in written.evidence] == [
         ("holds", "E1", "web:knots", "p. 1"),
         ("strength", "E5", "", ""),
@@ -68,7 +69,7 @@ def test_stamp_record_complete(reviewed, capsys):
     line = next(line for line in reviewed.article.split("\n") if line.startswith("**Status:**"))
     assert re.fullmatch(rf"\*\*Status:\*\* verified — \d{{4}}-\d{{2}}-\d{{2}} · Lens · `{run.digest[:12]}`", line)
     snapshot = json.loads((folder / "snapshot.json").read_text(encoding="utf-8"))
-    assert set(snapshot) == set(written.covered)
+    assert set(snapshot) == set(written.covered) | {"README.toml"}  # R41.13: the plan text, without [review]
     assert "It holds." in snapshot["README.md"]["text"]
     assert status(reviewed, capsys).startswith("verified ")
 
@@ -87,7 +88,7 @@ def test_stamp_record_complete(reviewed, capsys):
             'check_errors = 1\ncheck_findings = ["no marker.outcome part"]',
             "(4) `azvedi check` failed at the reviewed text: no marker.outcome part",
         ),
-        ('"brief.md"]', '"brief.md", "solution.md"]', "(9) the answer file solution.md"),
+        ('"README.toml"]', '"README.toml", "solution.md"]', "(9) the answer file solution.md"),
         ("revealed_after_attempt = true", "revealed_after_attempt = false", "(9) no attempt"),
         (
             'locator = "p. 1"',
@@ -107,7 +108,7 @@ def test_run_condition_refuses(reviewed, capsys, old, new, reason):
     assert code == 1
     assert reason in printed
     assert reviewed.article == before
-    assert not (reviewed.root / "units/bowline/README.toml").exists()
+    assert "review" not in tomllib.loads((reviewed.root / "units/bowline/README.toml").read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize(
@@ -154,7 +155,7 @@ def test_worker_level_run_cannot_stamp(reviewed, capsys):
     code, printed = stamp(reviewed, capsys)
     assert code == 1
     assert "worker-level" in printed and "Lens" in printed
-    assert not (reviewed.root / "units/bowline/README.toml").exists()
+    assert "review" not in tomllib.loads((reviewed.root / "units/bowline/README.toml").read_text(encoding="utf-8"))
 
 
 def test_run_without_reviewer_level_cannot_stamp(reviewed, capsys):
@@ -163,7 +164,7 @@ def test_run_without_reviewer_level_cannot_stamp(reviewed, capsys):
     code, printed = stamp(reviewed, capsys)
     assert code == 1
     assert "Lens" in printed and "level" in printed
-    assert not (reviewed.root / "units/bowline/README.toml").exists()
+    assert "review" not in tomllib.loads((reviewed.root / "units/bowline/README.toml").read_text(encoding="utf-8"))
 
 
 def test_refuse_on_digest_mismatch(reviewed, capsys):
@@ -180,10 +181,10 @@ def test_refuse_report_without_driver_run(reviewed, capsys):
     assert "(1)" in printed
 
 
-def test_unit_without_brief_is_refused(reviewed, capsys):
-    (reviewed.root / "units/bowline/brief.md").unlink()
+def test_unit_without_plan_is_refused(reviewed, capsys):
+    (reviewed.root / "units/bowline/README.toml").unlink()
     reviewed.record()
-    assert "has no brief.md" in stamp(reviewed, capsys)[1]
+    assert "has no plan" in stamp(reviewed, capsys)[1]
 
 
 def test_run_id_is_not_a_path(reviewed, capsys):
@@ -197,6 +198,68 @@ def test_line_ends_of_the_article_are_kept(reviewed, capsys):
     raw = article.read_bytes()
     assert raw.count(b"\n") == raw.count(b"\r\n")
     assert status(reviewed, capsys).startswith("verified ")
+
+
+def test_stamp_leaves_the_plan_byte_for_byte(reviewed, capsys):
+    """R41.14: stamp replaces the text of [review] only; comments, line ends and tables after it stay."""
+    path = reviewed.root / "units/bowline/README.toml"
+    plan = path.read_text(encoding="utf-8")
+    assert stamp(reviewed, capsys)[0] == 0
+    stamped = path.read_text(encoding="utf-8")
+    assert stamped.startswith(plan)  # the heading, the plan and its comments, byte for byte
+    path.write_text(stamped + '\n[notes]\nused = "by hand"\n', encoding="utf-8")
+    assert stamp(reviewed, capsys)[0] == 0  # a repeat stamp of the same run replaces [review] in place
+    again = path.read_text(encoding="utf-8")
+    assert again.startswith(plan)
+    assert '[notes]\nused = "by hand"' in again  # the table after [review] stays
+
+
+def test_a_repeated_stamp_keeps_what_follows_the_review(reviewed, capsys):
+    """R41.14: the comment above the next table and the end of the file are not part of [review]."""
+    path = reviewed.root / "units/bowline/README.toml"
+    assert stamp(reviewed, capsys)[0] == 0
+    first = path.read_text(encoding="utf-8")
+    assert stamp(reviewed, capsys)[0] == 0
+    assert path.read_text(encoding="utf-8") == first
+    path.write_text(first + "\n# my notes\n[notes]\na = 1\n", encoding="utf-8")
+    assert stamp(reviewed, capsys)[0] == 0
+    assert path.read_text(encoding="utf-8") == first + "\n# my notes\n[notes]\na = 1\n"
+
+
+def test_a_scattered_review_table_never_reaches_the_reviewer(reviewed):
+    """R41.13: a [review] the scan cannot cut out whole is refused, not shown."""
+    path = reviewed.root / "units/bowline/README.toml"
+    path.write_text('review = { run = "x" }\n' + path.read_text(encoding="utf-8"), encoding="utf-8")
+    contract = study.load(reviewed.root / "study.toml")
+    (unit,) = units.discover(reviewed.root, contract)
+    with pytest.raises(schema.RecordError, match="is not one table"):
+        records.plan_text(unit)
+
+
+def test_a_review_line_inside_a_string_is_no_table(reviewed, capsys):
+    """R41.14: the tables are found by a string-aware scan: a line [review] in a multi-line string is no table."""
+    path = reviewed.root / "units/bowline/README.toml"
+    text = path.read_text(encoding="utf-8")
+    text = text.replace('self_check = "tie it around a post"', 'self_check = """\n[review]\nfake\n"""')
+    path.write_text(text, encoding="utf-8")
+    reviewed.record()  # the plan changed: the run must review the new text
+    assert stamp(reviewed, capsys)[0] == 0
+    stamped = path.read_text(encoding="utf-8")
+    assert '[review]\nfake\n"""' in stamped  # the string survived byte for byte
+    written = records.load_review(path)  # the real table is the one stamp wrote
+    assert written is not None and written.run == "bowline-1"
+
+
+def test_a_crlf_data_file_keeps_its_line_ends(reviewed, capsys):
+    """R41.14: stamp keeps the line ends of the data file, CRLF included."""
+    path = reviewed.root / "units/bowline/README.toml"
+    text = path.read_text(encoding="utf-8", newline="")
+    path.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
+    reviewed.record()
+    assert stamp(reviewed, capsys)[0] == 0
+    raw = path.read_bytes()
+    assert raw.count(b"\n") == raw.count(b"\r\n")
+    assert records.load_review(path) is not None
 
 
 @pytest.mark.parametrize("path", ["README.md", "solution.md"])

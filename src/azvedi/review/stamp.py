@@ -5,12 +5,11 @@ from __future__ import annotations
 import dataclasses
 import re
 import tomllib
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 from azvedi.contract import schema, skeleton, study, units
-from azvedi.review import chain, driver, gate, records
+from azvedi.review import chain, driver, gate, records, toml
 from azvedi.status import declared, derived, digest
 
 
@@ -36,7 +35,7 @@ def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> unit
     rests_on = digest.basis(unit.kind, contract)
     files = digest.covered(unit, found, rests_on)
     current = digest.digest(unit, found, rests_on)
-    plan = skeleton.load(unit.brief) if unit.brief.is_file() else None
+    plan = skeleton.load(unit.data)
     answers = [path for path, _ in files if units.matches(path, contract.answers(unit.kind))]
     built = chain.build(root, contract, unit, folder)
     reasons = gate.refusals(built, plan, answers, current, gate.World(unit, root, contract))
@@ -45,11 +44,11 @@ def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> unit
     if built.stamp is not None and built.stamp.basis.id != rests_on.id:
         reasons.append("(2) the digest settings in the contract changed since the stamp")
     if unit.kind == "unit" and plan is None:
-        reasons.append(f"(5) the unit has no {units.BRIEF}, so its claims are not listed")
+        reasons.append("(5) the unit has no plan ([plan] in its data file), so its claims are not listed")
     if reasons:
         raise RefusedError(reasons)
     text = _article_with_line(unit, contract, f"{today} · {run.reviewer} · `{current[:12]}`")
-    others, previous = _other_tables(unit), _previous(unit)
+    previous = _previous(unit)
     is_repeated = previous is not None and previous.run == run.id
     rejected, deferred = _numbered(*chain.kept(built, previous))
     accepted = records.ReviewFile(
@@ -70,7 +69,7 @@ def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> unit
         rejected=rejected,
         deferred=deferred,
     )
-    _write(unit.data, records.article_text(accepted, others))
+    _write_review(unit.data, accepted)
     _write(unit.article, text)
     return unit
 
@@ -95,7 +94,7 @@ def restamp_basis(unit_path: str, root: Path, contract: study.Contract) -> units
     renewed = dataclasses.replace(
         old, digest=moved, basis=rests_on, covered=tuple(path for path, _ in files), rebased_from=old.digest
     )
-    _write(unit.data, records.article_text(renewed, _other_tables(unit)))
+    _write_review(unit.data, renewed)
     _write(unit.article, text)
     return unit
 
@@ -169,15 +168,57 @@ def _previous(unit: units.Unit) -> records.ReviewFile | None:
         raise RefusedError([f"{error}; restore the file, or delete its [review] table to start anew"]) from error
 
 
-def _other_tables(unit: units.Unit) -> Mapping[str, Any]:
-    """The tables of the data file besides `[review]` and `schema`; an unreadable file stops the stamp."""
-    if not unit.data.is_file():
-        return {}
+def _write_review(path: Path, review: records.ReviewFile) -> None:
+    """Replace the text of `[review]` and keep every other byte; refuse when the result differs elsewhere.
+
+    The table is found by a string-aware scan, not by a line search: a line `[review]` may stand in a multi-line
+    string. After building the new text, parse it and refuse when any other table differs from the old one.
+    """
+    text = ""
+    if path.is_file():
+        with path.open(encoding="utf-8", newline="") as file:
+            text = file.read()
     try:
-        raw = tomllib.loads(unit.data.read_text(encoding="utf-8"))
+        old = tomllib.loads(text) if text.strip() else {}
     except ValueError as error:
-        raise RefusedError([f"{unit.data.name} is not valid TOML, a stamp would lose its tables: {error}"]) from error
-    return {key: value for key, value in raw.items() if key not in ("schema", "review")}
+        raise RefusedError([f"{path.name} is not valid TOML, a stamp would lose its tables: {error}"]) from error
+    crlf = "\r\n" in text
+    tail = "\r" if crlf else ""  # a line written by the tool takes the file's own line end
+    lines = text.split("\n") if text else []
+    fragment = [line + tail for line in toml.table_text("review", records.review_table(review))]
+    span = toml.table_span(text, "review") if text else None
+    if span is not None:
+        lines[span[0] : span[1]] = fragment
+    elif text:
+        if lines[-1] == "":
+            lines.pop()  # the file ends with a line end; the empty tail is no line
+        else:
+            lines[-1] += tail  # finish the last line
+        lines += [tail, *fragment, ""]
+    else:
+        lines = ["# " + records.HEADING + tail, tail, *fragment, ""]
+    if "schema" not in old:  # the field the article schema requires; a plain field, it stands before every table
+        lines = _before_tables(lines, ["schema = 1" + tail])
+    new_text = "\n".join(lines)
+    try:
+        new = tomllib.loads(new_text)
+    except ValueError as error:
+        raise RefusedError([f"the stamp broke {path.name}: {error}; the file is not written"]) from error
+    kept_old = {key: value for key, value in old.items() if key != "review"}
+    kept_new = {key: value for key, value in new.items() if key != "review"}
+    if "schema" not in old and kept_new.pop("schema", None) == 1:
+        pass  # the field the stamp guarantees
+    if kept_new != kept_old:
+        raise RefusedError([f"the stamp changed a table besides [review] of {path.name}; the file is not written"])
+    _write(path, new_text)
+
+
+def _before_tables(lines: list[str], added: list[str]) -> list[str]:
+    """Insert `added` before the first table header of `lines`, or at the end when the file holds none."""
+    for number, line in enumerate(lines):
+        if toml.header_name(line) is not None:
+            return [*lines[:number], *added, *lines[number:]]
+    return [*lines, *added]
 
 
 def _write(path: Path, text: str) -> None:

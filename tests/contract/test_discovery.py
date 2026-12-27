@@ -15,7 +15,7 @@ def test_unicode_path_nfc_id(project):
 
 
 def test_unit_id_case_significant(project):
-    project.edit("units/bowline/brief.md", "prerequisites = []", 'prerequisites = ["units/Knot"]')
+    project.edit("units/bowline/README.toml", "prerequisites = []", 'prerequisites = ["units/Knot"]')
     project.write("units/knot/README.md", "# x\n\n**Status:** draft\n")
     report = run.run(project.root, study.load(project.root / "study.toml"), ["units/bowline"])
     assert [f.message for f in report.findings] == [

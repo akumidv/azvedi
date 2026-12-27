@@ -7,7 +7,6 @@ import collections
 import datetime
 import shutil
 import sys
-import tempfile
 import tomllib
 from collections.abc import Sequence
 from pathlib import Path
@@ -159,19 +158,18 @@ def _review(root: Path, contract: study.Contract, args: argparse.Namespace) -> i
     elif chain.has_base(root, contract, material.unit):
         print("a base exists: --mode change would review only the changes", flush=True)
     author_family = material.plan.author_family if material.plan else ""
-    engine = driver.choose(contract, author_family, args.engine)
-    worker = engine.level == "worker"
-    if worker:
-        print(f"engine {engine.name} is worker-level: its report is kept and gives no stamp", flush=True)
+    order = driver.order(contract, author_family, args.engine)
+    if args.engine and order.engines[0].level == "worker":
+        print(f"engine {order.engines[0].name} is worker-level: its report is kept and gives no stamp", flush=True)
     if rounds := driver.earlier_rounds(material.unit, root, contract):
         print(driver.round_note(rounds, contract.max_rounds), flush=True)
-    work = Path(tempfile.mkdtemp(prefix="azvedi-review-"))
-    print(f"scratch folder {work} (kept if the review fails)", flush=True)
-    folder = driver.review(material, engine, work, lambda text: print(text, flush=True), plan)
+    folder, engine, work = driver.review_chain(
+        material, order, lambda text: print(text, flush=True), plan, named=bool(args.engine)
+    )
     shutil.rmtree(work)
     print(f"review {(folder / 'report.md').relative_to(root)}")
     hint = f"next: decide on the findings in {records.RESULT}"
-    if not worker:
+    if engine.level != "worker":
         hint += f", then `azvedi stamp {folder.name}`"
     print(hint)
     return 0
@@ -194,7 +192,7 @@ def _check(root: Path, contract: study.Contract, args: argparse.Namespace) -> in
     report = run.run(root, contract, args.paths, say=_announce if args.do_run else None)
     for finding in report.findings:
         print(finding)
-    print(f"checked {report.checked}, errors {report.errors}, units without brief.md {report.without_brief}")
+    print(f"checked {report.checked}, errors {report.errors}, units without a plan {report.without_plan}")
     looked = report.looked
     hint = "" if args.do_run or not looked.declared else " (--run starts them)"
     print(

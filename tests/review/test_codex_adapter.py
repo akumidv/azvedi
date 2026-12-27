@@ -11,12 +11,14 @@ import pytest
 ADAPTER = resources.files("azvedi") / "templates" / "adapters" / "codex.py"
 
 
-def run_adapter(tmp_path, monkeypatch, stdout: str, stderr: str):
-    """Run the adapter against a fake `codex` on PATH that prints `stdout` and `stderr` and exits 3."""
+def run_adapter(tmp_path, monkeypatch, stdout: str, stderr: str, status: int = 3):
+    """Run the adapter against a fake `codex` on PATH that prints `stdout` and `stderr` and exits `status`."""
     bin_folder = tmp_path / "bin"
     bin_folder.mkdir()
     codex = bin_folder / "codex"
-    script = f"#!{sys.executable}\nimport sys\nprint({stdout!r})\nprint({stderr!r}, file=sys.stderr)\nsys.exit(3)\n"
+    script = (
+        f"#!{sys.executable}\nimport sys\nprint({stdout!r})\nprint({stderr!r}, file=sys.stderr)\nsys.exit({status})\n"
+    )
     codex.write_text(script, encoding="utf-8")
     codex.chmod(0o755)
     monkeypatch.setenv("PATH", str(bin_folder) + os.pathsep + os.environ["PATH"])
@@ -48,6 +50,59 @@ def test_a_spent_credit_says_the_unit_is_unchanged(tmp_path, monkeypatch):
     event = json.dumps({"type": "turn.failed", "error": {"message": "You've exceeded your credit limit"}})
     done = run_adapter(tmp_path, monkeypatch, event, "")
     assert "no report was written, the unit is unchanged, run the same command again later" in done.stderr
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Not signed in",
+        "please log in",
+        "401 Unauthorized",
+        "usage limit reached",
+        "connection refused",
+        "stream disconnected",
+        "dns error",
+    ],
+)
+def test_an_engine_it_cannot_reach_exits_75(tmp_path, monkeypatch, message):
+    """R46: no sign-in, a used-up limit and the network are reported as exit 75, the reason on stderr."""
+    done = run_adapter(tmp_path, monkeypatch, "", message)
+    assert done.returncode == 75
+    assert message in done.stderr
+
+
+def test_a_used_up_limit_exits_75_and_keeps_its_hint(tmp_path, monkeypatch):
+    event = json.dumps({"type": "error", "error": {"message": "You've exceeded your usage limit"}})
+    done = run_adapter(tmp_path, monkeypatch, event, "")
+    assert done.returncode == 75
+    assert "no report was written, the unit is unchanged" in done.stderr
+
+
+def test_a_missing_program_exits_75(tmp_path, monkeypatch):
+    """No codex on PATH: the adapter says so on standard error and exits 75."""
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
+    work = tmp_path / "work"
+    work.mkdir()
+    request = {"prompt": "p", "copy": str(work), "answer": str(work / "a.md"), "log": str(work / "log"), "session": ""}
+    done = subprocess.run(
+        [sys.executable, str(ADAPTER)], input=json.dumps(request), capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 75
+    assert "No such file or directory" in done.stderr
+
+
+def test_the_engines_own_message_decides_over_its_log(tmp_path, monkeypatch):
+    """R46.3: a log line about the network does not turn a failure of another kind into one of access."""
+    event = json.dumps({"type": "error", "error": {"message": "the catalog index is broken"}})
+    assert run_adapter(tmp_path, monkeypatch, event, "network retry 1 helped").returncode == 3
+
+
+def test_an_ordinary_failure_keeps_its_exit_status(tmp_path, monkeypatch):
+    """What the patterns do not name stays an ordinary failure: the engine's own status comes back."""
+    done = run_adapter(tmp_path, monkeypatch, "not an event", "the reason")
+    assert done.returncode == 3
 
 
 def test_the_event_message_is_not_cut(tmp_path, monkeypatch):

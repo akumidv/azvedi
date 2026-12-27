@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import shutil
 import tomllib
 from pathlib import Path
@@ -113,6 +114,43 @@ def test_second_change_after_a_stamp(desk, capsys):
     assert stamp(desk, capsys, "bowline-2")[0] == 0
     written = records.load_review(desk.root / "units/bowline/README.toml")
     assert written.run == "bowline-2" and written.rebased_from == ""
+
+
+def test_a_base_of_brief_md_counts_every_claim(desk, capsys):
+    """R41.13: a change review whose base has only brief.md, a file no longer read, counts all claims as changed,
+    as an unreadable base does."""
+    assert review(desk, capsys)[0] == 0
+    folder = desk.root / ".azvedi/reviews/bowline-1"
+    snapshot = json.loads((folder / "snapshot.json").read_text(encoding="utf-8"))
+    del snapshot["README.toml"]  # the plan of an older run stood in brief.md, a file no longer read
+    snapshot["brief.md"] = {"text": '```toml\nschema = 1\noutcome = "old"\n```\n'}
+    (folder / "snapshot.json").write_text(json.dumps(snapshot), encoding="utf-8")
+    run_path = folder / "run.toml"
+    seal = hashlib.sha256((folder / "snapshot.json").read_bytes()).hexdigest()
+    run_path.write_text(
+        re.sub(r'snapshot = "[0-9a-f]{64}"', f'snapshot = "{seal}"', run_path.read_text(encoding="utf-8")),
+        encoding="utf-8",
+    )
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    assert change(desk, capsys)[0] == 0
+    assert set(run_record(desk, "bowline-2")["impact"]["claims"]) == {"holds", "strength"}
+
+
+def test_a_comment_in_the_plan_is_no_hunk(desk, capsys):
+    """R41.13: comments and line ends of the plan need no answer in a change review; a value does, and it alone does
+    not reach the claims that rest on code."""
+    assert review(desk, capsys)[0] == 0
+    path = desk.root / "units/bowline/README.toml"
+    text = path.read_text(encoding="utf-8")
+    path.write_bytes(("# a remark\n" + text).replace("\n", "\r\n").encode())
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    assert change(desk, capsys)[0] == 0
+    assert [row["file"] for row in run_record(desk, "bowline-2")["hunk"]] == ["README.md"]
+    path.write_text(text.replace("tie it around a post", "tie it around a tree"), encoding="utf-8")
+    assert change(desk, capsys)[0] == 0
+    record = run_record(desk, "bowline-3")
+    assert {row["file"] for row in record["hunk"]} == {"README.toml"}
+    assert "strength" not in record["impact"]["claims"]
 
 
 def test_stamp_moved_by_restamp_basis(desk, capsys):
@@ -249,7 +287,7 @@ def test_comment_in_code_is_no_heading(desk, capsys):
 
 
 def test_changed_source_reaches_the_claims_that_used_it(desk, capsys):
-    """The keys come from the evidence too: `sources` of a claim in brief.md may be empty."""
+    """The keys come from the evidence too: `sources` of a claim in the plan may be empty."""
     page = "<p>A bowline holds, mostly.</p>"
     assert review(desk, capsys)[0] == 0
     row = {"key": "web:knots", "path": "web/knots.html", "sha256": hashlib.sha256(page.encode()).hexdigest()}

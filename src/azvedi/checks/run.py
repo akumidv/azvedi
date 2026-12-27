@@ -8,10 +8,12 @@ import os
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 
-from azvedi.checks import articles, citations, executions, library_keys, links
+from azvedi.checks import articles, citations, executions, library_keys, links, rules
 from azvedi.checks.finding import Finding
 from azvedi.contract import markers, schema, skeleton, study, units
 from azvedi.review import records
+
+BRIEF = "brief.md"  # R41.12: the one place that still names the old file, to tell its fate
 
 
 @dataclasses.dataclass(frozen=True)
@@ -39,7 +41,7 @@ class Report:
 
     findings: tuple[Finding, ...]
     checked: int
-    without_brief: int
+    without_plan: int
     looked: Looked
 
     @property
@@ -86,23 +88,36 @@ def run(
         for engine in contract.engines
         if (missing := [word for word, value in (("level", engine.level), ("model", engine.model)) if not value])
     ]
+    findings += list(rules.problems(root, contract, found))  # R45.2: once per check, not once per unit
     scope = articles.Scope(root, known, contract.aliases)
     tally = Tally(say=say)
     for unit in chosen:
         findings += _unit_findings(contract, unit, scope, tally, os.environ if environ is None else environ)
-    legacy = [unit for unit in chosen if unit.kind == "unit" and not unit.brief.is_file()]
+    legacy = [unit for unit in chosen if unit.kind == "unit" and not _has_plan(unit)]
     if contract.legacy_units:
         listed = _legacy_units(root, contract)
         findings += [
-            Finding(unit.id, 0, f"a new unit needs a {units.BRIEF} (it is not listed in {contract.legacy_units})")
+            Finding(
+                unit.id,
+                0,
+                f"a new unit needs a plan ([plan] in its data file), and it is not listed in {contract.legacy_units}",
+            )
             for unit in legacy
             if unit.id not in listed
         ]
     if paths and not contract.rubric_for_all:
-        findings += [Finding(unit.id, 0, "no brief.md, so the rubric was not checked", is_note=True) for unit in legacy]
+        findings += [Finding(unit.id, 0, "no plan, so the rubric was not checked", is_note=True) for unit in legacy]
     articles_read = {unit.article.relative_to(root).as_posix(): unit.article for unit in chosen}
     findings += library_keys.findings(articles_read, os.environ if environ is None else environ, tally.counts)
     return Report(tuple(sorted(set(findings))), len(chosen), len(legacy), Looked(**tally.counts))
+
+
+def _has_plan(unit: units.Unit) -> bool:
+    """Whether the unit's data file holds a readable `[plan]`; a broken file has none, and `check` reports it."""
+    try:
+        return skeleton.load(unit.data) is not None
+    except schema.RecordError:
+        return False
 
 
 def _legacy_units(root: Path, contract: study.Contract) -> set[str]:
@@ -123,33 +138,51 @@ def _unit_findings(
     root = scope.root
     text = unit.article.read_text(encoding="utf-8")
     file = unit.article.relative_to(root).as_posix()
+    data_file = unit.data.relative_to(root).as_posix()
     yield from articles.status_line(text, file, contract)
-    if unit.data.is_file():
-        try:
-            records.load_review(unit.data)
-        except schema.RecordError as error:
-            yield Finding(unit.data.relative_to(root).as_posix(), 0, str(error))
+    findings, plan = _plan_of(unit, data_file)
+    yield from findings
+    yield from _leftover_brief(unit, root, data_file, plan)
     pages = [unit.article]
     if unit.kind == "unit":
         pages = sorted(unit.article.parent.rglob("*.md"))
-        has_brief = unit.brief.is_file()
-        if has_brief or contract.rubric_for_all:
+        if plan is not None or contract.rubric_for_all:
             yield from articles.rubric(text, file, contract)
-        if has_brief:
-            brief_file = f"{unit.id}/{units.BRIEF}"
-            try:
-                plan = skeleton.load(unit.brief)
-            except schema.RecordError as error:
-                yield Finding(brief_file, 0, str(error))
-                plan = None
-            if plan is not None:
-                tally.counts["claims"] += len(plan.claims)
-                tally.counts["declared"] += len(plan.executions)
-                yield from articles.brief(unit, plan, text, scope)
-                yield from articles.evidence(plan, brief_file)
-                yield from articles.copies(text, file, root, contract, environ)
-                yield from citations.findings(unit, plan, text, contract, scope.root)
-                if tally.say is not None:
-                    yield from executions.run_all(root, unit, plan, tally.say, tally.counts)
+        if plan is not None:
+            tally.counts["claims"] += len(plan.claims)
+            tally.counts["declared"] += len(plan.executions)
+            yield from articles.plan(unit, plan, text, scope)
+            yield from articles.evidence(plan, data_file)
+            yield from articles.copies(text, file, root, contract, environ)
+            yield from citations.findings(unit, plan, text, contract, scope.root)
+            if tally.say is not None:
+                yield from executions.run_all(root, unit, plan, tally.say, tally.counts)
     for page in pages:
         yield from links.broken_links(page, root, tally.counts)
+
+
+def _plan_of(unit: units.Unit, data_file: str) -> tuple[list[Finding], skeleton.Skeleton | None]:
+    """The findings on the unit's data file and the plan it holds; an invalid file is an error and holds none."""
+    if not unit.data.is_file():
+        return [], None
+    try:
+        records.load_review(unit.data)  # not valid TOML is an error even when the file holds no [review]
+    except schema.RecordError as error:
+        return [Finding(data_file, 0, str(error))], None
+    try:
+        return [], skeleton.load(unit.data)
+    except schema.RecordError as error:
+        return [Finding(data_file, 0, str(error))], None
+
+
+def _leftover_brief(unit: units.Unit, root: Path, data_file: str, plan: skeleton.Skeleton | None) -> list[Finding]:
+    """R41.12: the old file is noted or refused, never taken silently for no plan."""
+    brief = unit.article.parent / BRIEF
+    if not brief.is_file():
+        return []
+    brief_file = brief.relative_to(root).as_posix()
+    if plan is not None:
+        return [
+            Finding(brief_file, 0, f"{BRIEF} is no longer read: the plan stands in [plan] of {data_file}", is_note=True)
+        ]
+    return [Finding(brief_file, 0, f"{BRIEF} is no longer read: move its plan into [plan] of {data_file}")]

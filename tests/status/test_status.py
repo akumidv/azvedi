@@ -2,7 +2,7 @@ import shutil
 
 from azvedi import cli
 from azvedi.contract import study, units
-from azvedi.review import records
+from azvedi.review import records, toml
 from azvedi.status import declared, digest
 
 RUN = """schema = 1
@@ -43,7 +43,9 @@ def stamp_unit(root, unit_id: str, run: str, independence: str) -> None:
         author_family="x",
         reviewer=records.Reviewer("Lens", "y", "verifier", "m1"),
     )
-    unit.data.write_text(records.article_text(review, {}), encoding="utf-8")
+    table = "\n".join(toml.table_text("review", records.review_table(review)))
+    old = unit.data.read_text(encoding="utf-8") if unit.data.is_file() else f"# {records.HEADING}\nschema = 1\n"
+    unit.data.write_text(old + f"\n{table}\n", encoding="utf-8")
     folder = root / contract.runs / run
     folder.mkdir(parents=True, exist_ok=True)
     record = RUN.format(run=run, unit=unit_id, digest=current, basis=rests.id, independence=independence)
@@ -70,7 +72,6 @@ def test_status_shows_independence(project, capsys):
     assert row.startswith("verified ") and "accepted in run-cross" in row
     assert "reviewed by an independent model" in row
     project.write("units/loop/README.md", "# Loop\n\n**Status:** draft\n")
-    project.write("units/loop/brief.md", "")
     stamp_unit(project.root, "units/loop", "run-clean", "same-family-clean")
     row = status_row(project.root, capsys, "units/loop")
     assert "reviewed in a new context" in row
@@ -82,6 +83,20 @@ def test_status_survives_a_lost_run_record(project, capsys):
     shutil.rmtree(project.root / ".azvedi/reviews")
     row = status_row(project.root, capsys, "units/bowline")
     assert row.startswith("verified ") and "accepted in run-lost · reviewed by an independent model" in row
+
+
+def test_a_plan_comment_keeps_the_stamp_and_a_claim_reopens_it(project, capsys):
+    """R41.13: a comment of [plan] changes no digest; a changed claim reopens the unit."""
+    stamp_unit(project.root, "units/bowline", "run-1", "cross-family")
+    assert status_row(project.root, capsys, "units/bowline").startswith("verified ")
+    path = project.root / "units/bowline/README.toml"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        text.replace('outcome = "tie a bowline"', '# from memory\noutcome = "tie a bowline"'), encoding="utf-8"
+    )
+    assert status_row(project.root, capsys, "units/bowline").startswith("verified ")
+    path.write_text(text.replace('outcome = "tie a bowline"', 'outcome = "haul a bowline"'), encoding="utf-8")
+    assert status_row(project.root, capsys, "units/bowline").startswith("changed-after-review ")
 
 
 def test_status_words_from_catalogue(consumer, capsys):

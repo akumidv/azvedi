@@ -3,7 +3,7 @@ from pathlib import Path
 
 from azvedi import cli
 from azvedi.contract import schema, study, units
-from azvedi.review import records
+from azvedi.review import records, toml
 from azvedi.status import declared, digest
 
 RUN = """schema = 1
@@ -44,7 +44,9 @@ def stamp_unit(root: Path, unit_id: str, run: str = "run-1", independence: str =
         author_family="x",
         reviewer=records.Reviewer("Lens", "y", "verifier", "m1"),
     )
-    unit.data.write_text(records.article_text(review, {}), encoding="utf-8")
+    table = "\n".join(toml.table_text("review", records.review_table(review)))
+    old = unit.data.read_text(encoding="utf-8") if unit.data.is_file() else f"# {records.HEADING}\nschema = 1\n"
+    unit.data.write_text(old + f"\n{table}\n", encoding="utf-8")
     folder = root / contract.runs / run
     folder.mkdir(parents=True, exist_ok=True)
     record = RUN.format(run=run, unit=unit_id, digest=current, basis=rests.id).replace(
@@ -138,7 +140,7 @@ def test_files(project, capsys):
     document = status_json(project.root, capsys)
     bowline, sub = document["units"]
     assert (bowline["id"], sub["id"]) == ("units/bowline", "units/bowline/sub")
-    assert bowline["brief"] == "units/bowline/brief.md"
+    assert bowline["plan"] == "units/bowline/README.toml"
     assert bowline["files"] == ["units/bowline/knot.py", "units/bowline/solution.md"]
     assert sub["files"] == [] and sub["children"] is None
 

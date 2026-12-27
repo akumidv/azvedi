@@ -6,7 +6,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from azvedi.contract import markers, study, units
+from azvedi.contract import markers, schema, skeleton, study, units
 from azvedi.review import records
 from azvedi.status import declared, derived, digest
 
@@ -23,7 +23,7 @@ def document(
     for state in states:
         summary[state.status] = summary.get(state.status, 0) + 1
     entries = [_unit(root, contract, unit, state, found) for unit, state in zip(chosen, states, strict=True)]
-    document = {"schema": 1, "units": entries, "summary": dict(sorted(summary.items()))}
+    document = {"schema": 2, "units": entries, "summary": dict(sorted(summary.items()))}
     return json.dumps(document, ensure_ascii=False, indent=2)
 
 
@@ -34,8 +34,11 @@ def _unit(
     text = unit.article.read_text(encoding="utf-8")
     lines = declared.status_lines(text, contract)
     article = unit.article.relative_to(root).as_posix()
-    brief = unit.brief
-    brief_path = brief.relative_to(root).as_posix() if brief.is_file() else None
+    try:
+        has_plan = skeleton.load(unit.data) is not None
+    except schema.RecordError:  # a broken data file has no readable plan; `check` reports it
+        has_plan = False
+    plan_path = unit.data.relative_to(root).as_posix() if has_plan else None
     covered = (
         (unit.article.parent / name).relative_to(root).as_posix()
         for name, _ in digest.covered(unit, found, digest.basis(unit.kind, contract))
@@ -49,8 +52,8 @@ def _unit(
         "kind": unit.kind,
         "title": _title(text),
         "article": article,
-        "brief": brief_path,
-        "files": sorted(path for path in covered if path not in (article, brief_path)),
+        "plan": plan_path,
+        "files": sorted(path for path in covered if path != article),
         "state": state.status,
         "declared": declared.declared(text, contract),
         "reason": state.reason or None,

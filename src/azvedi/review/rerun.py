@@ -51,7 +51,7 @@ def is_within(got: float, expected: skeleton.Expectation) -> bool:
 def run(names: Sequence[str], plan: skeleton.Skeleton, root: Path) -> list[Output]:
     """Run the named executions from the project root, with an environment cleared of everything not needed to start.
 
-    They run in the project itself, not in an isolated copy: brief.md does not list their inputs yet.
+    They run in the project itself, not in an isolated copy: the plan does not list their inputs yet.
     """
     environment = {name: os.environ[name] for name in _KEPT if name in os.environ}
     outputs = []

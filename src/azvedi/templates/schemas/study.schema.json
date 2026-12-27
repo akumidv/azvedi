@@ -75,12 +75,12 @@
         "rubric": {
           "enum": ["all", "with-skeleton"],
           "default": "all",
-          "description": "Units whose missing rubric part fails the check. `with-skeleton`: only units that have a brief.md; older units are counted, not failed."
+          "description": "Units whose missing rubric part fails the check. `with-skeleton`: only units that have a plan; older units are counted, not failed."
         },
         "legacy_units": {
           "type": "string",
           "minLength": 1,
-          "description": "File listing the ids of units older than the contract, one per line. With it, a unit outside the list must have a brief.md."
+          "description": "File listing the ids of units older than the contract, one per line. With it, a unit outside the list must have a plan."
         }
       }
     },
@@ -90,7 +90,8 @@
       "default": {},
       "properties": {
         "runs": { "type": "string", "minLength": 1, "default": ".azvedi/reviews", "description": "Folder of the review runs, from the project root; one folder per run. A folder the driver creates ignores itself in git." },
-        "max_rounds": { "type": "integer", "minimum": 1, "default": 3, "description": "Repeated reviews of a unit after which `review` points to the stopping rule of method/revise.md." }
+        "max_rounds": { "type": "integer", "minimum": 1, "default": 3, "description": "Repeated reviews of a unit after which `review` points to the stopping rule of method/revise.md." },
+        "rules": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "Rule files a review puts into the reviewer's copy, by path from the project root; {theme} in a path stands for the unit's first folder. A path that leaves the project is refused." }
       }
     },
     "sources": {
@@ -111,6 +112,21 @@
       "properties": {
         "unverified": { "type": "string", "description": "The word for a source that was not read; empty: that label is off." },
         "indirect": { "type": "string", "description": "The word for a source known at second hand; empty: that label is off." }
+      }
+    },
+    "work": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "description": "Who runs each kind of work (ADR 0006 D06); the first step is the kind `review`, the only kind built. The machine's work.toml replaces what it names on that machine.",
+      "properties": {
+        "review": {
+          "type": "array",
+          "default": [],
+          "items": { "type": "string", "minLength": 1 },
+          "description": "The engines a review tries, in order, each engine[:model][@effort]; a model or effort in an entry replaces the engine's. Without the list the order is that of [engines]. An engine out of reach is replaced by the next of another family and the verifier level; an engine named with --engine is never replaced."
+        },
+        "retry_minutes": { "type": "integer", "minimum": 1, "default": 30, "description": "How long an engine out of reach is not called again, unless it named a time." }
       }
     },
     "engines": {

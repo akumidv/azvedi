@@ -5,19 +5,20 @@ from azvedi.checks import citations, run
 from azvedi.contract import study
 
 ARTICLE = "units/bowline/README.md"
-BRIEF = "units/bowline/brief.md"
+PLAN = "units/bowline/README.toml"
 SOURCES = """## Sources
 
 1. Knot guide `web:knots.example/guide`.
 2. Bowline paper `doi:10.1000/bow`.
 """
-NO_CLAIMS = """```toml
+NO_CLAIMS = """schema = 1
+
+[plan]
 schema = 1
 outcome = "x"
 prerequisites = []
 example = "y"
 self_check = "z"
-```
 """
 
 
@@ -26,8 +27,8 @@ def setup(project, sources=SOURCES, cites="It holds [1] and [2]."):
 
     The claim is computed at E4: a kind that allows that evidence and needs no source.
     """
-    project.edit(BRIEF, 'kind = "definition"', 'kind = "computed"')
-    project.edit(BRIEF, 'planned_evidence = "E1"', 'planned_evidence = "E4"')
+    project.edit(PLAN, 'kind = "definition"', 'kind = "computed"')
+    project.edit(PLAN, 'planned_evidence = "E1"', 'planned_evidence = "E4"')
     project.edit(ARTICLE, "It holds.", cites)
     project.edit(ARTICLE, "Tie it.", "Tie it.\n\n" + sources.rstrip("\n"))
 
@@ -57,7 +58,7 @@ LABELLED = SOURCES.replace("2. Bowline paper `doi:10.1000/bow`.", "2. Not verifi
 
 def rounds(project):
     """A `relist(sources, cites)` writing the fixture's plain article with a new citing line and sources list;
-    capture it before `setup` touches the article, and call `setup` once for the brief."""
+    capture it before `setup` touches the article, and call `setup` once for the plan."""
     plain = (project.root / ARTICLE).read_text(encoding="utf-8")
 
     def relist(sources=SOURCES, cites="It holds [1] and [2]."):
@@ -118,7 +119,7 @@ def test_an_entry_without_a_key_is_a_note(project):
 
 def test_a_claim_key_in_no_entry_fails(project):
     setup(project, cites="It holds [1] and [2]. See `arxiv:9999.99999`.")
-    project.edit(BRIEF, 'section = "explanation"', 'section = "explanation"\nsources = ["arxiv:9999.99999"]')
+    project.edit(PLAN, 'section = "explanation"', 'section = "explanation"\nsources = ["arxiv:9999.99999"]')
     assert errors(project) == [
         "ERROR units/bowline/README.md:11: claim 'holds' names the source key `arxiv:9999.99999`, which is in no entry"
     ]
@@ -127,7 +128,7 @@ def test_a_claim_key_in_no_entry_fails(project):
 def test_a_claim_text_must_cite_its_entry(project):
     setup(project, cites="It holds [2].")
     project.edit(ARTICLE, "A line.", "A line [1].")
-    project.edit(BRIEF, 'section = "explanation"', 'section = "explanation"\nsources = ["web:knots.example/guide"]')
+    project.edit(PLAN, 'section = "explanation"', 'section = "explanation"\nsources = ["web:knots.example/guide"]')
     found = errors(project)
     assert found == [
         f"ERROR {ARTICLE}:11: claim 'holds' rests on `web:knots.example/guide`, "
@@ -144,7 +145,7 @@ def test_a_marker_alone_in_its_block_takes_the_block_before(project):
         "It holds [1] and [2]. <!-- azvedi:claim holds -->",
         "It holds [1] and [2].\n\n<!-- azvedi:claim holds -->",
     )
-    project.edit(BRIEF, 'section = "explanation"', 'section = "explanation"\nsources = ["web:knots.example/guide"]')
+    project.edit(PLAN, 'section = "explanation"', 'section = "explanation"\nsources = ["web:knots.example/guide"]')
     assert errors(project) == []
     project.edit(
         ARTICLE, "It holds [1] and [2].\n\n<!-- azvedi:claim holds -->", "It holds [2].\n\n<!-- azvedi:claim holds -->"
@@ -156,7 +157,7 @@ def test_a_marker_alone_in_its_block_takes_the_block_before(project):
 def test_several_markers_of_one_claim_join_their_blocks(project):
     setup(project, cites="It holds [2].")
     project.edit(ARTICLE, "A line.", "A line.\n\nThe guide [1]. <!-- azvedi:claim holds -->")
-    project.edit(BRIEF, 'section = "explanation"', 'section = "explanation"\nsources = ["web:knots.example/guide"]')
+    project.edit(PLAN, 'section = "explanation"', 'section = "explanation"\nsources = ["web:knots.example/guide"]')
     assert errors(project) == []
 
 
@@ -168,7 +169,7 @@ def test_a_table_is_part_of_its_block(project):
         "It holds. <!-- azvedi:claim holds -->",
         "| step | result <!-- azvedi:claim holds --> |\n| --- | --- |\n| tie | holds [1] |",
     )
-    project.edit(BRIEF, 'section = "explanation"', 'section = "explanation"\nsources = ["web:knots.example/guide"]')
+    project.edit(PLAN, 'section = "explanation"', 'section = "explanation"\nsources = ["web:knots.example/guide"]')
     assert errors(project) == []
 
 
@@ -206,7 +207,7 @@ def test_what_counts_as_a_reference(project, form, number):
         "[0, T]",
         "[01]",
         "[1000]",
-        "[5](brief.md)",
+        "[5](README.toml)",
         "[5][x]",
         "see [5]:",
         "![5]",
@@ -264,8 +265,8 @@ def test_a_reference_in_an_answer_file_without_an_entry_fails(project):
 
 
 def test_a_cited_key_without_a_list_is_one_note(project):
-    project.edit(BRIEF, 'kind = "definition"', 'kind = "computed"')
-    project.edit(BRIEF, 'planned_evidence = "E1"', 'planned_evidence = "E4"')
+    project.edit(PLAN, 'kind = "definition"', 'kind = "computed"')
+    project.edit(PLAN, 'planned_evidence = "E1"', 'planned_evidence = "E4"')
     project.edit(ARTICLE, "It holds.", "It holds `web:knots.example/guide`.")
     assert [str(finding) for finding in findings(project)] == [
         "note  units/bowline/README.md: the article cites 1 source key(s), but the sources are not a numbered list, "
@@ -274,7 +275,7 @@ def test_a_cited_key_without_a_list_is_one_note(project):
 
 
 def test_without_the_marker_the_note_says_to_declare_it(consumer):
-    (consumer / "tea/questions/00_basics/01_leaf/brief.md").write_text(NO_CLAIMS, encoding="utf-8")
+    (consumer / "tea/questions/00_basics/01_leaf/README.toml").write_text(NO_CLAIMS, encoding="utf-8")
     leaf = "tea/questions/00_basics/01_leaf/README.md"
     path = consumer / leaf
     path.write_text(path.read_text(encoding="utf-8") + "\nSource `web:knots.example/guide`.\n", encoding="utf-8")
@@ -320,7 +321,7 @@ def test_the_last_line_of_the_list_is_no_reference(project):
 
 def test_a_claim_right_after_a_fence_with_a_blank_line_keeps_its_references(project):
     setup(project, cites="```text\na\n\nb\n```\nIt holds [1] and [2].")
-    project.edit(BRIEF, 'section = "explanation"', 'section = "explanation"\nsources = ["web:knots.example/guide"]')
+    project.edit(PLAN, 'section = "explanation"', 'section = "explanation"\nsources = ["web:knots.example/guide"]')
     assert errors(project) == []
 
 
@@ -384,7 +385,7 @@ def test_a_required_claim_needs_a_source_that_was_read(project):
     labelled entry 2 alone."""
     relist = rounds(project)
     setup(project)
-    project.edit(BRIEF, 'section = "explanation"', 'section = "explanation"\nsources = ["doi:10.1000/bow"]')
+    project.edit(PLAN, 'section = "explanation"', 'section = "explanation"\nsources = ["doi:10.1000/bow"]')
     relist(LABELLED, "A knot reference [1] stands apart.\n\nIt holds [2, not verified].")
     assert errors(project) == [
         "ERROR units/bowline/README.md:13: claim 'holds' rests on labelled sources only ([2]): a required claim "

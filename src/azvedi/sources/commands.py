@@ -432,14 +432,14 @@ def _title(entry: numbered.Entry) -> str:
 
 
 def _waiting(chosen: Sequence[units.Unit]) -> dict[str, list[str]]:
-    """Name the claims that rest on each key, by unit and claim id; a broken brief is `check`'s business."""
+    """Name the claims that rest on each key, by unit and claim id; a broken plan is `check`'s business."""
     waiting: dict[str, list[str]] = {}
     for unit in chosen:
-        if not unit.brief.is_file():
-            continue
         try:
-            plan = skeleton.load(unit.brief)
+            plan = skeleton.load(unit.data)
         except schema.RecordError:
+            continue
+        if plan is None:
             continue
         for claim in plan.claims:
             for source in claim.sources:

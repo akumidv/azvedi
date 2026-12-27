@@ -76,6 +76,7 @@ recorded for 15 to 18, 29 and 30; Qwen Code 0.30.6 for 31 to 34, not recorded fo
 | 41 | 12-27 | `gpt-6.2-sol` | high | whole, after 40, by `azvedi review` | ds 03.05 | 6 + 2, one blocking | 0 | 1.04M | 11.1k | 283 s | not recorded |
 | 42 | 12-27 | `gpt-6.2-sol` | medium | change, after 41, by `azvedi review` | ds 03.05 | 3 + 0, one earlier finding still open | 0 | 0.51M | 5.4k | 174 s | not recorded |
 | 43 | 12-27 | `gpt-6.2-sol` | medium | change, after 42, by `azvedi review` | ds 03.05 | 2 + 0 | 0 | 0.26M | 2.3k | 91 s | not recorded |
+| 44 | 12-27 | `gpt-6.2-sol` | high | whole, the original text of run 38 under the new rules, by `azvedi review` | ds 03.05 | 13 + 10 | not triaged | 0.94M | 14.6k | 341 s | not recorded |
 
 Notes. The triage of runs 31 and 34 holds one refused row each, counted there together with remarks outside the findings.
 The model of 31 to 34 is the one the session of runs 3, 4 and 11 used on the same day; their reports name only the harness.
@@ -89,6 +90,13 @@ equal trees, a penalty of zero) and general phrases of a definition or a summary
 boundary non-linear"). Once the fixes were held to narrowing, runs 42 and 43 had no blocking finding. Uncached input of runs 38 to 43: 84k, 65k, 44k,
 87k, 60k and 38k; the separate step that solves the self-check took 14k to 17k of it each time. A change review of 14 places reached 14
 claims, so it was only a quarter cheaper than the whole one; one of 3 places cost less than half.
+
+**The new rules on the original text** (run 44: narrower severities, no limit on major findings, every general phrase checked). Of the 20 blocking and major findings that all
+earlier runs together made and that apply to that text, one run named 12: 9 as serious, 3 as minor by the new meaning; 2 in part, 6 not at all. Three of the six are
+edge cases; three are real misses: a diagram against the computed boundary, a number beside the wrong case, the comment after a self-check answer.
+The first run under the old rules had 7 + 3 on the same text. Of the serious findings nobody had made before, four concern the article: all right in
+substance, one of them with a wrong counterexample, the severity undisputed for one only. The code rerun failed in the separate copy and the review went on, so six
+claims resting on code were not judged. One run; the spread between runs is not measured. The matching was made by `claude-haiku-5-5`, disputed pairs by the session that led the check.
 
 **`medium` against `xhigh`, one text each time, same prompt** (`gpt-6.2-sol`, 2026-12-05):
 
@@ -131,7 +139,8 @@ and logic 34 %, edge cases of code and engine logic 17 %, text or chart against 
    effort, a whole review read 1.8M with the old tool (run 22) and 0.63M and 1.04M with azvedi. The texts differ by fixes, so
    this compares cost, not quality.
 9. **"Review until nothing major is found" does not end** when an edge case counts as major: every pass picks other ones from the
-   same text (runs 38 to 43). A stop needs a narrower meaning of major, not more rounds.
+   same text (runs 38 to 43). A stop needs a narrower meaning of major, not more rounds. With it one
+   run found directly 12 of the 20 serious findings that had taken six runs (run 44).
 
 ## Limits
 

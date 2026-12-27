@@ -5,6 +5,9 @@ message), `log` (file for its events), `session` (empty for a new one), `model` 
 engine names none; they reach `codex exec` as `-m MODEL` and `--effort EFFORT`). Standard output gets
 a JSON reply: `session` and `usage` with `input`, `cached` and `output` tokens. Shown capabilities: a fresh process, the
 copy as working folder, a session id, usage. There is no complete log of what was read.
+
+An engine it cannot reach — no program, no sign-in, a used-up limit, the network — is reported as exit status 75 with
+the reason on standard error, the contract of `[work]` (ADR 0006 D06); no retry time is named, none is known for sure.
 """
 
 import json
@@ -14,7 +17,16 @@ import sys
 from pathlib import Path
 
 _LIMIT = 1500
-_LIMITS = re.compile(r"credit|usage limit|quota", re.I)
+_OUT_OF_REACH = 75  # the exit status the review driver reads as "the engine could not be reached" (R46)
+_LIMITS = re.compile(r"credit|usage limit|quota|rate limit|too many requests", re.I)
+_SIGN_IN = re.compile(
+    r"not (?:signed|logged) in|\b(?:please )?log in\b|codex login|\bunauthorized\b|invalid credentials|\b401\b", re.I
+)
+_NETWORK = re.compile(
+    r"stream (?:disconnected|error)|connection (?:refused|closed|reset|error)|\bdns\b|\bnetwork\b|unreachable|"
+    r"request timed out|error sending request",
+    re.I,
+)
 _HINT = "no report was written, the unit is unchanged, run the same command again later"
 
 
@@ -31,16 +43,20 @@ def main() -> int:
         command = ["codex", "exec", "resume", request["session"], "-c", 'sandbox_mode="read-only"', *model, *shared]
     else:
         command = ["codex", "exec", "-C", request["copy"], "-s", "read-only", *model, *shared]
-    done = subprocess.run(
-        command, input=request["prompt"], capture_output=True, text=True, cwd=request["copy"], check=False
-    )
+    try:
+        done = subprocess.run(
+            command, input=request["prompt"], capture_output=True, text=True, cwd=request["copy"], check=False
+        )
+    except FileNotFoundError as error:
+        print(error, file=sys.stderr)
+        return _OUT_OF_REACH
     log_file = Path(request["log"])
     earlier = log_file.read_text(encoding="utf-8") if request["session"] and log_file.is_file() else ""
     with log_file.open("a", encoding="utf-8") as log:
         log.write(done.stdout + done.stderr)
     if done.returncode:
         _failure(done.stdout, done.stderr)
-        return done.returncode
+        return _OUT_OF_REACH if _unreachable(done.stdout, done.stderr) else done.returncode
     session = request["session"]
     for event in _events(done.stdout):
         session = event.get("thread_id") or session
@@ -71,6 +87,16 @@ def _total(text: str) -> dict[str, int]:
     last = spent[-1] if spent else {}
     names = {"input": "input_tokens", "cached": "cached_input_tokens", "output": "output_tokens"}
     return {name: last.get(field, 0) for name, field in names.items()}
+
+
+def _unreachable(out: str, err: str) -> bool:
+    """Whether the engine's reason says it could not be reached: no sign-in, a used-up limit or the network.
+
+    What the patterns do not name stays an ordinary failure. The log on stderr counts only without a message of the
+    engine's own: it may tell of a command that timed out, or of a retry that helped.
+    """
+    text = _event_message(out) or err
+    return any(pattern.search(text) for pattern in (_LIMITS, _SIGN_IN, _NETWORK))
 
 
 def _failure(out: str, err: str) -> None:

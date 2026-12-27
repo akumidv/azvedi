@@ -1,16 +1,13 @@
-"""The unit skeleton: the first TOML block of `brief.md`."""
+"""The unit skeleton: the `[plan]` table of the article's data file."""
 
 from __future__ import annotations
 
 import dataclasses
-import re
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
 
 from azvedi.contract import schema
-
-_BLOCK = re.compile(r"^```toml[ \t]*\n(.*?)^```[ \t]*$", re.MULTILINE | re.DOTALL)
 
 SOURCED = ("E1", "E2", "E3")  # the evidence levels that rest on a source key
 # The evidence each kind of claim may rest on (design §8); the stamp gate accepts no more of it (ADR 0001 D04).
@@ -59,23 +56,36 @@ class Skeleton:
     executions: tuple[str, ...]
     expected: Mapping[str, tuple[Expectation, ...]]
     commands: Mapping[str, str]
+    theses: tuple[str, ...] = ()
 
 
-def load(path: Path) -> Skeleton:
-    """Read and validate a skeleton file."""
-    return parse(path.read_text(encoding="utf-8"), path.name)
+def load(path: Path) -> Skeleton | None:
+    """Read the `[plan]` table of a unit's data file; None when the file holds no plan."""
+    if not path.is_file():
+        return None
+    try:
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:  # broken TOML or not UTF-8
+        raise schema.RecordError(f"{path} is not valid TOML: {error}") from error
+    if "plan" not in raw:
+        return None
+    return _build(raw["plan"], path.name)
 
 
 def parse(text: str, name: str) -> Skeleton:
-    """Validate the skeleton in the text of a `brief.md`; `name` stands in the messages."""
-    block = _BLOCK.search(text.replace("\r\n", "\n"))
-    if block is None:
-        raise schema.RecordError(f"{name} has no ```toml block")
+    """Validate the `[plan]` table of the text of a data file; `name` stands in the messages."""
     try:
-        raw = tomllib.loads(block[1])
-    except tomllib.TOMLDecodeError as error:
-        raise schema.RecordError(f"the block in {name} is not valid TOML: {error}") from error
-    record = schema.validated(raw, "skeleton", name)
+        raw = tomllib.loads(text)
+    except ValueError as error:
+        raise schema.RecordError(f"{name} is not valid TOML: {error}") from error
+    if "plan" not in raw:
+        raise schema.RecordError(f"{name} has no [plan]")
+    return _build(raw["plan"], name)
+
+
+def _build(record: Mapping[str, object], name: str) -> Skeleton:
+    """Validate a `[plan]` table and build the skeleton; `name` stands in the messages."""
+    record = schema.validated(record, "skeleton", name)
     return Skeleton(
         author_family=record.get("author_family", ""),
         prerequisites=tuple(record["prerequisites"]),
@@ -99,4 +109,5 @@ def parse(text: str, name: str) -> Skeleton:
             for execution in record["execution"]
         },
         commands={execution["id"]: execution["command"] for execution in record["execution"]},
+        theses=tuple(record["theses"]),
     )

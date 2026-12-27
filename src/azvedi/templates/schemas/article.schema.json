@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "the article's data file",
-  "description": "<article name without .md>.toml beside the article (ADR 0001 D09). `stamp` writes the [review] table and leaves every other table as it is; the tool judges nothing outside [review]. A file without [review] is no stamp and no error.",
+  "description": "<article name without .md>.toml beside the article (ADR 0001 D09, D11). The author writes the [plan] table; `stamp` writes the [review] table and leaves every other table as it is; the tool judges nothing outside [review]. A file without [review] is no stamp and no error.",
   "type": "object",
   "required": ["schema"],
   "properties": {

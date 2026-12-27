@@ -160,6 +160,6 @@ Decision-ID: DEC-0006/D06 · Code: D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBAC
   a review that always stops when its engine is down — the work waits for a limit to pass.
 - **Consequences:** each harness needs an adapter, as the review engines do; the spend record says who did the work and whether it was the way back.
   The memory of failures lies in `.azvedi/`, out of git. Reviews by different engines find different things, so the record of a
-  replacement is needed to compare them. Until this is built a failed engine stops the review (R12.11).
+  replacement is needed to compare them. Built so far: the kind `review` (R46); the other kinds and `azvedi work` are not.
 - **Reconsider if:** the way back is taken most of the time, or checked results of external executors are refused more often than those of the own model.
 - **Links:** [D01](#d01), [D03](#d03), [D05](#d05); design §16.

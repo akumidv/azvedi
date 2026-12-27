@@ -52,7 +52,7 @@ def test_stamp_writes_review_file(reviewed, capsys):
     written = review_file(reviewed)
     run = records.load_run(reviewed.root / reviewed.folder)
     assert (written.run, written.digest, written.basis.id) == ("bowline-1", run.digest, run.basis)
-    assert written.covered == ("README.md", "brief.md", "solution.md")
+    assert written.covered == ("README.md", "solution.md")
     assert written.rounds == 1
     assert (written.method, written.checklist) == ("0.1", "c")
     assert (written.independence, written.author_family) == ("cross-family", "x")
@@ -109,7 +109,7 @@ def test_remarks_are_carried_over(reviewed, capsys):
     path = reviewed.root / reviewed.folder / "result.toml"
     path.write_text(path.read_text(encoding="utf-8") + FINDINGS, encoding="utf-8")
     assert do_stamp(reviewed, capsys) == 0
-    other = FINDINGS.replace("README.md:", "brief.md:")
+    other = FINDINGS.replace("README.md:", "solution.md:")
     second_run(reviewed, other)
     assert do_stamp(reviewed, capsys, "bowline-2") == 0
     written = review_file(reviewed)
@@ -161,7 +161,8 @@ def test_other_tables_are_kept(reviewed, capsys):
         path.read_text(encoding="utf-8") + '\n[notes]\nused = "by hand"\nadded = 2026-12-26\n', encoding="utf-8"
     )
     assert cli.main(["check", "--root", str(reviewed.root)]) == 1  # the fixture's claim has no marker
-    assert "README.toml" not in capsys.readouterr().out  # the changed table breaks no seal
+    lines = capsys.readouterr().out.splitlines()  # the changed table breaks no seal; notes may name the data file
+    assert not any(line.startswith("ERROR") and "README.toml" in line for line in lines)
     assert status_row(reviewed, capsys).startswith("verified ")
     reviewed.record()
     assert do_stamp(reviewed, capsys) == 0

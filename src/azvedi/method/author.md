@@ -7,9 +7,9 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
 
 ## Steps
 
-1. **Create the files:** `azvedi new <unit path> --title "<title>"`. It writes `brief.md`, `README.md` and
-   `solution.md` and never overwrites a file.
-2. **Fill `brief.md` before any prose.**
+1. **Create the files:** `azvedi new <unit path> --title "<title>"`. It writes `README.toml` (with an empty
+   `[plan]`), `README.md` and `solution.md` and never overwrites a file.
+2. **Fill `[plan]` in `README.toml` before any prose.**
    - `author_family`: the vendor of the model that writes the text, in lower case (`anthropic`, `openai`, `alibaba`),
      or `human`. Record it now: a later review is independent only if it comes from another family.
    - `outcome`: one thing the learner will explain, calculate, diagnose or decide. Two separately assessable outcomes
@@ -18,11 +18,11 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
      id with no unit yet is reported as a gap, not an error.
    - `example` and `self_check`: what will be built and asked. In a survey article, one that compares
      tools or approaches and computes nothing, one line each is enough and `practice` may be empty.
-   - `[[claim]]`: each statement the outcome depends on, with its kind and the evidence planned for it, and the
-     source keys it rests on in `sources`. `brief.md` lists the allowed values of `kind`, `planned_evidence` and
-     `section` as comments; take a value from there.
-   - **Theses, from memory.** Under the heading `## Theses` below the block list everything the topic should cover: the questions, the
-     concepts and formulas, the usual mistakes, the limits, each as one short thesis with the source that probably holds it.
+   - `[[plan.claim]]`: each statement the outcome depends on, with its kind and the evidence planned for it, and the
+     source keys it rests on in `sources`. The comments of `README.toml` list the allowed values of `kind`,
+     `planned_evidence` and `section`; take a value from there.
+   - **Theses, from memory.** In `theses` of the plan, one line per point the topic should cover: the questions, the
+     concepts and formulas, the usual mistakes, the limits, each with the source that probably holds it.
      Write this list before you look at any source, so that the sources found do not narrow the topic. A source named from memory
      is a lead to look up, never a citation: it may not exist or may say something else.
 3. **Check the theses against the sources, then extend them.**
@@ -41,7 +41,7 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
      `E1` is the original at its own address; `E2` is an identical copy or mirror of it, with proof that it is the
      same text; `E3` is a local copy or excerpt with its version.
    - `E4`: a derivation shown in the text from sourced premises.
-   - `E5`: a number printed by code. Name its run in the claim (`execution`) and describe the run in `[[execution]]`:
+   - `E5`: a number printed by code. Name its run in the claim (`execution`) and describe the run in `[[plan.execution]]`:
      the command, the text printed right before the number, the value as the article states it, and a tolerance.
      Arithmetic shown in full in the text is `E4` and needs no run. If the program prints tables, let it also print
      each key number on its own labelled line. `azvedi check --run <unit path>` runs the command from the project
@@ -49,7 +49,7 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
      Give every computed claim at least one row of its own in `expect`.
    - `E6`: agreement of independent sources, only for a definition, convention or practice.
    A claim planned at E1–E3 or E6 names its keys in `sources`, and the text refers to them by number (below).
-4. **Write the article** from the brief. Put `<!-- azvedi:claim <id> -->` next to each planned claim.
+4. **Write the article** from the plan. Put `<!-- azvedi:claim <id> -->` next to each planned claim.
    **Number the sources**, as a scientific text does, so that the reader sees what is taken from a source:
    - Right after a statement taken from a source write its number and the place in it: `[1, §12.2.4]`, `[2, p. 15]`.
      Several sources are `[1], [3]`; `[1, 3]` reads as an interval.
@@ -67,7 +67,7 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
    - Suggested reading that the text does not use goes to a separate list without numbers.
    - Write an array index or a one-element list such as `[1]` as code, in backticks.
    An older article gets its numbers when it is next reworked; until then `check` prints a note.
-5. **Check:** `azvedi check <unit path>` — add `--run` when the brief declares `[[execution]]`; it runs them and
+5. **Check:** `azvedi check <unit path>` — add `--run` when the plan declares `[[plan.execution]]`; it runs them and
    compares the numbers. Fix every `ERROR`; read every `note`.
 6. **Leave the status as draft.** Only a review followed by the stamp tool changes it.
 7. **After a review**, follow [revise.md](revise.md): who decides on a finding, and when to stop.
@@ -83,7 +83,7 @@ When only the project's owner can decide something, ask as [questions.md](questi
 | Explanation | Terms are defined at first use; conditions, signs, units and limits stand next to the rule they change. |
 | Example | Input, reasoning and result are shown, with a boundary case where a wrong conclusion is likely. |
 | Practice (optional unless the project's rules require it) | Frequent questions on the topic. They stress what matters most and turn the material to another angle, which helps to remember it and to understand it more deeply. Answers may stay in the article. |
-| Self-check | One task applies the idea to a changed input or a nearby case. It is not a question already answered in the practice part. |
+| Self-check | One task applies the idea to a changed input or a nearby case. It is not a question already answered in the practice part. An article that is itself a task or a case may point to its tests or the spoken case instead of a task with `solution.md`. |
 
 The self-check answer goes to `solution.md`, linked from the task, so that a learner and a reviewer can try it first.
 Answers to coding tasks go where the project's rules put them, each linked from its own task.

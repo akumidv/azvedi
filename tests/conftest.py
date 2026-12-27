@@ -7,23 +7,23 @@ from pathlib import Path
 import pytest
 
 from azvedi.library import catalogue, places
+from azvedi.review import records
 
 PARITY = Path(__file__).parent / "parity" / "fixture"
 
-BRIEF = """```toml
+PLAN = """[plan]
 schema = 1
 outcome = "tie a bowline"
 prerequisites = []
 example = "a mooring line"
 self_check = "tie it around a post"
 
-[[claim]]
+[[plan.claim]]
 id = "holds"
 kind = "definition"
 outcome_required = true
 planned_evidence = "E1"
 section = "explanation"
-```
 """
 
 ARTICLE = """# Bowline
@@ -134,7 +134,7 @@ class Project:
         self.root = root
         self.write("study.toml", 'schema = 1\ngoal = { kind = "learn" }\nlanguage = { texts = "en" }\n')
         self.write("units/bowline/README.md", ARTICLE)
-        self.write("units/bowline/brief.md", BRIEF)
+        self.write("units/bowline/README.toml", f"# {records.HEADING}\nschema = 1\n\n{PLAN}")
 
     def write(self, path: str, text: str) -> Path:
         target = self.root / path

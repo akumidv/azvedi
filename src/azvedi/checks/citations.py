@@ -150,11 +150,11 @@ def _blank(match: re.Match[str]) -> str:
 
 
 def _answers(unit: units.Unit, contract: study.Contract) -> Iterator[Path]:
-    """The unit's Markdown answer files by the contract's patterns; the article and the brief are no answers."""
+    """The unit's Markdown answer files by the contract's patterns; the article is no answer."""
     folder = unit.article.parent
     for path in sorted(folder.rglob("*.md")):
         name = unicodedata.normalize("NFC", path.relative_to(folder).as_posix())
-        if path not in (unit.article, unit.brief) and units.matches(name, contract.answers(unit.kind)):
+        if path != unit.article and units.matches(name, contract.answers(unit.kind)):
             yield path
 
 

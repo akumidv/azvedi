@@ -225,8 +225,8 @@ def test_notebook_edit(root, monkeypatch, capsys):
 
 def test_allowed_files(root, monkeypatch, capsys):
     for path, content in (
-        (str(root / "units/bowline/brief.md"), "# Brief\nx\ny\nz\nw\n"),
-        (str(root / "notes.md"), "a\nb\nc\nd\ne\n"),
+        (str(root / "units/bowline/README.toml"), "# the plan\n" * 40),
+        (str(root / "notes.md"), "a line\n" * 40),
     ):
         answer = call(root, monkeypatch, capsys, tool_name="Write", tool_input={"file_path": path, "content": content})
         assert answer == {}
@@ -357,7 +357,7 @@ def test_unit_of(root):
     inside = root / "units/bowline/README.md"
     assert units.unit_of(root, record, inside) == "unit"
     assert units.unit_of(root, record, inside.parent / "code.py") == "unit"
-    assert units.unit_of(root, record, inside.parent / "brief.md") is None
+    assert units.unit_of(root, record, inside.parent / "brief.md") == "unit"  # an ordinary file now
     assert units.unit_of(root, record, inside.parent) == "unit"  # a folder stands for its own folder
     deep = root / "units/bowline/sub/code.py"
     deep.parent.mkdir()

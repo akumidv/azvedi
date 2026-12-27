@@ -426,7 +426,7 @@ accept a `pre-check` run or a run inside the author's context.
 - **R12.10 — Review copy.** GIVEN a unit with a prior report, scratch notes and cached source copies in the consumer
   tree · WHEN the review copy is built · THEN it holds only the current covered files, including uncommitted edits, and
   the pack. Test: `unit tests/review/test_driver.py::test_review_copy_contents`.
-- **R12.11 — A failed engine is not replaced** (until `[work]` is built, ADR 0006 D06)**.** GIVEN two engines able to review and the chosen one failing, whether named
+- **R12.11 — A failed engine is not replaced.** GIVEN two engines able to review and the chosen one failing for another reason than access (R46), whether named
   with `--engine` or chosen by the driver · WHEN `review` runs · THEN it stops with the engine's reason, the other engine
   is not started, and no run, report or change of the unit is written. Test:
   `unit tests/review/test_driver.py::test_failed_engine_is_not_replaced`.
@@ -503,9 +503,9 @@ without any extra installed.
 - **R13.11 — Goal practice optional.** GIVEN an article with every required part and no `marker.practice` part · WHEN
   `check` runs · THEN it passes. Test: `unit tests/checks/test_articles.py::test_complete_unit_passes_without_practice_part`.
 - **R13.13 — New unit without a skeleton.** GIVEN `[check].legacy_units` naming a list and a unit outside it with no
-  `brief.md` · WHEN `check` runs · THEN it fails naming the unit and the list. Test:
-  `unit tests/checks/test_articles.py::test_new_unit_outside_the_legacy_list_needs_a_brief`.
-- **R13.14 — Prerequisite not linked.** GIVEN a `brief.md` declaring an existing unit the article does not link · WHEN
+  plan · WHEN `check` runs · THEN it fails naming the unit and the list. Test:
+  `unit tests/checks/test_articles.py::test_new_unit_outside_the_legacy_list_needs_a_plan`.
+- **R13.14 — Prerequisite not linked.** GIVEN a plan declaring an existing unit the article does not link · WHEN
   `check` runs · THEN it fails naming the prerequisite; a declared unit that does not exist is a note. Test:
   `unit tests/checks/test_articles.py::test_declared_prerequisite_must_be_linked`.
 - **R13.15 — Numbers of a run.** GIVEN a unit whose `[[execution]]` states expected numbers · WHEN `check --run` runs on
@@ -519,7 +519,7 @@ without any extra installed.
 - **R13.17 — What was checked.** GIVEN any selection · WHEN `check` ends · THEN after the findings it prints how many
   planned claims, local links and `lib:` keys it looked at, and how many executions it ran out of those declared. Test:
   `unit tests/checks/test_run.py::test_summary_counts_what_was_checked`.
-- **R13.18 — Allowed values in the skeleton.** GIVEN a unit made by `new` · WHEN its `brief.md` is read · THEN it lists
+- **R13.18 — Allowed values in the skeleton.** GIVEN a unit made by `new` · WHEN its `README.toml` is read · THEN it lists
   the allowed values of `kind`, `planned_evidence` and `section`, taken from the skeleton schema. Test:
   `unit tests/test_scaffold.py::test_brief_lists_the_allowed_values`.
 
@@ -1373,7 +1373,7 @@ says `verified` without a stamp: such a unit has the state `draft`, `declared = 
   `unit tests/status/test_status_json.py::test_line_without_stamp`.
 - **R39.4 — Children.** GIVEN a stamped section with one of two children verified · WHEN `status --json` runs · THEN its state is `draft`,
   the reason `children` and the count `1` of `2`. Test: `unit tests/status/test_status_json.py::test_children`.
-- **R39.5 — Files of a unit.** GIVEN a unit with `brief.md`, `solution.md` and a module · WHEN `status --json` runs · THEN the brief is named
+- **R39.5 — Files of a unit.** GIVEN a unit with a plan, `solution.md` and a module · WHEN `status --json` runs · THEN its `README.toml` is named
   separately and the others are listed; a file of a descendant unit is not listed. Test:
   `unit tests/status/test_status_json.py::test_files`.
 - **R39.6 — Broken record.** GIVEN a review file that cannot be read or was edited by hand · WHEN `status` and `status --json` run ·
@@ -1393,7 +1393,7 @@ through when it fails itself.
   small edit is denied. Test: `unit tests/attach/test_delegation.py::test_small_edits_add_up`.
 - **R40.3 — Shell write.** GIVEN `enforce` · WHEN a shell command redirects into, or edits in place, a file of a unit · THEN it is denied; a
   command that only reads or runs that file passes. Test: `unit tests/attach/test_delegation.py::test_shell_write`.
-- **R40.4 — What stays with the main session.** GIVEN `enforce` · WHEN it writes `brief.md`, a file outside every unit, or a file the unit's
+- **R40.4 — What stays with the main session.** GIVEN `enforce` · WHEN it writes the unit's `README.toml`, a file outside every unit, or a file the unit's
   digest leaves out · THEN the call passes. Test: `unit tests/attach/test_delegation.py::test_allowed_files`.
 - **R40.5 — Long reading.** GIVEN reads that pass the first and then the second bound since the last delegation · WHEN the next read
   comes · THEN it gets one reminder, then one request to confirm; a delegation starts the count again. Test:
@@ -1441,10 +1441,13 @@ unit or of another one in the same folder; any other TOML file stays covered. Ru
   WHEN that run is stamped · THEN the new file keeps only the other. Test:
   `unit tests/review/test_review_file.py::test_obsolete_remark_is_dropped` · A17.5.
 - **R41.12 — Plan in the data file.** GIVEN a `README.toml` with `[plan]` · WHEN `check` runs · THEN it reads the plan there; a `brief.md` beside it is
-  noted as no longer read; without `[plan]` a `brief.md` is an error that says to move it. Not built yet.
+  noted as no longer read; without `[plan]` a `brief.md` is an error that says to move it. Test:
+  `unit tests/checks/test_run.py::test_plan_is_read_from_the_data_file`.
 - **R41.13 — What the digest takes.** GIVEN a stamped unit · WHEN a comment of `[plan]` or anything of `[review]` changes · THEN the digest stays; when a claim
-  changes · THEN the unit is changed after review. Not built yet.
-- **R41.14 — Each writer its table.** GIVEN a `[plan]` with comments · WHEN `stamp` writes `[review]` · THEN the text of `[plan]` stays byte for byte. Not built yet.
+  changes · THEN the unit is changed after review. Test:
+  `unit tests/status/test_digest.py::test_digest_takes_the_values_of_the_plan`, `unit tests/review/test_chain.py::test_a_comment_in_the_plan_is_no_hunk`.
+- **R41.14 — Each writer its table.** GIVEN a `[plan]` with comments · WHEN `stamp` writes `[review]` · THEN the text of `[plan]` stays byte for byte. Test:
+  `unit tests/review/test_stamp.py::test_stamp_leaves_the_plan_byte_for_byte`, `::test_a_repeated_stamp_keeps_what_follows_the_review`.
 - **R41.9 — Other tables.** GIVEN a data file with a top-level table besides `[review]` · WHEN `stamp` and `restamp --basis` run, and
   when that table changes · THEN its values stay, and the unit stays `verified` with `check` green. Test:
   `unit tests/review/test_review_file.py::test_other_tables_are_kept`.
@@ -1522,13 +1525,49 @@ ask for a path to it in an article.
   title, address and the copy's path or null, and a copy that differs from its record gives null and a reason. Test:
   `unit tests/sources/test_sources.py::test_links_list_the_entries_of_a_unit`.
 
+### R45 — A reviewer gets the project's rules · ADDED (D-RULES-LAYERS, ADR 0005 D09) · A17.5
+
+`[review].rules` SHALL list the rule files a review puts into the reviewer's copy. `{theme}` in a path stands for the first folder of the unit. The
+reviewer SHALL be told that they are requirements on the article, that the stricter rule wins, and that they never change the form of the answer.
+
+- **R45.1 — In the copy.** GIVEN `rules = ["_rules/review.md", "_rules/{theme}.md"]` and a unit of the theme `ds` · WHEN `review` runs · THEN `rules/` of the copy
+  holds both files, the prompt names them, and the run record keeps the path and sha256 of each. Test:
+  `unit tests/review/test_rules.py::test_rules_reach_the_reviewer`.
+- **R45.2 — Missing file.** GIVEN a listed path without `{theme}` that does not exist, is outside the project or is no UTF-8 text · WHEN `check` runs · THEN it fails naming
+  it. A `{theme}` path without a file for some theme is no error. Test:
+  `unit tests/checks/test_rules_check.py::test_a_missing_rule_file_fails_check`, `::test_a_theme_rule_without_a_file_is_no_error`.
+- **R45.3 — None declared.** GIVEN no `rules` · WHEN `review` runs · THEN the copy and the prompt are as before. Test:
+  `unit tests/review/test_rules.py::test_no_rules_change_nothing`.
+
+### R46 — A review whose engine cannot be reached goes to the next one · ADDED (D-WORK-TABLE, D-REVIEW-FALLBACK, ADR 0006 D06) · A17.22
+
+First step of `[work]`: the kind `review` only. `[work].review` SHALL list engines in the order to try them, each `engine[:model][@effort]`, where `engine`
+is a name of `[engines]`, whose family and level hold for it. Without the list the order is that of `[engines]`. A file `work.toml` in azvedi's folder of the user's configuration
+SHALL replace the list on that machine. R12.11 holds for an engine named with `--engine` and for a failure that is not of access.
+
+- **R46.1 — Next engine.** GIVEN two verifier-level engines of other families than the author and the first one out of reach · WHEN `review` runs · THEN the second
+  reviews from the beginning, the replacement and its reason are printed, and the run record keeps both. Test:
+  `unit tests/review/test_work.py::test_next_engine`.
+- **R46.2 — Who may replace.** GIVEN a next engine of the author's family, of the `worker` level or without a level · WHEN the first is out of reach · THEN it is passed
+  over, and when none is left the review stops naming each engine and its reason. Test:
+  `unit tests/review/test_work.py::test_who_may_replace`.
+- **R46.3 — Only access.** GIVEN an engine that fails for another reason or answers in a wrong form, or one named with `--engine` that is out of reach · WHEN `review` runs · THEN
+  it stops and no other engine starts. Test:
+  `unit tests/review/test_work.py::test_only_access`.
+- **R46.4 — Remembered.** GIVEN an engine out of reach · WHEN `review` runs again within `[work].retry_minutes`, 30 by default, or before the time the engine named · THEN it is not
+  called; after that it is tried again, and a success forgets the failure. An engine named with `--engine` is always tried. Test:
+  `unit tests/review/test_work.py::test_remembered`.
+- **R46.5 — Machine first.** GIVEN `work.toml` on the machine with a `review` list · WHEN `review` runs · THEN that list decides; an unknown engine or a malformed entry in
+  either place is an error naming the file. Test:
+  `unit tests/review/test_work.py::test_machine_first`.
+
 | Athlos | Requirements |
 |---|---|
 | A17.1 reference baseline and golden fixtures | R21.1 |
 | A17.2 contract, markers, discovery, work levels, machine-record schemas (first deliverable, owner-accepted) | R1, R2, R3, R22.1, R22.2 |
 | A17.3 digest, status, stamp, restamp, stamp gate | R4, R6.1, R6.2, R5.1–R5.10, R6.4–R6.12, R6.15–R6.17, R7.1–R7.5 |
 | A17.4 sources, manifest, claim inventory, quote cards, evidence gate, freshness | R8, R9, R10, R23.1–R23.4, R23.6–R23.10, R27.1, R29, R32.1–R32.5, R42 |
-| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15 |
+| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15, R45 |
 | A17.6 mechanical checks | R5.11, R13 |
 | A17.7 reference adoption through shims and first stamps | R21.2–R21.5 |
 | A17.8 graph, study, author and revision plans | R14, R15, R16, R21.6, R28.1–R28.3, R32.6 |
@@ -1544,7 +1583,7 @@ ask for a path to it in an article.
 | A17.18 change, evidence, editorial and upgrade modes, snapshots and impact set, budgets with reservation and escalation | R6.14, R7.6, R24.7, R24.8, R25.1–R25.3, R25.5, R25.7–R25.9 |
 | A17.20 local library: catalogue, places, update, duplicates, folder hints, full text, `lib:` keys | R34, R37 |
 | A17.21 sources gathered with the learner | R38, R43, R44 |
-| A17.22 delegation: method text and the hook | R40 |
+| A17.22 delegation: method text and the hook; `[work]` | R40, R46 |
 
 Split requirements keep their header on the earlier step and tag each scenario: R6 and R7 (A17.3 gate and restamps;
 A17.18 change-mode and editorial-batch scenarios), R24 and R25 (A17.5 `full`/`pre-check` packs and recorded spend;

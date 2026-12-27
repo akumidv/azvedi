@@ -200,16 +200,16 @@ def test_todo_without_units_covers_all_of_them(project, capsys):
 
 def test_todo_names_the_claims_waiting_for_a_key(project, capsys):
     line = cite(project, "web:a")
-    project.edit("units/bowline/brief.md", 'planned_evidence = "E1"', 'planned_evidence = "E1"\nsources = ["web:a"]')
+    project.edit("units/bowline/README.toml", 'planned_evidence = "E1"', 'planned_evidence = "E1"\nsources = ["web:a"]')
     capsys.readouterr()
     assert run(project, "todo") == 0
     out = capsys.readouterr().out
     assert f"untried     web:a  https://a  units/bowline:{line}  claims: units/bowline#holds\n" in out
 
 
-def test_todo_ignores_a_broken_brief(project, capsys):
+def test_todo_ignores_a_broken_plan(project, capsys):
     cite(project, "web:a")
-    project.write("units/bowline/brief.md", "```toml\nschema = 99\n```\n")
+    project.write("units/bowline/README.toml", "schema = 99\n[plan\n")
     capsys.readouterr()
     assert run(project, "todo") == 0
     assert "claims:" not in capsys.readouterr().out

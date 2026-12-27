@@ -82,6 +82,35 @@
     "check_errors": { "type": "integer", "minimum": 0, "description": "Errors of `azvedi check` at the reviewed digest." },
     "check_findings": { "type": "array", "default": [], "items": { "type": "string" }, "description": "Those errors, as printed." },
     "copy": { "type": "array", "default": [], "items": { "type": "string" }, "description": "Files of the review copy, by path from the unit folder." },
+    "rules": {
+      "type": "array",
+      "default": [],
+      "description": "The project's rule files the run served, by path from the project root; runs of older versions carry none.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "replaced": {
+      "type": "array",
+      "default": [],
+      "description": "Engines that were out of reach before the one that reviewed, each with its reason; runs of older versions carry none.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["engine", "model", "reason"],
+        "properties": {
+          "engine": { "type": "string", "minLength": 1 },
+          "model": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "independence": { "enum": ["cross-family", "same-family-clean"] },
     "contaminated": { "enum": ["no", "yes", "unknown"], "description": "Whether the reviewer read outside its copy; `unknown` without a read log." },
     "author": {
@@ -150,7 +179,7 @@
                 "label": { "type": "string" },
                 "expected": { "type": "number" },
                 "got": { "type": "number" },
-                "ok": { "type": "boolean", "description": "For the reader; the gate compares `got` with brief.md itself." }
+                "ok": { "type": "boolean", "description": "For the reader; the gate compares `got` with the plan itself." }
               }
             }
           }

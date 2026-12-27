@@ -12,7 +12,7 @@ def cite(project, keys):
     return next(number for number, line in enumerate(lines, 1) if "It holds" in line)
 
 
-NOTE = "note  units/bowline/brief.md: claims 'holds' planned at E1-E3 or E6 name no sources"
+NOTE = "note  units/bowline/README.toml: claims 'holds' planned at E1-E3 or E6 name no sources"
 UNCOUNTED = (
     "note  units/bowline/README.md: the article cites {count} source key(s), but the sources are not a numbered"
     " list, so the citations were not checked"
