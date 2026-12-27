@@ -1413,7 +1413,7 @@ through when it fails itself.
 `stamp` SHALL write `<article name without .md>.toml` beside the article (`README.md` has `README.toml`), the
 data file of the article. Its table `[review]` SHALL hold the date, the digest and its basis,
 the covered paths, the run id, the number of rounds, the method version and checklist digest, the independence, the author's
-family, the reviewer's engine, family, model, level and effort, the evidence of every accepted claim with key, locator and
+family, the reviewer's engine, family, model, level and effort, the runs the stamp stands on, the evidence of every accepted claim with key, locator and
 source sha256, the rejected remarks with their reasons, the deferred remarks, and a checksum of the rest of the table. Only the tool SHALL
 write `[review]`; it SHALL leave every other top-level table as it is, and the checksum SHALL not cover them. The data file of an article SHALL never be a covered file, of its
 unit or of another one in the same folder; any other TOML file stays covered. Runs SHALL be kept under `[review].runs`, by default
@@ -1448,6 +1448,12 @@ unit or of another one in the same folder; any other TOML file stays covered. Ru
   `unit tests/status/test_digest.py::test_digest_takes_the_values_of_the_plan`, `unit tests/review/test_chain.py::test_a_comment_in_the_plan_is_no_hunk`.
 - **R41.14 — Each writer its table.** GIVEN a `[plan]` with comments · WHEN `stamp` writes `[review]` · THEN the text of `[plan]` stays byte for byte. Test:
   `unit tests/review/test_stamp.py::test_stamp_leaves_the_plan_byte_for_byte`, `::test_a_repeated_stamp_keeps_what_follows_the_review`.
+- **R41.15 — Runs listed.** GIVEN a full review and change reviews after it · WHEN the last one is stamped · THEN `[[review.runs]]` lists every run of the chain, oldest
+  first, with its mode, engine, model and effort; a chain that starts with a stamp takes over that stamp's list, or its run without a mode when it has none. Test:
+  `unit tests/review/test_review_file.py::test_stamp_lists_the_runs_it_stands_on`, `::test_a_stamp_without_the_list_gives_its_own_run`.
+- **R41.16 — A decision that holds.** GIVEN a rejected or deferred finding the change review did not answer · WHEN the report is written · THEN it says that the earlier
+  decision stands and which; no new decision is needed for the stamp. Test:
+  `unit tests/review/test_review_file.py::test_report_says_an_earlier_decision_stands`.
 - **R41.9 — Other tables.** GIVEN a data file with a top-level table besides `[review]` · WHEN `stamp` and `restamp --basis` run, and
   when that table changes · THEN its values stay, and the unit stays `verified` with `check` green. Test:
   `unit tests/review/test_review_file.py::test_other_tables_are_kept`.

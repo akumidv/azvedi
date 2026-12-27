@@ -65,6 +65,7 @@ def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> unit
         reviewer=records.Reviewer(
             run.reviewer, run.reviewer_family, run.reviewer_level, run.reviewer_model, run.reviewer_effort
         ),
+        runs=_runs(built),
         evidence=_evidence(built, plan),
         rejected=rejected,
         deferred=deferred,
@@ -125,6 +126,20 @@ def _article_with_line(unit: units.Unit, contract: study.Contract, details: str)
         f"{body[: match.start()]}{contract.status_words['verified']} — {details}{old[len(body) :]}"
     )
     return "\n".join(lines)
+
+
+def _runs(built: chain.Chain) -> tuple[records.RunNote, ...]:
+    """The runs the stamp stands on, oldest first; a chain that starts with a stamp takes over that stamp's runs."""
+    before: tuple[records.RunNote, ...] = ()
+    if built.stamp is not None:
+        old = built.stamp
+        by = old.reviewer
+        before = old.runs or (records.RunNote(old.run, "", by.engine, by.model, by.effort),)
+    runs = [entry.run for entry in reversed(built.runs)]
+    listed = {run.id for run in runs}
+    return tuple(note for note in before if note.id not in listed) + tuple(
+        records.RunNote(run.id, run.mode, run.reviewer, run.reviewer_model, run.reviewer_effort) for run in runs
+    )
 
 
 def _evidence(built: chain.Chain, plan: skeleton.Skeleton | None) -> tuple[records.EvidenceRow, ...]:

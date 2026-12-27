@@ -1,5 +1,6 @@
 """R41: what stays of a review — the `[review]` table of the article's data file."""
 
+import dataclasses
 import json
 import shutil
 import tomllib
@@ -9,7 +10,7 @@ from support import answer_with, fresh_answers, make_desk, review, stamp
 
 from azvedi import cli
 from azvedi.contract import schema
-from azvedi.review import records
+from azvedi.review import records, toml
 
 
 @pytest.fixture
@@ -210,6 +211,70 @@ def test_obsolete_remark_is_dropped(desk, capsys):
     assert stamp(desk, capsys, "bowline-2")[0] == 0
     written = records.load_review(desk.root / "units/bowline/README.toml")
     assert not written.rejected and [row.id for row in written.deferred] == ["f2"]
+
+
+def change_run(desk, capsys, old: str, new: str, **extra) -> str:
+    """One change of the article and its change review; returns what was printed."""
+    desk.edit("units/bowline/README.md", old, new)
+    fresh_answers(
+        desk, "I loop it.", answer_with(impact_bounded=True, hunk=[{"id": "H1", "outcome": "accepted"}], **extra)
+    )
+    code, printed = review(desk, capsys, "--mode", "change")
+    assert code == 0, printed
+    return printed
+
+
+def listed_runs(desk) -> list[tuple[str, str, str, str]]:
+    runs = records.load_review(desk.root / "units/bowline/README.toml").runs
+    return [(row.id, row.mode, row.model, row.effort) for row in runs]
+
+
+def test_stamp_lists_the_runs_it_stands_on(desk, capsys):
+    """R41.15: the table lists the full review and the changes after it; the next stamp goes on from that list."""
+    desk.edit("study.toml", 'model = "m1"', 'model = "m1"\neffort = "high"\neffort_by_mode = { change = "medium" }')
+    assert review(desk, capsys)[0] == 0
+    change_run(desk, capsys, "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    assert stamp(desk, capsys, "bowline-2")[0] == 0
+    first = [("bowline-1", "full", "m1", "high"), ("bowline-2", "change", "m1", "medium")]
+    assert listed_runs(desk) == first
+    change_run(desk, capsys, "It holds the knot `web:knots`.", "It holds the bowline `web:knots`.")
+    for _ in range(2):  # a repeated stamp lists nothing twice
+        assert stamp(desk, capsys, "bowline-3")[0] == 0
+        assert listed_runs(desk) == [*first, ("bowline-3", "change", "m1", "medium")]
+
+
+def test_a_stamp_without_the_list_gives_its_own_run(desk, capsys):
+    """R41.15: after a stamp made before the list existed, the next one names that run, without a mode."""
+    assert review(desk, capsys)[0] == 0
+    assert stamp(desk, capsys)[0] == 0
+    path = desk.root / "units/bowline/README.toml"
+    old = dataclasses.replace(records.load_review(path), runs=())
+    text = path.read_text(encoding="utf-8")
+    start, end = toml.table_span(text, "review")
+    table = toml.table_text("review", records.review_table(old))
+    path.write_text("\n".join([*text.split("\n")[:start], *table, *text.split("\n")[end:]]), encoding="utf-8")
+    assert listed_runs(desk) == []
+    change_run(desk, capsys, "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    assert stamp(desk, capsys, "bowline-2")[0] == 0
+    assert [row[:2] for row in listed_runs(desk)] == [("bowline-1", ""), ("bowline-2", "change")]
+
+
+def test_report_says_an_earlier_decision_stands(desk, capsys):
+    """R41.16: a deferred finding the change review does not answer is shown with its decision and needs no new one."""
+    assert review(desk, capsys)[0] == 0
+    result = desk.root / ".azvedi/reviews/bowline-1/result.toml"
+    result.write_text(
+        result.read_text(encoding="utf-8")
+        + '\n[[finding]]\nid = "f2"\nseverity = "minor"\nblocking = false\nplace = "README.md:5"\ntext = "later"\n'
+        + '\n[[disposition]]\nfinding = "f2"\ndecision = "deferred"\nreason = "next round"\nby = "verifier"\n',
+        encoding="utf-8",
+    )
+    change_run(desk, capsys, "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    reports = [path.read_text(encoding="utf-8") for path in desk.root.rglob("*.md") if "bowline-2" in str(path)]
+    assert any("- earlier P1: no answer, the earlier decision stands: deferred" in text for text in reports)
+    assert stamp(desk, capsys, "bowline-2")[0] == 0
+    kept = records.load_review(desk.root / "units/bowline/README.toml").deferred
+    assert [(row.id, row.reason) for row in kept] == [("f2", "next round")]
 
 
 def test_stamp_moves_with_the_unit(reviewed, capsys):

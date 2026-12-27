@@ -378,3 +378,18 @@ Decision-ID: DEC-0001/D14 · Code: D-PLAN-OLD (accepted as D-REF-OLD-REVIEW (b) 
   checked by the tool.
 - **Reconsider if:** the comparisons find nothing missing in several articles in a row.
 - **Links:** spec [R48](../specs/azvedi.spec.md); [method/author.md](../../src/azvedi/method/author.md).
+
+<a id="d15"></a>
+### D15 — A stamp lists the runs it stands on
+
+Decision-ID: DEC-0001/D15 · Code: D-STAMP-RUNS
+
+- **Scope:** the `[review]` table of the data file. Extends [D09](#d09).
+- **Premises:** the first stamp of the reference stands on a full review at effort `high` and two change reviews at `medium`; the table named only the last run,
+  so the article looked less thoroughly reviewed than it was. The run folders are not in git.
+- **Choice:** `[[review.runs]]`, oldest first: id, mode, engine, model, effort. `reviewer` stays the engine of the last run. The next stamp of a chain goes on from the
+  list; a full review starts a new one.
+- **Alternatives rejected:** the effort of the full review in place of the last — it hides that the changes were reviewed with less; leaving it — the record misleads.
+- **Consequences:** a few more lines per article. A stamp made earlier stays valid and gets the list with its next stamp.
+- **Reconsider if:** the lists grow long because full reviews become rare.
+- **Links:** spec [R41](../specs/azvedi.spec.md).

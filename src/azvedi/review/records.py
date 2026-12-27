@@ -184,6 +184,17 @@ class Reviewer:
 
 
 @dataclasses.dataclass(frozen=True)
+class RunNote:
+    """One run a stamp stands on; `mode` is empty for the run of a stamp made before the list existed."""
+
+    id: str
+    mode: str
+    engine: str
+    model: str
+    effort: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
 class EvidenceRow:
     """One accepted claim and the evidence it rests on."""
 
@@ -220,6 +231,7 @@ class ReviewFile:
     independence: str
     author_family: str
     reviewer: Reviewer
+    runs: tuple[RunNote, ...] = ()
     evidence: tuple[EvidenceRow, ...] = ()
     rejected: tuple[Remark, ...] = ()
     deferred: tuple[Remark, ...] = ()
@@ -356,6 +368,10 @@ def load_review(path: Path) -> ReviewFile | None:
             review["reviewer"]["model"],
             review["reviewer"].get("effort", ""),
         ),
+        runs=tuple(
+            RunNote(row["id"], row.get("mode", ""), row["engine"], row["model"], row.get("effort", ""))
+            for row in review.get("runs", [])
+        ),
         evidence=tuple(
             EvidenceRow(
                 row["claim"], row["evidence"], row.get("key", ""), row.get("locator", ""), row.get("sha256", "")
@@ -410,6 +426,7 @@ def review_table(review: ReviewFile) -> dict[str, Any]:
             "model": review.reviewer.model,
             **({"effort": review.reviewer.effort} if review.reviewer.effort else {}),
         },
+        **({"runs": [_run_row(row) for row in review.runs]} if review.runs else {}),
         **({"evidence": [_evidence_row(row) for row in review.evidence]} if review.evidence else {}),
         **({"rejected": [_remark_row(row) for row in review.rejected]} if review.rejected else {}),
         **({"deferred": [_remark_row(row) for row in review.deferred]} if review.deferred else {}),
@@ -446,6 +463,16 @@ def plan_text(unit: units.Unit) -> str | None:
     while lines and not lines[-1].strip():
         lines.pop()
     return "\n".join(lines) + "\n"
+
+
+def _run_row(row: RunNote) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        **({"mode": row.mode} if row.mode else {}),
+        "engine": row.engine,
+        "model": row.model,
+        **({"effort": row.effort} if row.effort else {}),
+    }
 
 
 def _evidence_row(row: EvidenceRow) -> dict[str, Any]:

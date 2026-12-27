@@ -1078,8 +1078,16 @@ def _changes_section(plan: chain.Start, result: Mapping[str, Any]) -> list[str]:
         "",
     ]
     lines += [f"- hunk {hunk.id}: {_outcome(hunks.get(hunk.id))}" for hunk in plan.hunks]
-    lines += [f"- earlier {row.id}: {_outcome(earlier.get(row.id))}" for row in plan.previous]
+    lines += [f"- earlier {row.id}: {_earlier_outcome(row, earlier.get(row.id))}" for row in plan.previous]
     return lines
+
+
+def _earlier_outcome(row: records.PreviousRow, answer: Mapping[str, Any] | None) -> str:
+    """The answer on an earlier finding; without one, a decision to reject or defer it holds."""
+    decision = row.finding.decision if row.finding else ""
+    if answer is None and decision in ("rejected", "deferred"):
+        return f"no answer, the earlier decision stands: {decision}"
+    return _outcome(answer)
 
 
 def _outcome(row: Mapping[str, Any] | None) -> str:

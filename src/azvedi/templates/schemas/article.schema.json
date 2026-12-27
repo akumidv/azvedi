@@ -45,6 +45,22 @@
             "effort": { "type": "string", "minLength": 1 }
           }
         },
+        "runs": {
+          "type": "array",
+          "description": "The runs the stamp stands on, oldest first: a full review and the change reviews after it. `reviewer` is the engine of the last one.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "engine", "model"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$" },
+              "mode": { "enum": ["full", "change", "evidence", "upgrade", "editorial", "pre-check"], "description": "Absent for the run of a stamp made before this list existed." },
+              "engine": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$" },
+              "model": { "type": "string", "minLength": 1 },
+              "effort": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
         "evidence": {
           "type": "array",
           "description": "One row per accepted claim and its evidence; `key`, `locator` and `sha256` for E1 to E3.",
