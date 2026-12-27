@@ -349,6 +349,34 @@ def test_code_that_changes_the_unit_refused(desk, capsys):
     assert (code, "changed the files" in printed) == (2, True)
 
 
+def test_a_value_not_filled_in_yet_stops_the_review(desk, capsys, monkeypatch):
+    monkeypatch.setattr(tempfile, "tempdir", str(desk.root / "scratch"))
+    (desk.root / "scratch").mkdir()
+    desk.edit("units/bowline/README.toml", "value = 2.5, ", "")
+    code, printed = review(desk, capsys)
+    assert code == 2
+    assert "execution 'load': label 'load =' has no value yet" in printed
+    assert not (desk.tools / "state.json").exists()  # no engine was started
+    assert not (desk.root / ".azvedi/reviews/bowline-1").exists()
+    assert not list((desk.root / "scratch").iterdir())
+
+
+def test_review_gives_the_copy_of_a_git_file_as_it_is(desk, capsys, tmp_path):
+    source = tmp_path / "knot.py"
+    source.write_text('PAGE = "<p>A knot</p>"\n', encoding="utf-8")
+    key = "git:org/knots@0123abc"
+    words = ["sources", "add", key, str(source), "--partial", "src/knot.py", "--root", str(desk.root)]
+    assert cli.main(words) == 0
+    desk.edit("units/bowline/README.md", "`web:knots`", f"`web:knots` and `{key}`")
+    desk.answers("I loop it.", "no json", "no json")  # a form failure keeps the scratch copy
+    code, printed = review(desk, capsys)
+    assert code == 2, printed
+    copy = Path(printed.split("scratch folder ")[1].split(" ")[0]) / "copy"
+    assert f"`{key}` = 02.txt" in (copy / "sources/INDEX.md").read_text(encoding="utf-8")
+    assert (copy / "sources/02.txt").read_text(encoding="utf-8") == 'PAGE = "<p>A knot</p>"\n'
+    assert 'statement = "The knot holds under load."' in (copy / "unit/README.toml").read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("case", ["status-full", "missing-full", "status-change"])
 def test_a_failed_rerun_stops_the_review(desk, capsys, monkeypatch, case):
     """R47.1: an execution that ends with another status stops the review before any engine is called."""

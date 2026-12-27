@@ -29,6 +29,7 @@ class Claim:
     """A key claim planned for the article."""
 
     id: str
+    statement: str
     kind: str
     planned_evidence: str
     execution: str
@@ -39,10 +40,10 @@ class Claim:
 
 @dataclasses.dataclass(frozen=True)
 class Expectation:
-    """A number the article states and the text its run prints right before it."""
+    """A number the article states and the text its run prints right before it; None until the code printed it."""
 
     label: str
-    value: float
+    value: float | None
     tolerance: float
 
 
@@ -92,6 +93,7 @@ def _build(record: Mapping[str, object], name: str) -> Skeleton:
         claims=tuple(
             Claim(
                 id=claim["id"],
+                statement=claim.get("statement", ""),
                 kind=claim["kind"],
                 planned_evidence=claim["planned_evidence"],
                 execution=claim.get("execution", ""),
@@ -104,7 +106,7 @@ def _build(record: Mapping[str, object], name: str) -> Skeleton:
         executions=tuple(execution["id"] for execution in record["execution"]),
         expected={
             execution["id"]: tuple(
-                Expectation(row["label"], row["value"], row["tolerance"]) for row in execution["expect"]
+                Expectation(row["label"], row.get("value"), row["tolerance"]) for row in execution["expect"]
             )
             for execution in record["execution"]
         },

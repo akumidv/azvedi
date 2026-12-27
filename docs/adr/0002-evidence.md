@@ -238,3 +238,33 @@ Decision-ID: DEC-0002/D10 · Code: D-SRC-WATCH, D-SRC-DOWNLOAD
   copy fetched by an ordinary request is registered with `--via download`.
 - **Reconsider if:** a site treats the watching as automation, or needless copies pile up.
 - **Links:** [sources-with-user](../design/sources-with-user.md); spec [R38](../specs/azvedi.spec.md).
+
+<a id="d11"></a>
+### D11 — A claim is written out in the plan
+
+Decision-ID: DEC-0002/D11 · Code: D-CLAIM-STATEMENT
+
+- **Scope:** the claim inventory of the plan. Extends [D04](#d04).
+- **Premises:** the plan held only an id such as `embargo-side`, so whoever compared an article with it guessed the claim from the id; a planner
+  wrote the texts into comments.
+- **Choice:** (a) an optional `statement`: the claim in one sentence with its conditions. `check` prints one note for a plan that lacks some.
+  The `value` of an expected number may be left out until the code exists: `check` reports it as an error, and no review starts before it is filled in.
+- **Alternatives rejected:** (b) required — every existing plan fails at once; (c) no field — the comparison goes on guessing.
+- **Consequences:** the sentence stands in the plan and in the article and may drift; the reviewer compares them. A changed statement is a changed claim.
+- **Reconsider if:** old plans without the text make comparisons fail.
+- **Links:** spec [R51](../specs/azvedi.spec.md).
+
+<a id="d12"></a>
+### D12 — One file of a code repository may be copied for a review
+
+Decision-ID: DEC-0002/D12 · Code: D-SRC-GIT
+
+- **Scope:** `git:` keys in `azvedi sources add`.
+- **Premises:** a review reads local copies, and `sources add` refused `git:` keys, so the trial wrote the row by hand.
+- **Choice:** (a) `sources add` takes one file at the commit the key pins; `--partial` names its path in the repository. The copy stays in the
+  project's source cache, out of git.
+- **Alternatives rejected:** (b) reading it from a local clone — more code, and a clone on every machine.
+- **Consequences:** the tool cannot see that the file is the one at that commit; the author vouches for it. `sources add` also records a mirror
+  (`--mirror URL`) and notes a copy with little text, since a publisher's announcement was once registered as the paper.
+- **Reconsider if:** claims need several files of one repository.
+- **Links:** spec [R52](../specs/azvedi.spec.md); [sources-with-user](../design/sources-with-user.md).

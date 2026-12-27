@@ -20,8 +20,8 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
      id with no unit yet is reported as a gap, not an error.
    - `example` and `self_check`: what will be built and asked. In a survey article, one that compares
      tools or approaches and computes nothing, one line each is enough and `practice` may be empty.
-   - `[[plan.claim]]`: each statement the outcome depends on, with its kind and the evidence planned for it, and the
-     source keys it rests on in `sources`. The comments of `README.toml` list the allowed values of `kind`,
+   - `[[plan.claim]]`: each statement the outcome depends on, written out in `statement` as one sentence with its conditions,
+     with its kind and the evidence planned for it, and the source keys it rests on in `sources`. The comments of `README.toml` list the allowed values of `kind`,
      `planned_evidence` and `section`; take a value from there.
    - **Theses, from memory.** In `theses` of the plan, one line per point the topic should cover: the questions, the
      concepts and formulas, the usual mistakes, the limits, each with the source that probably holds it.
@@ -30,6 +30,9 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
 3. **Check the theses against the sources, then extend them.**
    - Open the source of each thesis and find the place. When it is not there, look for another source; then narrow or drop the
      thesis, or keep it as "not verified". Model memory is never evidence.
+   - Ask of each thesis found in a source: **is it true in general, or only in the case the source has in view?** A right quotation
+     may stand for a wrong general statement. Look for a counterexample; when there is
+     one, the thesis names the condition.
    - Add what the sources hold and the list lacks, when the outcome needs it, and choose the examples: from a source, or your own
      calculation run by code.
    - End each line with what became of it: the claim id or section, "left out" with the reason, or "not verified" with what is
@@ -41,13 +44,14 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
    only after that.
    - `E1` to `E3`: a source you opened, cited next to the claim with its key and place (page, section, equation).
      `E1` is the original at its own address; `E2` is an identical copy or mirror of it, with proof that it is the
-     same text; `E3` is a local copy or excerpt with its version.
+     same text; `E3` is a local copy or excerpt with its version. Look whether a copy is the work itself: a page saved from a
+     publisher may hold only an announcement or an abstract.
    - `E4`: a derivation shown in the text from sourced premises.
    - `E5`: a number printed by code. Name its run in the claim (`execution`) and describe the run in `[[plan.execution]]`:
      the command, the text printed right before the number, the value as the article states it, and a tolerance.
      Arithmetic shown in full in the text is `E4` and needs no run. If the program prints tables, let it also print
-     each key number on its own labelled line. `azvedi check --run <unit path>` runs the command from the project
-     root and fails when it exits non-zero, when a label is not printed, or when a number is outside its tolerance.
+     each key number on its own labelled line. Before the code exists leave `value` out; `check` reports it until it is filled in from the output.
+     `azvedi check --run <unit path>` runs the command from the project root and fails when it exits non-zero, when a label is not printed, or when a number is outside its tolerance.
      Give every computed claim at least one row of its own in `expect`.
    - `E6`: agreement of independent sources, only for a definition, convention or practice.
    A claim planned at E1–E3 or E6 names its keys in `sources`, and the text refers to them by number (below).
@@ -71,8 +75,16 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
    An older article gets its numbers when it is next reworked; until then `check` prints a note.
 5. **Check:** `azvedi check <unit path>` — add `--run` when the plan declares `[[plan.execution]]`; it runs them and
    compares the numbers. Fix every `ERROR`; read every `note`.
-6. **Leave the status as draft.** Only a review followed by the stamp tool changes it.
-7. **After a review**, follow [revise.md](revise.md): who decides on a finding, and when to stop.
+6. **Have the general phrases checked** before the first review, by an agent that did not write the text; an economical model will do. It
+   goes through the article, the answer in `solution.md` and the captions and labels made by the code, and lists:
+   - every statement that sounds general: "always", "never", "needs", "means", "shows", "the more … the more", a definition, a summary;
+   - every piece of advice: what the learner is told to do, and what happens when they follow it to the end.
+
+   For each it looks for a counterexample, an ordinary case first, then the ends of the range, and computes it when it has numbers. It
+   returns a table: the place, the phrase, the counterexample or "none found", the missing condition. It changes nothing. The main
+   session decides on each row; the fix adds the condition or narrows the phrase. The review stays independent and is not replaced by this.
+7. **Leave the status as draft.** Only a review followed by the stamp tool changes it.
+8. **After a review**, follow [revise.md](revise.md): who decides on a finding, and when to stop.
 
 ## An article that has no plan yet
 
@@ -82,14 +94,17 @@ its gaps.
 1. `azvedi new <unit path> --plan` puts `README.toml` with an empty `[plan]` beside the article and leaves the article as it is.
 2. **An agent that has not read the article fills the plan,** by steps 2 and 3 above. Its brief gives the topic, who the article is
    for, the neighbouring units and the sources to look in, and forbids opening the article, its code and its reviews.
+   The neighbours may speak about this article: give the planner an extract of them without those passages, made by another agent. To
+   skip a passage one has to see it, so a request not to read it does not work.
    `author_family` is the vendor of the model that wrote the article, not of the one that plans it.
-3. **Another agent compares the two** and returns a table: each thesis and claim with its place in the article, "missing" or
-   "says something else"; and each statement of the article that the outcome rests on and the plan lacks.
+3. **Another agent compares the two** and returns a table: each thesis and claim with its place in the article, "there,
+   without a condition" and the condition, "missing" or "says something else"; and each statement of the article that the outcome rests on and the plan lacks.
 4. **The main session decides on every row:** add it to the article, leave it out with the reason (it goes into the thesis), add it
    to the plan, or correct the plan. The outcome may be narrowed, never widened to hold whatever the article says.
 5. The author makes the changes, puts the claim markers and numbers the sources. `azvedi check` names every claim that still has no
-   marker and every part the article lacks.
-6. A full review follows. Do this when an article is reworked or needs a stamp, not for all old articles at once.
+   marker and every part the article lacks. From step 4 until this step is done such errors are expected: the plan already describes
+   the article to come.
+6. The check of general phrases (step 6 above) and a full review follow. Do this when an article is reworked or needs a stamp, not for all old articles at once.
 
 When only the project's owner can decide something, ask as [questions.md](questions.md) says.
 

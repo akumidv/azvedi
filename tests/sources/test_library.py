@@ -78,3 +78,14 @@ def test_changed_library_file_refused(project, bookshelf):
     bookshelf.add("book", ["text"]).write_text("other bytes", encoding="utf-8")
     with pytest.raises(schema.RecordError, match=r"lib:book.*differs from the catalogue"):
         book_copies(project, bookshelf, "lib:book")
+
+
+def test_a_git_file_is_given_as_it_is(tmp_path):
+    file = tmp_path / "a.py"
+    file.write_text('PAGE = "<div>x</div>"\n', encoding="utf-8")
+    assert library.text_of(library.Copy("git:org/repo@0123abc", file, ""), ()) == 'PAGE = "<div>x</div>"\n'
+
+
+def test_visible_text_drops_tags_scripts_and_styles():
+    page = "<article><style>a{}</style><sec>One<script>x()</script></sec> two</article> three"
+    assert library.visible(page).split() == ["One", "two", "three"]

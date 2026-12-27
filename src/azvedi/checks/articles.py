@@ -90,6 +90,18 @@ def evidence(plan: skeleton.Skeleton, plan_file: str) -> Iterator[Finding]:
             yield Finding(plan_file, 0, note, is_note=True)
 
 
+def unfilled(plan: skeleton.Skeleton, plan_file: str) -> Iterator[Finding]:
+    """One error per expected number that is still to be taken from the program's output."""
+    for execution_id, rows in plan.expected.items():
+        for row in rows:
+            if row.value is None:
+                message = (
+                    f"execution {execution_id!r}: label {row.label!r} has no value yet; "
+                    "take it from the program's output"
+                )
+                yield Finding(plan_file, 0, message)
+
+
 def copies(
     text: str, article: str, root: Path, contract: study.Contract, environ: Mapping[str, str]
 ) -> Iterator[Finding]:
@@ -148,6 +160,9 @@ def _claims(plan: skeleton.Skeleton, text: str, file: str, plan_file: str) -> It
     needed = {claim.id for claim in plan.claims if claim.outcome_required}
     for claim_id in needed - {claim_id for claim_id, _ in placed}:
         yield Finding(file, 0, f"planned claim {claim_id!r} has no <!-- azvedi:claim {claim_id} --> marker")
+    if unstated := [claim.id for claim in plan.claims if not claim.statement]:
+        listed = ", ".join(map(repr, unstated))
+        yield Finding(plan_file, 0, f"claims {listed} have no statement", is_note=True)
 
 
 def _sources(plan: skeleton.Skeleton, text: str, plan_file: str) -> Iterator[Finding]:

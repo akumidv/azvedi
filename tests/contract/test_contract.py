@@ -1,6 +1,6 @@
 import pytest
 
-from azvedi.contract import schema, study
+from azvedi.contract import schema, skeleton, study
 
 MINIMAL = {"schema": 1, "goal": {"kind": "learn"}, "language": {"texts": "en"}}
 
@@ -100,3 +100,39 @@ def test_engine_with_a_foreign_level_refused():
     engines = {"lens": {"family": "y", "level": "strong", "command": ["run"]}}
     with pytest.raises(schema.RecordError, match="level"):
         study.parse({**MINIMAL, "engines": engines})
+
+
+PLAN_TEXT = """[plan]
+schema = 1
+outcome = "o"
+prerequisites = []
+example = "e"
+self_check = "s"
+
+[[plan.claim]]
+id = "holds"
+statement = "It holds."
+kind = "definition"
+outcome_required = true
+planned_evidence = "E1"
+section = "explanation"
+
+[[plan.execution]]
+id = "run"
+command = "python x.py"
+expect = [{ label = "x =" }]
+"""
+
+
+def test_claim_statement_is_read_and_empty_when_absent():
+    assert skeleton.parse(PLAN_TEXT, "p").claims[0].statement == "It holds."
+    assert skeleton.parse(PLAN_TEXT.replace('statement = "It holds."\n', ""), "p").claims[0].statement == ""
+
+
+def test_an_empty_claim_statement_is_refused():
+    with pytest.raises(schema.RecordError, match="statement"):
+        skeleton.parse(PLAN_TEXT.replace('"It holds."', '""'), "p")
+
+
+def test_an_expected_value_may_wait_for_the_code():
+    assert skeleton.parse(PLAN_TEXT, "p").expected["run"] == (skeleton.Expectation("x =", None, 0),)

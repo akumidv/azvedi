@@ -32,6 +32,13 @@ def run_all(
                 yield Finding(
                     plan_file, 0, f"execution {execution_id!r} of {unit.id} did not print label {row.label!r}"
                 )
+            elif row.value is None:
+                yield Finding(
+                    plan_file,
+                    0,
+                    f"execution {execution_id!r} of {unit.id}: label {row.label!r} printed {got}; "
+                    "write it in the plan as its value",
+                )
             elif not rerun.is_within(got, row):
                 yield Finding(
                     plan_file,

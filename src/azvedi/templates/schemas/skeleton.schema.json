@@ -35,10 +35,10 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["label", "value"],
+              "required": ["label"],
               "properties": {
                 "label": { "type": "string", "minLength": 1, "description": "Text in the output right before the number." },
-                "value": { "type": "number", "description": "The number as the article states it." },
+                "value": { "type": "number", "description": "The number as the article states it; it may wait until the code prints it, and `check` fails until then." },
                 "tolerance": { "type": "number", "minimum": 0, "default": 0, "description": "Allowed absolute difference." }
               }
             }
@@ -56,6 +56,7 @@
         "required": ["id", "kind", "outcome_required", "planned_evidence", "section"],
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "statement": { "type": "string", "minLength": 1, "description": "The claim in one sentence, as the article should state it, with its conditions." },
           "kind": {
             "enum": ["definition", "formula", "computed", "third-party-number", "product-behaviour", "practice", "comparison", "historical", "inference"],
             "description": "The claim kinds of design §8, in its table's order."

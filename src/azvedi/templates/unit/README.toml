@@ -18,6 +18,7 @@ theses = []
 # One block per key claim; the article marks it with <!-- azvedi:claim ID -->.
 # [[plan.claim]]
 # id = "early-exercise"
+# statement = "With no dividends and a non-negative interest rate, exercising an American call before expiry is never better than selling it."  # one sentence, with its conditions
 # kind = "definition"  # allowed: $allowed_kind
 # outcome_required = true
 # planned_evidence = "E1"  # allowed: $allowed_planned_evidence
@@ -25,6 +26,7 @@ theses = []
 # sources = ["doi:10.1016/0304-405X(76)90024-6"]  # the keys the claim rests on; the article cites each of them
 
 # A run that prints a number of the article; the claim names it: execution = "table".
+# `value` may wait until the code prints it; `check` fails until it is filled in.
 # [[plan.execution]]
 # id = "table"
 # command = "uv run python theme/questions/01_section/02_unit/module.py"

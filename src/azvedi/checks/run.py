@@ -143,6 +143,8 @@ def _unit_findings(
     findings, plan = _plan_of(unit, data_file)
     yield from findings
     yield from _leftover_brief(unit, root, data_file, plan)
+    if plan is not None:  # of any kind of unit, so that a review of a section stops here too
+        yield from articles.unfilled(plan, data_file)
     pages = [unit.article]
     if unit.kind == "unit":
         pages = sorted(unit.article.parent.rglob("*.md"))

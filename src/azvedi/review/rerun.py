@@ -47,7 +47,12 @@ def value_after(label: str, text: str) -> float | None:
 
 
 def is_within(got: float, expected: skeleton.Expectation) -> bool:
-    """Say whether a printed number is the stated one within its tolerance, allowing for float rounding."""
+    """Say whether a printed number is the stated one within its tolerance, allowing for float rounding.
+
+    No number is within a value that is not filled in yet.
+    """
+    if expected.value is None:
+        return False
     return abs(got - expected.value) <= expected.tolerance + 1e-9 * max(1.0, abs(expected.value))
 
 

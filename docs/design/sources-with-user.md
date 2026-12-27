@@ -25,8 +25,10 @@ A registered copy outranks a recorded obstacle. `received` is not `read`: a copy
   note. Books of the local library (`lib:`) with a file present and `wiki:` keys are left out. Exit code 0: it is a list, not a check.
 - `azvedi sources mark KEY --state needs-human|paywalled|dead [--note TEXT]` records an obstacle; `mark KEY --read PLACE` adds a place
   that was read and needs a registered copy.
-- `azvedi sources add KEY FILE [--via browser|user|excerpt] [--url URL] [--partial TEXT] [--replace]` copies the file beside the
-  manifest and adds its row. `--partial` says what a fragment holds; an excerpt typed or pasted by the learner needs it.
+- `azvedi sources add KEY FILE [--via browser|user|excerpt] [--url URL] [--mirror URL] [--partial TEXT] [--replace]` copies the file beside the
+  manifest and adds its row. `--partial` says what a fragment holds; an excerpt typed or pasted by the learner needs it,
+  and so does a file of a `git:` source: its path in the repository. `--mirror` names the address the bytes came from when it is not the source's own.
+  A copy with little text gets a note: it may be an announcement of the work.
 
 ## The browser
 

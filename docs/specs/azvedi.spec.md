@@ -1605,13 +1605,39 @@ sandbox is built.
 - **R50.1 — For the reviewer.** GIVEN a review in any mode · WHEN the prompt is built · THEN it holds `method/content.md` after `method/review.md`, and the
   `checklist` of the run record covers both. Test: `unit tests/review/test_driver.py::test_the_reviewer_gets_the_page_on_content`.
 
+### R51 — A claim written out, a number that waits for its code · ADDED (D-CLAIM-STATEMENT, ADR 0002 D11) · A17.5
+
+- **R51.1 — One note.** GIVEN a plan with claims that have no `statement` · WHEN `check` runs · THEN one note names them all and the exit code does not change. Test:
+  `unit tests/checks/test_articles.py::test_claims_without_a_statement_are_one_note`.
+- **R51.2 — A changed claim.** GIVEN a claim whose `statement` was added or changed after the base run · WHEN a change review is prepared · THEN the claim counts as changed. Test:
+  `unit tests/review/test_pack.py::test_an_added_claim_statement_is_a_changed_claim`.
+- **R51.3 — No value yet.** GIVEN a row of `expect` without `value` · WHEN `check` runs · THEN it is an error naming the run and the label, and the rest of the plan is checked; with `--run`
+  the printed number is named. Test: `unit tests/checks/test_articles.py::test_a_value_not_filled_in_yet_is_an_error_and_the_plan_is_still_checked`,
+  `unit tests/checks/test_executions.py::test_a_value_not_filled_in_yet_is_named_with_what_was_printed`.
+- **R51.4 — No review, no stamp.** GIVEN such a row · WHEN `review` or `stamp` runs · THEN it is refused, `review` before any engine is called. Test:
+  `unit tests/review/test_driver.py::test_a_value_not_filled_in_yet_stops_the_review`,
+  `unit tests/review/test_stamp.py::test_a_value_not_filled_in_yet_cannot_stamp`.
+
+### R52 — Copies of code, mirrors and thin copies · ADDED (D-SRC-GIT, ADR 0002 D12) · A17.21
+
+- **R52.1 — One file of a repository.** GIVEN a `git:` key and a file · WHEN `sources add` runs with `--partial` naming its path · THEN it is registered and served like any other copy, and
+  a review gives it unchanged; without `--partial` it is refused. Test: `unit tests/sources/test_sources.py::test_add_a_git_file_at_its_commit`,
+  `unit tests/sources/test_sources.py::test_a_git_copy_is_served_like_any_other`,
+  `unit tests/review/test_driver.py::test_review_gives_the_copy_of_a_git_file_as_it_is`.
+- **R52.2 — A mirror.** GIVEN `--mirror URL` · WHEN `sources add` runs · THEN the row has `origin = mirror`, that address in `source` and the source's own in `url`; a mirror on the
+  source's own host is refused. Test: `unit tests/sources/test_sources.py::test_add_a_mirror_keeps_the_address_of_the_source`,
+  `unit tests/sources/test_sources.py::test_add_refuses_a_mirror_that_is_none`.
+- **R52.3 — Little text.** GIVEN a whole text copy with under 1500 words of readable text · WHEN `sources add` runs · THEN the row is written and a note gives the number of words; a PDF, a
+  fragment and a `git:` file get none. Test: `unit tests/sources/test_sources.py::test_add_notes_a_thin_text_copy`,
+  `unit tests/sources/test_sources.py::test_add_says_nothing_of_other_copies`.
+
 | Athlos | Requirements |
 |---|---|
 | A17.1 reference baseline and golden fixtures | R21.1 |
 | A17.2 contract, markers, discovery, work levels, machine-record schemas (first deliverable, owner-accepted) | R1, R2, R3, R22.1, R22.2 |
 | A17.3 digest, status, stamp, restamp, stamp gate | R4, R6.1, R6.2, R5.1–R5.10, R6.4–R6.12, R6.15–R6.17, R7.1–R7.5 |
 | A17.4 sources, manifest, claim inventory, quote cards, evidence gate, freshness | R8, R9, R10, R23.1–R23.4, R23.6–R23.10, R27.1, R29, R32.1–R32.5, R42 |
-| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15, R45, R47, R48, R49, R50 |
+| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15, R45, R47, R48, R49, R50, R51 |
 | A17.6 mechanical checks | R5.11, R13 |
 | A17.7 reference adoption through shims and first stamps | R21.2–R21.5 |
 | A17.8 graph, study, author and revision plans | R14, R15, R16, R21.6, R28.1–R28.3, R32.6 |
@@ -1626,7 +1652,7 @@ sandbox is built.
 | A17.17 outline packs and two-pass merge, basis-mapping coverage and outline acceptance | R26.1–R26.5, R27.2–R27.10, R27.12–R27.14, R28.5–R28.10 |
 | A17.18 change, evidence, editorial and upgrade modes, snapshots and impact set, budgets with reservation and escalation | R6.14, R7.6, R24.7, R24.8, R25.1–R25.3, R25.5, R25.7–R25.9 |
 | A17.20 local library: catalogue, places, update, duplicates, folder hints, full text, `lib:` keys | R34, R37 |
-| A17.21 sources gathered with the learner | R38, R43, R44 |
+| A17.21 sources gathered with the learner | R38, R43, R44, R52 |
 | A17.22 delegation: method text and the hook; `[work]` | R40, R46 |
 
 Split requirements keep their header on the earlier step and tag each scenario: R6 and R7 (A17.3 gate and restamps;

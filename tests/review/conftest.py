@@ -58,6 +58,7 @@ outcome = "supports"
 CLAIM = """
 [[plan.claim]]
 id = "strength"
+statement = "The line takes a load of 2.5."
 kind = "computed"
 outcome_required = true
 planned_evidence = "E5"

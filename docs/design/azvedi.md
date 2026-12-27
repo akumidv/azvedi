@@ -958,6 +958,9 @@ and accepted the disposition of the four external reviews of v1.
 | D-PLAN-IN-TOML | the plan is `[plan]` of `README.toml`, `[review]` stays the tool's; replaces `brief.md` | [0001 D11](../adr/0001-trust-loop.md#d11) |
 | D-REVIEW-OUTCOME | an outcome that promises more than a right text gives is a major finding, not a blocking one | [0001 D12](../adr/0001-trust-loop.md#d12) |
 | D-CHANGE-MAJOR | a serious finding of a change review quotes the false statement; a full review starts the rounds anew; a minor finding that needs new text is deferred | [0001 D13](../adr/0001-trust-loop.md#d13) |
+| D-GENERAL-PHRASES | before the first review an agent that did not write the text looks for a counterexample to every general phrase | [0001 D16](../adr/0001-trust-loop.md#d16) |
+| D-CLAIM-STATEMENT | a claim of the plan carries its sentence in `statement`, optional; `value` of a run may wait for the code | [0002 D11](../adr/0002-evidence.md#d11) |
+| D-SRC-GIT | `sources add` takes one file of a `git:` source at its commit | [0002 D12](../adr/0002-evidence.md#d12) |
 | D-STAMP-RUNS | the data file lists every run a stamp stands on, with its mode, engine, model and effort | [0001 D15](../adr/0001-trust-loop.md#d15) |
 | D-PLAN-OLD | an article without a plan gets one from an agent that has not read it, then is compared with it | [0001 D14](../adr/0001-trust-loop.md#d14) |
 | D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBACK | one table `[work]`: executors per kind of work, tried in order, the machine's file over the project's; access failures remembered; worker-level work may end at the session's own model, a review never does (not built yet) | [0006 D06](../adr/0006-token-economy.md#d06) |

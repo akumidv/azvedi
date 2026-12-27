@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import unicodedata
+import urllib.parse
 import webbrowser
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -19,7 +20,10 @@ from azvedi.contract import schema, skeleton, study, units
 from azvedi.library import catalogue, keys
 from azvedi.sources import access, grammar, library, numbered
 
-ADDABLE = ("doi", "arxiv", "ssrn", "web")
+ADDABLE = ("doi", "arxiv", "ssrn", "web", "git")
+MARKUP_SUFFIXES = (".html", ".htm", ".xml")
+TEXT_SUFFIXES = (*MARKUP_SUFFIXES, ".txt", ".md")
+THIN_WORDS = 1500  # a text copy with fewer readable words may not be the work itself
 ORDERS = ("needs-human", "untried", "received", "missing", "differs", "paywalled", "dead")
 NAME_LIMIT = 200
 PLACES_SHOWN = 3
@@ -48,14 +52,20 @@ def add_parser(commands: argparse._SubParsersAction) -> None:
     states.add_argument("--state", choices=access.STATES, help="the obstacle standing before the source")
     states.add_argument("--read", metavar="PLACE", help="a place of the registered copy that was read, e.g. p. 105-110")
     mark.add_argument("--note", help="free text about the source")
-    added = add("add", _add, "copy a file beside the manifest and add its row")
+    added = add("add", _add, "copy a file beside the manifest and add its row; of a git: key, one file at its commit")
     added.add_argument("key", metavar="KEY", help="a source key as the articles write it")
     added.add_argument("file", type=Path, metavar="FILE", help="the copy to register; it is copied, never moved")
     added.add_argument(
         "--via", choices=("browser", "download", "user", "excerpt"), default="user", help="how the copy arrived"
     )
     added.add_argument("--url", help="the address of the source; built from the key without it")
-    added.add_argument("--partial", help="what a fragment holds; an excerpt needs it")
+    added.add_argument(
+        "--partial",
+        help="what a fragment holds; an excerpt needs it, a git: key names the file's path in the repository",
+    )
+    added.add_argument(
+        "--mirror", metavar="URL", help="where the copy came from when not from the source's own address"
+    )
     added.add_argument("--replace", action="store_true", help="replace the row of a key that already has one")
     opening = add("open", _open, "open a source's copy, or name its address when there is no copy here")
     opening.add_argument("key", metavar="KEY", help="a source key as the articles write it")
@@ -142,9 +152,9 @@ def _row(key: str, source: Path, data: bytes, args: argparse.Namespace, record: 
     """Return the manifest row of the copy in `data`, as the reference manifest has its rows."""
     row: dict[str, object] = {
         "key": key,
-        "origin": "original",
+        "origin": "mirror" if args.mirror else "original",
         "url": args.url or grammar.address(key),
-        "source": None,
+        "source": args.mirror,
         "availability": "bot-filtered" if record.state == "needs-human" else "unknown",
         "path": f"{key.partition(':')[0]}/{_name(key, source.suffix)}",
         "bytes": len(data),
@@ -177,6 +187,38 @@ def _refusals(key: str, args: argparse.Namespace) -> None:
         raise ValueError(f"{key!r}: sources add registers {', '.join(ADDABLE)} keys; {scheme}: is not one of them")
     if args.via == "excerpt" and not args.partial:
         raise ValueError("--via excerpt needs --partial: say what the fragment holds")
+    if scheme == "git" and not args.partial:
+        raise ValueError(
+            f"{key!r}: a git: copy is one file at the commit; name its path in the repository by --partial"
+        )
+    if args.mirror is not None:
+        _refuse_mirror(args.mirror, args.url or str(grammar.address(key)))
+
+
+def _refuse_mirror(mirror: str, url: str) -> None:
+    """Raise when the address of a mirror names no host, or the host of the source's own address."""
+    host = _host(mirror)
+    if not host:
+        raise ValueError(f"--mirror {mirror!r} is not an address with a host, such as https://example.org/paper.pdf")
+    if host == _host(url):
+        raise ValueError(f"--mirror {mirror!r} has the host of the source's own address {url}; leave --mirror out")
+
+
+def _host(url: str) -> str:
+    """The host of an address, lower case and without `www.`."""
+    return urllib.parse.urlsplit(url).netloc.lower().removeprefix("www.")
+
+
+def _thin_words(source: Path, data: bytes) -> int | None:
+    """The count of readable words of a text copy that holds few of them; None for any other copy."""
+    suffix = source.suffix.lower()
+    if suffix not in TEXT_SUFFIXES or data.startswith(b"%PDF"):
+        return None
+    text = data.decode("utf-8", errors="replace")
+    if suffix in MARKUP_SUFFIXES or library.is_page(text):
+        text = library.visible(text)
+    words = len(text.split())
+    return words if words < THIN_WORDS else None
 
 
 def _source(args: argparse.Namespace) -> tuple[Path, bytes]:
@@ -224,6 +266,12 @@ def _add(args: argparse.Namespace) -> int:
         access.save(records, access_path)
     what = "replaced" if index >= 0 else "added"
     print(f"{what:<9} {_plain(key)}  {row['path']}" + (f"  (old file kept: {old})" if index >= 0 else ""))
+    whole = not args.partial and grammar.scheme(key) != "git"
+    if whole and (words := _thin_words(source, data)) is not None:
+        print(
+            f"note      {_plain(key)}: the copy holds {words} words of readable text, under {THIN_WORDS}; "
+            "it may be an announcement or an abstract, not the work"
+        )
     print(f"summary: {len(rows)} row(s)")
     return 0
 

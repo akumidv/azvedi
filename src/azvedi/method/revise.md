@@ -8,6 +8,9 @@ stopping.
 2. **Fix by narrowing.** Correct or remove what is wrong. Add a new fact only when the finding asks for it, with its source.
    **A minor finding that only a new statement would fix is deferred** by default: each new statement is reviewed again and brings
    findings of its own. Fix a minor finding when removing, narrowing or replacing words is enough, or when it is a plain error.
+   **Look for the corrected statement everywhere before the next review:** the rest of the article, `solution.md`, the data file, the
+   captions, labels and comments in the code. Search by its key words, not by the exact phrase: the same thought is often worded
+   anew. A copy left behind costs another round.
 3. **Have the changes checked again.** One round is one repeated check with the fixes that follow it; a full review starts the
    count anew:
    `azvedi review <unit> --mode change` reviews only what changed since the base run or the stamp; when the reviewer

@@ -20,6 +20,7 @@ self_check = "tie it around a post"
 
 [[plan.claim]]
 id = "holds"
+statement = "The knot holds under load."
 kind = "definition"
 outcome_required = true
 planned_evidence = "E1"

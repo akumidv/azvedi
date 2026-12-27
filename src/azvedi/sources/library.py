@@ -85,7 +85,10 @@ def _book(key: str, shelf: book_keys.Shelf) -> Copy | None:
 
 
 def text_of(copy: Copy, pdf_text: Sequence[str]) -> str:
-    """Return the readable text of a copy; a PDF goes through the contract's command, a book through the index."""
+    """Return the readable text of a copy; a PDF goes through the contract's command, a book through the index.
+
+    A `git:` copy is one file of a repository and is given as it is: markup inside code is part of the code.
+    """
     if copy.shelf:
         return _book_text(copy, copy.shelf)
     raw = copy.path.read_bytes()
@@ -99,10 +102,21 @@ def text_of(copy: Copy, pdf_text: Sequence[str]) -> str:
             raise schema.RecordError(f"no text from the PDF of {copy.key}: {done.stderr.strip()[-300:]}")
         return done.stdout
     text = raw.decode("utf-8", errors="replace")
-    if not re.search(r"<(?:html|body|article|p|div)\b", text, re.IGNORECASE):
+    if grammar.scheme(copy.key) == "git" or not is_page(text):
         return text
+    return visible(text)
+
+
+def is_page(text: str) -> bool:
+    """Say whether a text is the markup of a page."""
+    return re.search(r"<(?:html|body|article|p|div)\b", text, re.IGNORECASE) is not None
+
+
+def visible(text: str) -> str:
+    """Return the text of markup without its tags, scripts and styles."""
     reader = _Text()
     reader.feed(text)
+    reader.close()  # text after the last tag is held back until then
     return re.sub(r"\n\s*\n\s*", "\n\n", "".join(reader.pieces)).strip() + "\n"
 
 

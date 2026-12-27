@@ -137,7 +137,7 @@ def test_claims_without_sources_are_one_note(project):
     project.edit(
         PLAN,
         'section = "explanation"\n',
-        'section = "explanation"\n\n[[plan.claim]]\nid = "other"\nkind = "definition"\n'
+        'section = "explanation"\n\n[[plan.claim]]\nid = "other"\nstatement = "s"\nkind = "definition"\n'
         'outcome_required = false\nplanned_evidence = "E6"\nsection = "explanation"\n',
     )
     found = run.run(project.root, study.load(project.root / "study.toml")).findings
@@ -199,8 +199,8 @@ def test_missing_copies_are_one_note(project):
 
 def test_fewer_expected_numbers_than_e5_claims_is_a_note(project):
     claims = "".join(
-        f'[[plan.claim]]\nid = "n{number}"\nkind = "computed"\noutcome_required = false\nplanned_evidence = "E5"\n'
-        f'section = "example"\nexecution = "table"\n'
+        f'[[plan.claim]]\nid = "n{number}"\nstatement = "s"\nkind = "computed"\noutcome_required = false\n'
+        f'planned_evidence = "E5"\nsection = "example"\nexecution = "table"\n'
         for number in (1, 2)
     )
     row = '{ label = "a =", value = 1.0 }'
@@ -233,3 +233,33 @@ def test_new_unit_outside_the_legacy_list_needs_a_plan(consumer):
 def test_undeclared_marker_is_reported(project):
     project.write("study.toml", 'schema = 1\ngoal = { kind = "learn" }\nlanguage = { texts = "ru" }\n')
     assert any("markers.self-check is not declared and no ru catalogue has it" in line for line in errors(project))
+
+
+def test_claims_without_a_statement_are_one_note(project):
+    project.edit(PLAN, 'statement = "The knot holds under load."\n', "")
+    project.edit(
+        PLAN,
+        'section = "explanation"\n',
+        'section = "explanation"\n\n[[plan.claim]]\nid = "other"\nkind = "definition"\n'
+        'outcome_required = false\nplanned_evidence = "E4"\nsection = "explanation"\n',
+    )
+    found = run.run(project.root, study.load(project.root / "study.toml")).findings
+    assert [str(finding) for finding in found if "statement" in finding.message] == [
+        "note  units/bowline/README.toml: claims 'holds', 'other' have no statement"
+    ]
+    assert not [finding for finding in found if not finding.is_note]
+
+
+def test_a_value_not_filled_in_yet_is_an_error_and_the_plan_is_still_checked(project):
+    project.edit(
+        PLAN,
+        'section = "explanation"\n',
+        'section = "explanation"\n\n[[plan.execution]]\nid = "run"\ncommand = "python x.py"\n'
+        'expect = [{ label = "x =" }, { label = "y =", value = 1.0 }]\n',
+    )
+    project.edit(ARTICLE, "<!-- azvedi:claim holds -->", "")
+    assert errors(project) == [
+        "ERROR units/bowline/README.md: planned claim 'holds' has no <!-- azvedi:claim holds --> marker",
+        "ERROR units/bowline/README.toml: execution 'run': label 'x =' has no value yet; "
+        "take it from the program's output",
+    ]

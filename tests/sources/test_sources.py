@@ -482,3 +482,95 @@ def test_links_list_the_entries_of_a_unit(project, capsys):
     assert locked["address"] is None and locked["path"] is None  # `lib:` has no page and no copy here
     assert broken["number"] == 3 and broken["title"] == "Broken copy"
     assert broken["path"] is None and "differs" in broken["reason"]
+
+
+GIT = "git:org/knots@0123abc"
+
+
+def test_add_a_git_file_at_its_commit(project, capsys):
+    file = book(project, "knot", b"def tie(): ...\n", suffix=".py")
+    assert run(project, "add", GIT, str(file)) == 2
+    assert "name its path in the repository by --partial" in capsys.readouterr().err
+    assert not (project.root / MANIFEST).exists()
+    cite(project, GIT)
+    assert run(project, "add", GIT, str(file), "--partial", "src/knot.py") == 0
+    assert "note " not in capsys.readouterr().out  # one file of a repository is no thin copy
+    [row] = rows_of(project)
+    assert (row["url"], row["partial"]) == ("https://github.com/org/knots", "src/knot.py")
+    assert row["path"].startswith("git/") and row["path"].endswith(".py")
+    assert (project.root / "sources" / row["path"]).read_bytes() == b"def tie(): ...\n"
+
+
+def test_a_git_copy_is_served_like_any_other(project, capsys):
+    cite(project, GIT)
+    file = book(project, "knot", b"def tie(): ...\n", suffix=".py")
+    assert run(project, "add", GIT, str(file), "--partial", "src/knot.py") == 0
+    capsys.readouterr()
+    assert run(project, "todo") == 0
+    assert f"received    {GIT}" in capsys.readouterr().out
+    assert run(project, "open", GIT, "--print") == 0
+    assert capsys.readouterr().out.strip().endswith(".py")
+    assert run(project, "mark", GIT, "--read", "tie") == 0
+    capsys.readouterr()
+    assert run(project, "todo") == 0
+    assert GIT not in capsys.readouterr().out
+    project.write("units/bowline/README.md", f"# T\n\n## Sources\n\n1. Knots `{GIT}`\n")
+    assert run(project, "links", "units/bowline", "--json") == 0
+    [entry] = json.loads(capsys.readouterr().out)["sources"]
+    assert entry["path"].endswith(".py")
+
+
+def test_add_a_mirror_keeps_the_address_of_the_source(project):
+    file = book(project, "paper")
+    mirror = "https://mirror.example.org/paper.pdf"
+    assert run(project, "add", "web:example.com/paper", str(file), "--mirror", mirror) == 0
+    [row] = rows_of(project)
+    assert (row["origin"], row["source"], row["url"]) == ("mirror", mirror, "https://example.com/paper")
+
+
+@pytest.mark.parametrize(
+    ("mirror", "reason"),
+    [
+        ("https://www.Example.com/other.pdf", "has the host of the source's own address"),
+        ("mirror.example.org/paper.pdf", "is not an address with a host"),
+        ("", "is not an address with a host"),
+    ],
+)
+def test_add_refuses_a_mirror_that_is_none(project, capsys, mirror, reason):
+    file = book(project, "paper")
+    assert run(project, "add", "web:example.com/paper", str(file), "--mirror", mirror) == 2
+    assert reason in capsys.readouterr().err
+    assert not (project.root / MANIFEST).exists()
+
+
+def page(words):
+    return f"<html><head><title>t</title><style>{'s ' * 2000}</style></head><body><p>{'w ' * words}</p></body></html>"
+
+
+@pytest.mark.parametrize(
+    ("suffix", "text", "count"),
+    [(".html", page(12), 12), (".xml", "<doc><abs>one two</abs></doc>", 2), (".md", "one two three", 3)],
+)
+def test_add_notes_a_thin_text_copy(project, capsys, suffix, text, count):
+    file = book(project, "paper", text.encode(), suffix=suffix)
+    assert run(project, "add", "web:a", str(file)) == 0
+    assert (
+        f"note      web:a: the copy holds {count} words of readable text, under 1500; "
+        "it may be an announcement or an abstract, not the work"
+    ) in capsys.readouterr().out
+    assert len(rows_of(project)) == 1
+
+
+@pytest.mark.parametrize(
+    ("suffix", "text", "options"),
+    [
+        (".html", page(commands.THIN_WORDS), []),
+        (".txt", "short", ["--partial", "one paragraph"]),
+        (".pdf", "%PDF short", []),
+        (".py", "short", []),
+    ],
+)
+def test_add_says_nothing_of_other_copies(project, capsys, suffix, text, options):
+    file = book(project, "paper", text.encode(), suffix=suffix)
+    assert run(project, "add", "web:a", str(file), *options) == 0
+    assert "readable text" not in capsys.readouterr().out

@@ -129,3 +129,15 @@ def test_each_command_is_announced(project, capsys):
 def test_run_without_a_path_is_refused(project, capsys):
     assert cli.main(["check", "--run", "--root", str(project.root)]) == 2
     assert "--run needs" in capsys.readouterr().err
+
+
+def test_a_value_not_filled_in_yet_is_named_with_what_was_printed(project):
+    project.write("units/bowline/count.py", 'print("total = 6.09")\n')
+    declare(project, PLAN, f"{sys.executable} units/bowline/count.py", 'expect = [{ label = "total =" }]')
+    found = errors(project, "units/bowline", do_run=True)
+    assert found == [
+        "ERROR units/bowline/README.toml: execution 'table' of units/bowline: label 'total =' printed 6.09; "
+        "write it in the plan as its value",
+        "ERROR units/bowline/README.toml: execution 'table': label 'total =' has no value yet; "
+        "take it from the program's output",
+    ]

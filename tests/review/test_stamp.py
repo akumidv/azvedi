@@ -149,6 +149,15 @@ def test_findings_need_triage(reviewed, capsys, finding, disposition, reason):
     assert reason in printed
 
 
+def test_a_value_not_filled_in_yet_cannot_stamp(reviewed, capsys):
+    reviewed.project.edit("units/bowline/README.toml", "value = 2.5, ", "")
+    reviewed.record()  # the run saw the plan as it is now
+    code, printed = stamp(reviewed, capsys)
+    assert code == 1
+    assert "(7) claim 'strength': 'load =' is 2.5, and the plan has no value for it yet" in printed
+    assert "review" not in tomllib.loads((reviewed.root / "units/bowline/README.toml").read_text(encoding="utf-8"))
+
+
 def test_worker_level_run_cannot_stamp(reviewed, capsys):
     """R12.14: a worker-level run never stamps; the refusal names the engine and its level."""
     reviewed.edit_run('level = "verifier"', 'level = "worker"')

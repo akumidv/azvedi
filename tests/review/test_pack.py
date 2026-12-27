@@ -96,6 +96,17 @@ sources = []
     assert {"Bowline", "2. Example (by hand)", "3. Check yourself"} <= set(record["impact"]["sections"])
 
 
+def test_an_added_claim_statement_is_a_changed_claim(desk, capsys):
+    """The base plan has no statement: it is read all the same, and the claim that gained one is reached."""
+    desk.edit("units/bowline/README.toml", 'statement = "The knot holds under load."\n', "")
+    assert review(desk, capsys)[0] == 0
+    desk.edit("units/bowline/README.toml", 'id = "holds"\n', 'id = "holds"\nstatement = "It holds."\n')
+    fresh_answers(desk, GOOD)
+    code, printed = review(desk, capsys, "--mode", "change")
+    assert code == 0, printed
+    assert run_record(desk, "bowline-2")["impact"]["claims"] == ["holds"]
+
+
 def test_change_without_snapshot_refused(desk, capsys):
     """R24.10: a changed unit none of whose runs stored a snapshot is refused, naming full; no model call."""
     assert review(desk, capsys)[0] == 0

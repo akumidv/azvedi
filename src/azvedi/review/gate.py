@@ -214,6 +214,8 @@ def _rerun(run: records.Run, plan: skeleton.Skeleton, claim: skeleton.Claim) -> 
         got = repeated.values.get(expected.label)
         if got is None:
             yield f"(7) claim {claim.id!r}: the rerun printed no {expected.label!r}"
+        elif expected.value is None:
+            yield f"(7) claim {claim.id!r}: {expected.label!r} is {got}, and the plan has no value for it yet"
         elif not rerun.is_within(got, expected):
             yield f"(7) claim {claim.id!r}: {expected.label!r} is {got}, the article says {expected.value}"
 

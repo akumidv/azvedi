@@ -393,3 +393,21 @@ Decision-ID: DEC-0001/D15 · Code: D-STAMP-RUNS
 - **Consequences:** a few more lines per article. A stamp made earlier stays valid and gets the list with its next stamp.
 - **Reconsider if:** the lists grow long because full reviews become rare.
 - **Links:** spec [R41](../specs/azvedi.spec.md).
+
+<a id="d16"></a>
+### D16 — General phrases are checked for a counterexample before the review
+
+Decision-ID: DEC-0001/D16 · Code: D-GENERAL-PHRASES
+
+- **Scope:** the author's steps before the first review. Extends [D14](#d14).
+- **Premises:** in the trial on an older article (backtesting 04.02, five runs) five of the six major findings were one kind: a statement true under a
+  condition and written as a general one. One of them was quoted correctly from a book. The first full review reported two of the six;
+  the blind plan found none.
+- **Choice:** (a) an agent that did not write the text lists the general statements and the advice, and looks for a counterexample to each; the main session
+  decides. An economical model does it. A thesis taken from a source is asked whether it is true in general or only in the source's case.
+- **Alternatives rejected:** (b) a second full review every time — dearer and late, after the fixes; (c) leaving it to the rounds — one such phrase
+  costs a round. A limit over all rounds since the stamp was not proposed: the second full review of the trial found a real major finding.
+- **Consequences:** one more pass per article. Its use is not measured yet: the next article records how many rows were accepted and how many major findings of
+  this kind the review still made.
+- **Reconsider if:** the review goes on finding such phrases after the pass, or the pass returns mostly noise.
+- **Links:** [method/author.md](../../src/azvedi/method/author.md), step 6; [method/revise.md](../../src/azvedi/method/revise.md).
