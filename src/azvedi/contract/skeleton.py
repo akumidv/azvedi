@@ -39,6 +39,18 @@ class Claim:
 
 
 @dataclasses.dataclass(frozen=True)
+class Topic:
+    """A topic of the coverage map; an empty string stands for an absent field."""
+
+    topic: str
+    treat: str
+    claims: tuple[str, ...]
+    lead: str
+    unit: str
+    why: str
+
+
+@dataclasses.dataclass(frozen=True)
 class Expectation:
     """A number the article states and the text its run prints right before it; None until the code printed it."""
 
@@ -58,6 +70,7 @@ class Skeleton:
     expected: Mapping[str, tuple[Expectation, ...]]
     commands: Mapping[str, str]
     theses: tuple[str, ...] = ()
+    topics: tuple[Topic, ...] = ()
 
 
 def load(path: Path) -> Skeleton | None:
@@ -112,4 +125,15 @@ def _build(record: Mapping[str, object], name: str) -> Skeleton:
         },
         commands={execution["id"]: execution["command"] for execution in record["execution"]},
         theses=tuple(record["theses"]),
+        topics=tuple(
+            Topic(
+                topic=topic["topic"],
+                treat=topic["treat"],
+                claims=tuple(topic["claims"]),
+                lead=topic.get("lead", ""),
+                unit=topic.get("unit", ""),
+                why=topic.get("why", ""),
+            )
+            for topic in record["topic"]
+        ),
     )

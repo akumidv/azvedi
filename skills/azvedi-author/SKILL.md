@@ -21,8 +21,9 @@ reads, a mid-level model writes. Read it again after the context was compacted.
    `README.md` and `solution.md` and never overwrites a file. An old unit is reworked in place;
    when it has no `[plan]`, `azvedi new <unit path> --plan` adds one, filled by an agent that has not read the article (`author.md`,
    "An article that has no plan yet").
-2. **Plan first:** in `[plan]` of `README.toml` set `author_family`, the outcome, the prerequisites, the example, the
-   self-check and one `[[plan.claim]]` per statement the outcome depends on, with its text in `statement`, naming the source keys it rests on in `sources`.
+2. **Plan first:** a strong model writes the outcome, one `[[plan.topic]]` per point to cover and the claims in words, before any source is
+   opened (`author.md`, step 2). `[plan]` of `README.toml` also holds `author_family`, the prerequisites, the example, the self-check, and per `[[plan.claim]]` its `statement` and `sources`.
+   Another strong model then looks for gaps in the plan before anything is written.
 3. **Sources before prose:** look in the learner's local library (`azvedi library find WORDS...`), then in the project's
    source copies, then on the network. Cite only a place you opened; model memory is not evidence. A site that refuses you
    goes to the skill `azvedi-sources`, not off the list. Narrow or drop a claim

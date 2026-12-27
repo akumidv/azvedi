@@ -12,6 +12,13 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
 1. **Create the files:** `azvedi new <unit path> --title "<title>"`. It writes `README.toml` (with an empty
    `[plan]`), `README.md` and `solution.md` and never overwrites a file.
 2. **Fill `[plan]` in `README.toml` before any prose.**
+   - **Two jobs, two levels.** What the unit covers and states decides the article: the outcome, the topics, the claims in words, the
+     examples, the limits. A strong model writes that, as a task of its own in a clean context, from memory and without opening sources.
+     A mid-level model then looks for the sources, fills in the remaining fields and writes the article.
+   - **Several neighbouring units may be planned in one task.** It costs much less for each unit and shows overlaps. It also
+     returns one shared page: the terms and the unit that defines each, the symbols, the borders between the units, the order of writing.
+     A topic left to a neighbour is written into the neighbour's plan as well; otherwise each leaves it to the other. Such plans come out
+     terse: look for topics marked `required` that say little.
    - `author_family`: the vendor of the model that writes the text, in lower case (`anthropic`, `openai`, `alibaba`),
      or `human`. Record it now: a later review is independent only if it comes from another family.
    - `outcome`: one thing the learner will explain, calculate, diagnose or decide. Two separately assessable outcomes
@@ -23,20 +30,36 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
    - `[[plan.claim]]`: each statement the outcome depends on, written out in `statement` as one sentence with its conditions,
      with its kind and the evidence planned for it, and the source keys it rests on in `sources`. The comments of `README.toml` list the allowed values of `kind`,
      `planned_evidence` and `section`; take a value from there.
-   - **Theses, from memory.** In `theses` of the plan, one line per point the topic should cover: the questions, the
-     concepts and formulas, the usual mistakes, the limits, each with the source that probably holds it.
+   - **Topics, from memory.** One `[[plan.topic]]` per point the topic should cover: the questions, the
+     concepts and formulas, the usual mistakes, the limits, each with the source that probably holds it in `lead`.
      Write this list before you look at any source, so that the sources found do not narrow the topic. A source named from memory
      is a lead to look up, never a citation: it may not exist or may say something else.
-3. **Check the theses against the sources, then extend them.**
-   - Open the source of each thesis and find the place. When it is not there, look for another source; then narrow or drop the
-     thesis, or keep it as "not verified". Model memory is never evidence.
-   - Ask of each thesis found in a source: **is it true in general, or only in the case the source has in view?** A right quotation
+     `treat` says what becomes of the topic: `required`, with the ids of the claims that carry it in `claims`; `brief`, one to three sentences;
+     `elsewhere`, with the unit in `unit`; `left-out`, with the reason in `why`. `check` refuses a required topic without a claim.
+     It cannot see whether the claim really treats the topic: read the two side by side. A plan written earlier may keep its list `theses`.
+   - **Have the plan checked for gaps before anything is written.** Adding to a finished article costs many times more. Another
+     strong model than the planner's, or at least another clean context, first writes its own list of topics from the outcome alone, and only then opens the
+     plan. It returns a table: the missing topic, why the outcome cannot be reached without it, the claim it proposes with its
+     condition; topics marked `required` whose claims say too little; claims that are wrong or lack a condition; the hand examples
+     recalculated. Several plans of a section may be checked in one task.
+   - The main session decides on each row. **A gap is accepted only when the outcome cannot be reached without it.** Anything else is `brief`, goes to a
+     neighbour, or is left out with the reason: the unit treats its own direction fully and readably, not everything that touches it.
+3. **Check the topics and claims against the sources, then extend them.**
+   - Open the source of each claim and find the place. When it is not there, look for another source; then narrow or drop the
+     claim, or keep the statement in the text as "not verified". Model memory is never evidence.
+   - Ask of each statement found in a source: **is it true in general, or only in the case the source has in view?** A right quotation
      may stand for a wrong general statement. Look for a counterexample; when there is
-     one, the thesis names the condition.
+     one, the claim names the condition.
    - Add what the sources hold and the list lacks, when the outcome needs it, and choose the examples: from a source, or your own
      calculation run by code.
-   - End each line with what became of it: the claim id or section, "left out" with the reason, or "not verified" with what is
-     missing. The text is written only after that.
+   - Bring the topics up to date with what was found: a topic whose claim was dropped gets another claim or another `treat`.
+     The text is written only after that.
+   - **A trial calculation made while planning is a lead too.** The article states what its own run prints. When the run contradicts
+     a claim, correct the claim and say so in the text.
+   - **A small difference is given with its error,** the error of the difference itself and not of each value. Below about three errors the text says
+     that the two cannot be told apart here, and names no better one; a few more runs may reverse the sign.
+   - **What the text calls chosen in advance** (a baseline, a limit, a setting) is chosen by someone who has not seen the results. When it was
+     chosen or adjusted afterwards, the text says so.
    Look in the learner's local library first (`azvedi library find <words>`), then in the project's source copies, then on
    the network.
    A source that refuses an ordinary request is not missing: record it with `azvedi sources mark KEY --state needs-human` and
@@ -97,9 +120,9 @@ its gaps.
    The neighbours may speak about this article: give the planner an extract of them without those passages, made by another agent. To
    skip a passage one has to see it, so a request not to read it does not work.
    `author_family` is the vendor of the model that wrote the article, not of the one that plans it.
-3. **Another agent compares the two** and returns a table: each thesis and claim with its place in the article, "there,
+3. **Another agent compares the two** and returns a table: each topic and claim with its place in the article, "there,
    without a condition" and the condition, "missing" or "says something else"; and each statement of the article that the outcome rests on and the plan lacks.
-4. **The main session decides on every row:** add it to the article, leave it out with the reason (it goes into the thesis), add it
+4. **The main session decides on every row:** add it to the article, leave it out with the reason (it goes into the topic), add it
    to the plan, or correct the plan. The outcome may be narrowed, never widened to hold whatever the article says.
 5. The author makes the changes, puts the claim markers and numbers the sources. `azvedi check` names every claim that still has no
    marker and every part the article lacks. From step 4 until this step is done such errors are expected: the plan already describes

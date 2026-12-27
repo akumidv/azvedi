@@ -90,3 +90,17 @@ def test_plan_template_lists_the_allowed_values(consumer, capsys):
     claim = schema.load_schema("skeleton")["properties"]["claim"]["items"]["properties"]
     for name in ("kind", "planned_evidence", "section"):
         assert " | ".join(claim[name]["enum"]) in text
+    topic = schema.load_schema("skeleton")["properties"]["topic"]["items"]["properties"]
+    assert " | ".join(topic["treat"]["enum"]) in text
+
+
+def test_plan_template_topic_block_is_valid_once_uncommented(consumer, capsys):
+    cli.main(["new", UNIT, "--title", "x", "--root", str(consumer)])
+    text = (consumer / UNIT / "README.toml").read_text(encoding="utf-8")
+    start = text.index("# [[plan.topic]]")
+    block = text[start : text.index("\n\n", start)]
+    uncommented = text.replace(block, "\n".join(line.removeprefix("# ") for line in block.splitlines()))
+    plan = tomllib.loads(uncommented)["plan"]
+    assert plan["topic"][0]["treat"] == "required"
+    assert plan["self_check"] == ""  # the scalar keys above stay in [plan]
+    assert "theses" not in plan

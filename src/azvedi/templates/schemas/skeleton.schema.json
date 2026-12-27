@@ -14,7 +14,28 @@
     "practice": { "type": "array", "default": [], "items": { "type": "string" } },
     "exclusions": { "type": "array", "default": [], "items": { "type": "string" }, "description": "What the unit deliberately leaves out." },
     "author_family": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Vendor family of the model that writes the text, or `human`; a review counts as independent only against it." },
-    "theses": { "type": "array", "default": [], "items": { "type": "string" }, "description": "One line per point the topic should cover, with its probable source and what became of it; written from memory before any source is opened." },
+    "theses": { "type": "array", "default": [], "items": { "type": "string" }, "description": "The older form of `topic`, kept for existing plans. One line per point the topic should cover, with its probable source and what became of it; written from memory before any source is opened." },
+    "topic": {
+      "type": "array",
+      "default": [],
+      "description": "The coverage map of the article: each topic it should cover and how it treats it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["topic", "treat"],
+        "properties": {
+          "topic": { "type": "string", "minLength": 1, "description": "The point to cover, in a few words." },
+          "treat": {
+            "enum": ["required", "brief", "elsewhere", "left-out"],
+            "description": "`required` needs a claim, `brief` needs none, `elsewhere` names a unit, `left-out` says why."
+          },
+          "claims": { "type": "array", "default": [], "items": { "type": "string" }, "description": "Ids of [[plan.claim]] that state the topic." },
+          "lead": { "type": "string", "minLength": 1, "description": "The source that probably holds it, from memory." },
+          "unit": { "type": "string", "minLength": 1, "description": "The unit that treats it, for `elsewhere`." },
+          "why": { "type": "string", "minLength": 1, "description": "The reason, for `left-out`." }
+        }
+      }
+    },
     "effort_minutes": { "type": "integer", "minimum": 1 },
     "outline_item": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$" },
     "outline_digest": { "type": "string" },

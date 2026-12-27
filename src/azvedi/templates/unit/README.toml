@@ -11,9 +11,15 @@ example = ""
 self_check = ""
 practice = []
 exclusions = []
-# From memory, before looking at sources: one line for each point the topic should cover, with its probable source.
-# After checking: a claim id or section, left out and why, or not verified.
-theses = []
+
+# The coverage map: one block per topic the article should cover, listed from memory before opening sources.
+# [[plan.topic]]
+# topic = "When early exercise pays"
+# treat = "required"  # allowed: $allowed_treat
+# claims = ["early-exercise"]  # ids of the claims below; a required topic names at least one
+# lead = "Merton 1973"  # the source that probably holds it, from memory
+# unit = "theme/questions/01_section/02_unit"  # for "elsewhere": the unit that treats it
+# why = "..."  # for "left-out": the reason
 
 # One block per key claim; the article marks it with <!-- azvedi:claim ID -->.
 # [[plan.claim]]

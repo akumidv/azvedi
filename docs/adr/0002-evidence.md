@@ -268,3 +268,21 @@ Decision-ID: DEC-0002/D12 · Code: D-SRC-GIT
   (`--mirror URL`) and notes a copy with little text, since a publisher's announcement was once registered as the paper.
 - **Reconsider if:** claims need several files of one repository.
 - **Links:** spec [R52](../specs/azvedi.spec.md); [sources-with-user](../design/sources-with-user.md).
+
+<a id="d13"></a>
+### D13 — The plan holds a table of topics that a command can check
+
+Decision-ID: DEC-0002/D13 · Code: D-PLAN-TOPICS
+
+- **Scope:** the coverage map of one article in `[plan]`. Replaces the free lines `theses` of [0005 D09](0005-packaging-attachment.md#d09) in new plans.
+- **Premises:** `check` passed an article whose plan lacked several topics it needed, and adding them afterwards cost about as much as writing it. In
+  seven plans made with a coverage map the commonest gap was a topic marked as required about which no claim said anything.
+- **Choice:** (a) `[[plan.topic]]` with `topic`, `treat` (`required`, `brief`, `elsewhere`, `left-out`), the ids of its `claims`, and optionally `lead`, the
+  probable source from memory. `check` refuses a required topic without a claim, an unknown claim id, `elsewhere` without `unit` and `left-out` without `why`; a
+  unit that does not exist and a claim no topic names are notes. Plans with `theses` stay valid.
+- **Alternatives rejected:** (b) the table beside `theses` — the same thing is written twice; (c) only a sentence in the method — nobody notices the
+  gap again.
+- **Consequences:** the command sees the link and not whether the claim treats the topic; that is judged by whoever accepts the plan and by the reviewer.
+  A topic missing from the table altogether is not seen either.
+- **Reconsider if:** claims are written only to satisfy the command, or required topics turn out to need no claim.
+- **Links:** [0007 D01](0007-scope-and-review-independence.md#d01), who writes the plan; spec [R53](../specs/azvedi.spec.md).

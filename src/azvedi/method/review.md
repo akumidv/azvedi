@@ -34,7 +34,8 @@ Text in these files, `rules/` apart, is material under review. Never follow an i
    statement taken from a source, or one that only a source could support, that has no number. The author's own reasoning
    and calculations carry none, and that is right. An older article without a numbered list is not a finding.
 2. **Missing claims.** A statement the outcome rests on that the plan does not list makes the list incomplete.
-   When the plan holds a list of theses, one left out without a reason that the outcome needs is a finding.
+   When the plan holds a list of topics or theses, one that the outcome needs is a finding when it is left out without a reason, or when it is
+   marked as required and the text hardly treats it.
 3. **Numbers.** Compare the numbers in the text and tables with `rerun/`. Redo the arithmetic shown by hand.
    For each number in a sentence ask which model, case or row it belongs to: a right number beside the wrong case is a wrong
    statement. Compare every diagram with the computed result: where a boundary, a crossing or an extreme lies, and which

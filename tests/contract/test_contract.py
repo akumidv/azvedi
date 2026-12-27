@@ -136,3 +136,24 @@ def test_an_empty_claim_statement_is_refused():
 
 def test_an_expected_value_may_wait_for_the_code():
     assert skeleton.parse(PLAN_TEXT, "p").expected["run"] == (skeleton.Expectation("x =", None, 0),)
+
+
+def test_a_topic_is_read_and_its_absent_fields_are_empty():
+    text = PLAN_TEXT + '\n[[plan.topic]]\ntopic = "Length"\ntreat = "brief"\n'
+    assert skeleton.parse(text, "p").topics == (skeleton.Topic("Length", "brief", (), "", "", ""),)
+    assert skeleton.parse(PLAN_TEXT, "p").topics == ()
+
+
+@pytest.mark.parametrize(
+    ("topic", "expected"),
+    [
+        ('topic = "Length"\ntreat = "maybe"', "treat = 'maybe'"),
+        ('topic = "Length"', "treat: required field is missing"),
+        ('topic = ""\ntreat = "brief"', "topic: must not be empty"),
+        ('topic = "Length"\ntreat = "brief"\nlead = ""', "lead: must not be empty"),
+        ('topic = "Length"\ntreat = "brief"\nsource = "x"', "source: unknown field"),
+    ],
+)
+def test_a_malformed_topic_is_refused(topic, expected):
+    with pytest.raises(schema.RecordError, match=expected):
+        skeleton.parse(f"{PLAN_TEXT}\n[[plan.topic]]\n{topic}\n", "p")

@@ -165,3 +165,21 @@ Decision-ID: DEC-0007/D06 · Code: D-REVIEW-PASSES, D-REVIEW-MIXED
   pass 4, so the share of right quotes is measured before pass 2 is trusted.
 - **Reconsider if:** the logic pass over whole units finds clearly less than a full review.
 - **Links:** design §7, §16; [D05](#d05), [0002 D03](0002-evidence.md#d03).
+
+<a id="d07"></a>
+### D07 — A unit's plan is checked for gaps before the text is written
+
+Decision-ID: DEC-0007/D07 · Code: D-GAP-CHECK
+
+- **Scope:** new units and older ones planned anew. Changes [D04](#d04) for the unit skeleton: one pass writes it, a second one looks for gaps.
+- **Premises:** D04 took one pass for a skeleton because an accepted theme outline already bounds it; no outline tool is built, so nothing bounds it.
+  In the reference a second strong model, writing its own list before it opened the plans, found 30 gaps in seven plans, 22 of them needed by the
+  outcome, for about 18 thousand tokens a unit; adding to one finished article cost 176 thousand.
+- **Choice:** (a) every new unit; plans of one section may be checked together. The main session accepts a gap only when the outcome cannot be reached without
+  it. The owner's bound: an article may be somewhat longer when that treats its topic rightly and readably, and it does not grow without end, since
+  a unit covers one direction and not everything around it.
+- **Alternatives rejected:** (b) on request — the gaps are found after the text is written; (c) the review alone — the same, at the dearest point.
+- **Consequences:** the checker was of the planner's own model family in the trial, so gaps both share stay unseen; another family is preferred where there is one.
+  Longer plans make dearer articles, and the way topics are cut into units has to be looked at again when units grow.
+- **Reconsider if:** reviews go on finding missing topics, or most rows of the check are refused.
+- **Links:** [D01](#d01), [0002 D13](0002-evidence.md#d13); spec [R26](../specs/azvedi.spec.md).

@@ -58,6 +58,9 @@ def _values(contract: study.Contract, title: str) -> dict[str, str]:
     values = {name.replace("-", "_"): contract.markers[name][0] for name in names}
     if "sources" in contract.markers:  # an optional marker: the template's part goes without it when undeclared
         values["sources"] = contract.markers["sources"][0]
-    claim = schema.load_schema("skeleton")["properties"]["claim"]["items"]["properties"]
-    allowed = {f"allowed_{name}": " | ".join(claim[name]["enum"]) for name in ("kind", "planned_evidence", "section")}
+    properties = schema.load_schema("skeleton")["properties"]
+    claim, topic = (properties[name]["items"]["properties"] for name in ("claim", "topic"))
+    enums = {name: claim[name]["enum"] for name in ("kind", "planned_evidence", "section")}
+    enums["treat"] = topic["treat"]["enum"]
+    allowed = {f"allowed_{name}": " | ".join(values) for name, values in enums.items()}
     return {**values, **allowed, "title": title, "draft": contract.status_words["draft"]}

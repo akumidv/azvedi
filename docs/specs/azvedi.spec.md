@@ -1635,13 +1635,26 @@ sandbox is built.
   fragment and a `git:` file get none. Test: `unit tests/sources/test_sources.py::test_add_notes_a_thin_text_copy`,
   `unit tests/sources/test_sources.py::test_add_says_nothing_of_other_copies`.
 
+### R53 — The topics of a plan are checked · ADDED (D-PLAN-TOPICS, ADR 0002 D13) · A17.5
+
+- **R53.1 — A topic that nothing carries.** GIVEN `[[plan.topic]]` rows · WHEN `check` runs · THEN a `required` topic without a claim, a claim id the plan lacks, `elsewhere` without
+  `unit` and `left-out` without `why` are errors naming the topic; `brief` needs no claim. Test: `unit tests/checks/test_articles.py::test_topic_defect_fails`,
+  `unit tests/checks/test_articles.py::test_topic_that_needs_no_claim_is_silent`.
+- **R53.2 — Notes.** GIVEN a topic whose `unit` does not exist, or claims that no topic names · WHEN `check` runs · THEN each such unit is a note, the claims are one note, and the exit code
+  does not change. Test: `unit tests/checks/test_articles.py::test_topic_unit_that_does_not_exist_is_a_note`,
+  `unit tests/checks/test_articles.py::test_claims_no_topic_names_are_one_note`.
+- **R53.3 — Earlier plans.** GIVEN a plan with `theses` and no topic · WHEN `check` runs · THEN nothing is said about topics. Test:
+  `unit tests/checks/test_articles.py::test_plan_with_only_theses_gives_no_topic_finding`.
+- **R53.4 — The template.** GIVEN `azvedi new` · WHEN the plan is written · THEN it holds a commented topic block with the allowed values of `treat`. Test:
+  `unit tests/test_scaffold.py::test_plan_template_topic_block_is_valid_once_uncommented`.
+
 | Athlos | Requirements |
 |---|---|
 | A17.1 reference baseline and golden fixtures | R21.1 |
 | A17.2 contract, markers, discovery, work levels, machine-record schemas (first deliverable, owner-accepted) | R1, R2, R3, R22.1, R22.2 |
 | A17.3 digest, status, stamp, restamp, stamp gate | R4, R6.1, R6.2, R5.1–R5.10, R6.4–R6.12, R6.15–R6.17, R7.1–R7.5 |
 | A17.4 sources, manifest, claim inventory, quote cards, evidence gate, freshness | R8, R9, R10, R23.1–R23.4, R23.6–R23.10, R27.1, R29, R32.1–R32.5, R42 |
-| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15, R45, R47, R48, R49, R50, R51 |
+| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15, R45, R47, R48, R49, R50, R51, R53 |
 | A17.6 mechanical checks | R5.11, R13 |
 | A17.7 reference adoption through shims and first stamps | R21.2–R21.5 |
 | A17.8 graph, study, author and revision plans | R14, R15, R16, R21.6, R28.1–R28.3, R32.6 |

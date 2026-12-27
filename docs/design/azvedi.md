@@ -961,6 +961,7 @@ and accepted the disposition of the four external reviews of v1.
 | D-GENERAL-PHRASES | before the first review an agent that did not write the text looks for a counterexample to every general phrase | [0001 D16](../adr/0001-trust-loop.md#d16) |
 | D-CLAIM-STATEMENT | a claim of the plan carries its sentence in `statement`, optional; `value` of a run may wait for the code | [0002 D11](../adr/0002-evidence.md#d11) |
 | D-SRC-GIT | `sources add` takes one file of a `git:` source at its commit | [0002 D12](../adr/0002-evidence.md#d12) |
+| D-PLAN-TOPICS | the plan holds `[[plan.topic]]`: each topic, how it is treated and the claims that carry it; `check` refuses a required topic without a claim | [0002 D13](../adr/0002-evidence.md#d13) |
 | D-STAMP-RUNS | the data file lists every run a stamp stands on, with its mode, engine, model and effort | [0001 D15](../adr/0001-trust-loop.md#d15) |
 | D-PLAN-OLD | an article without a plan gets one from an agent that has not read it, then is compared with it | [0001 D14](../adr/0001-trust-loop.md#d14) |
 | D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBACK | one table `[work]`: executors per kind of work, tried in order, the machine's file over the project's; access failures remembered; worker-level work may end at the session's own model, a review never does (not built yet) | [0006 D06](../adr/0006-token-economy.md#d06) |
@@ -1003,6 +1004,7 @@ and accepted the disposition of the four external reviews of v1.
 | D-OUTLINE-ACCEPT | (a) the owner accepts after the coverage report; edges acknowledged separately | [0007 D03](../adr/0007-scope-and-review-independence.md#d03) |
 | D-DELEGATE-HOOK | a hook registered by `init` and `sync` holds the main session to its role | [0006 D05](../adr/0006-token-economy.md#d05) |
 | D-OUTLINE-DUAL | (a) two outline passes, one skeleton pass; merge by shared basis, then confirmed similarity | [0007 D04](../adr/0007-scope-and-review-independence.md#d04) |
+| D-GAP-CHECK | a unit's plan is checked for gaps by a second strong pass before the text is written; a gap counts only when the outcome needs it | [0007 D07](../adr/0007-scope-and-review-independence.md#d07) |
 | D-UNIT-PATHS | unit ids are NFC paths in any script; ASCII only for grammar keys and enums | [0008 D01](../adr/0008-identity-and-language.md#d01) |
 
 D-REPO-LICENCE is settled (public, Apache-2.0).

@@ -263,3 +263,84 @@ def test_a_value_not_filled_in_yet_is_an_error_and_the_plan_is_still_checked(pro
         "ERROR units/bowline/README.toml: execution 'run': label 'x =' has no value yet; "
         "take it from the program's output",
     ]
+
+
+def add_topics(project, *topics):
+    blocks = "".join(f"\n[[plan.topic]]\n{topic}\n" for topic in topics)
+    project.edit(PLAN, 'section = "explanation"\n', f'section = "explanation"\n{blocks}')
+
+
+def findings(project):
+    report = run.run(project.root, study.load(project.root / "study.toml"))
+    return [str(finding) for finding in report.findings if "topic" in finding.message]
+
+
+HELD = 'topic = "Holding"\ntreat = "required"\nclaims = ["holds"]'
+
+
+@pytest.mark.parametrize(
+    ("topic", "expected"),
+    [
+        (
+            'topic = "Length"\ntreat = "required"',
+            "topic 'Length' is required but names no claim: name one in `claims`, or choose another `treat`",
+        ),
+        ('topic = "Length"\ntreat = "brief"\nclaims = ["x"]', "topic 'Length' names the unknown claim 'x'"),
+        ('topic = "Length"\ntreat = "elsewhere"', "topic 'Length' is treated elsewhere but names no `unit`"),
+        ('topic = "Length"\ntreat = "left-out"', "topic 'Length' is left out but gives no `why`"),
+    ],
+)
+def test_topic_defect_fails(project, topic, expected):
+    add_topics(project, HELD, topic)
+    assert findings(project) == [f"ERROR {PLAN}: {expected}"]
+
+
+@pytest.mark.parametrize(
+    "topic",
+    [
+        'topic = "Length"\ntreat = "brief"',
+        'topic = "Length"\ntreat = "left-out"\nwhy = "out of scope"',
+    ],
+)
+def test_topic_that_needs_no_claim_is_silent(project, topic):
+    add_topics(project, HELD, topic)
+    assert findings(project) == []
+
+
+def test_topic_unit_that_does_not_exist_is_a_note(project):
+    add_topics(project, HELD, 'topic = "Length"\ntreat = "elsewhere"\nunit = "units/rope"')
+    assert findings(project) == [f"note  {PLAN}: topic 'Length': 'units/rope' is not an existing unit (a gap)"]
+    project.write("units/rope/README.md", "# Rope\n")
+    assert findings(project) == []
+
+
+def test_topic_unit_is_resolved_through_aliases(project):
+    project.write("units/rope/README.md", "# Rope\n")
+    contract = (project.root / "study.toml").read_text(encoding="utf-8")
+    project.write("study.toml", f'{contract}\n[aliases]\n"units/cord" = "units/rope"\n')
+    add_topics(project, HELD, 'topic = "Length"\ntreat = "elsewhere"\nunit = "units/cord"')
+    assert findings(project) == []
+
+
+def test_claims_no_topic_names_are_one_note(project):
+    project.edit(
+        PLAN,
+        'section = "explanation"\n',
+        'section = "explanation"\n\n[[plan.claim]]\nid = "other"\nstatement = "s"\nkind = "definition"\n'
+        'outcome_required = false\nplanned_evidence = "E4"\nsection = "explanation"\n',
+    )
+    project.edit(
+        PLAN,
+        'planned_evidence = "E4"\nsection = "explanation"\n',
+        'planned_evidence = "E4"\nsection = "explanation"\n\n[[plan.topic]]\ntopic = "Length"\ntreat = "brief"\n',
+    )
+    found = run.run(project.root, study.load(project.root / "study.toml")).findings
+    assert [str(finding) for finding in found if "topic" in finding.message] == [
+        f"note  {PLAN}: claims 'holds', 'other' are named by no topic"
+    ]
+
+
+def test_plan_with_only_theses_gives_no_topic_finding(project):
+    project.edit(PLAN, "prerequisites = []", 'prerequisites = []\ntheses = ["It holds: memory."]')
+    assert errors(project) == []
+    assert findings(project) == []

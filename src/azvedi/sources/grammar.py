@@ -11,7 +11,7 @@ GRAMMAR: dict[str, re.Pattern[str]] = {
     "arxiv": re.compile(r"^(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(v\d+)?$"),
     "ssrn": re.compile(r"^\d{6,8}$"),
     "git": re.compile(r"^[\w.-]+/[\w.-]+@[0-9a-f]{7,40}$"),
-    "web": re.compile(r"^[\w.-]+\.[a-z]{2,}/[\w./%-]+$", re.I),
+    "web": re.compile(r"^[\w.-]+\.[a-z]{2,}/[\w./%~-]+$", re.I),
     "lib": re.compile(r"^[\w.\-]+(@[\w\-]+)?$"),
     "wiki": re.compile(r"^\d{5,12}$"),
 }

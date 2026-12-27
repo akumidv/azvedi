@@ -7,8 +7,10 @@ stays in its context and is paid for again on every later step. So it directs, a
 |---|---|---|
 | Whatever a command decides: `azvedi check`, `status`, `library find`, tests | tool | the command, no model |
 | Reading files, books, logs, reports and chart images; looking for a source; quoting with the place; edits given word for word | worker | an economical model |
-| Writing a unit, its code and charts from a brief; fixing the findings of a review; comparing sources | author | a mid-level model |
-| The outcome and structure of a unit, the brief, accepting work, deciding on findings, questions to the learner | verifier | the main session |
+| Finding the sources of a plan; writing a unit, its code and charts from a brief; fixing the findings of a review; comparing sources | author | a mid-level model |
+| What a unit covers and states: outcome, topics, claims in words, examples ([author.md](author.md), step 2) | verifier | a strong model in a clean context, one unit or several neighbouring ones at once |
+| Looking for gaps in a plan before the text is written | verifier | another strong model, or another clean context, not the planner |
+| The brief, accepting a plan and other work, deciding on findings, questions to the learner | verifier | the main session |
 | Independent review | verifier | another model family, started by `azvedi review` |
 
 The project's own rules say which model or agent takes each level; when they are silent, choose by the third column.
@@ -22,7 +24,9 @@ The project's own rules say which model or agent takes each level; when they are
 3. **Do not read whole files, books, long output or images.** Ask a worker for the conclusion with quotes and places, and
    open only the lines a decision depends on.
 4. **Write a self-contained brief:** the goal, the files to read, the project's rules to follow, what counts as done, where to
-   put the result. Name decisions already made. State the model or the agent; a default may inherit yours.
+   put the result. Name decisions already made. State the model or the agent; a default may inherit yours. When there is something to
+   calculate, set its limits: how many repetitions, how long one run may take, and that only this unit's own charts are rebuilt.
+   Write the brief to a file in one step and start the agent in the next.
 5. **Take back a short report:** what was done, the real output of the checks, open questions; details go to a file.
 6. **Accept cheaply:** run the checks yourself, look at the difference, test one or two numbers or quotes against the source.
 7. **After a rejection** give a new worker the list of defects. After two rejections go one level up.

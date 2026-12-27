@@ -69,6 +69,7 @@ def plan(unit: units.Unit, plan: skeleton.Skeleton, text: str, scope: Scope) -> 
     yield from _executions(plan, plan_file)
     yield from _claims(plan, text, file, plan_file)
     yield from _sources(plan, text, plan_file)
+    yield from _topics(plan, plan_file, scope)
 
 
 def evidence(plan: skeleton.Skeleton, plan_file: str) -> Iterator[Finding]:
@@ -182,3 +183,27 @@ def _sources(plan: skeleton.Skeleton, text: str, plan_file: str) -> Iterator[Fin
     if unnamed:
         listed = ", ".join(map(repr, unnamed))
         yield Finding(plan_file, 0, f"claims {listed} planned at E1-E3 or E6 name no sources", is_note=True)
+
+
+def _topics(plan: skeleton.Skeleton, plan_file: str, scope: Scope) -> Iterator[Finding]:
+    """Check the coverage map: every topic is carried as its `treat` says, and every claim belongs to a topic."""
+    planned = dict.fromkeys(claim.id for claim in plan.claims)
+    for topic in plan.topics:
+        name = f"topic {topic.topic!r}"
+        if topic.treat == "required" and not topic.claims:
+            message = f"{name} is required but names no claim: name one in `claims`, or choose another `treat`"
+            yield Finding(plan_file, 0, message)
+        for claim_id in topic.claims:
+            if claim_id not in planned:
+                yield Finding(plan_file, 0, f"{name} names the unknown claim {claim_id!r}")
+        if topic.treat == "elsewhere" and not topic.unit:
+            yield Finding(plan_file, 0, f"{name} is treated elsewhere but names no `unit`")
+        if topic.treat == "left-out" and not topic.why:
+            yield Finding(plan_file, 0, f"{name} is left out but gives no `why`")
+        if topic.unit and units.resolve(topic.unit, scope.aliases) not in scope.known:
+            message = f"{name}: {topic.unit!r} is not an existing unit (a gap)"
+            yield Finding(plan_file, 0, message, is_note=True)
+    named = {claim_id for topic in plan.topics for claim_id in topic.claims}
+    if plan.topics and (unnamed := [claim_id for claim_id in planned if claim_id not in named]):
+        listed = ", ".join(map(repr, unnamed))
+        yield Finding(plan_file, 0, f"claims {listed} are named by no topic", is_note=True)

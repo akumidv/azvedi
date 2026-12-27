@@ -60,6 +60,7 @@ def test_one_grammar_shared():
         ("git:org/repo", True),  # without a commit
         ("git:rebase", False),  # a word of prose, no repository named
         ("web:newsletter.maartengrootendorst.com/p/a-visual-guide-to-agent-harnesses", False),
+        ("web:www.stat.example.edu/~name/paper.pdf", False),  # `~` is an ordinary character of an address
         ("web:example", False),  # no host dot, no path: it names nothing, as in the reference
         ("web:example.c/x", True),  # a host dot and a path, but the TLD is one letter
         ("web:vectorbt.dev", False),  # a bare domain names a site; the reference accepts it
