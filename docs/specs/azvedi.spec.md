@@ -1561,13 +1561,24 @@ SHALL replace the list on that machine. R12.11 holds for an engine named with `-
   either place is an error naming the file. Test:
   `unit tests/review/test_work.py::test_machine_first`.
 
+### R47 — Code that fails stops the review before the engine · ADDED (measurements, run 44) · A17.5
+
+A review SHALL start its engine only after every execution it reran ended with status 0. It narrows R31 for the rerun in the project itself, until the
+sandbox is built.
+
+- **R47.1 — Stops.** GIVEN an execution that ends with another status, runs out of time or cannot start · WHEN `review` runs in any mode · THEN it stops naming the
+  execution, its command, the status and the end of its output; no engine is called, no run folder is made and no engine counts as out of reach. Test:
+  `unit tests/review/test_driver.py::test_a_failed_rerun_stops_the_review`.
+- **R47.2 — uv's environment.** GIVEN `UV_PROJECT_ENVIRONMENT` or `UV_NO_SYNC` set by the caller · WHEN the code is rerun · THEN they reach it; any other variable outside the
+  short list, `UV_PUBLISH_TOKEN` included, does not. Test: `unit tests/review/test_rerun.py::test_only_named_variables_reach_the_code`.
+
 | Athlos | Requirements |
 |---|---|
 | A17.1 reference baseline and golden fixtures | R21.1 |
 | A17.2 contract, markers, discovery, work levels, machine-record schemas (first deliverable, owner-accepted) | R1, R2, R3, R22.1, R22.2 |
 | A17.3 digest, status, stamp, restamp, stamp gate | R4, R6.1, R6.2, R5.1–R5.10, R6.4–R6.12, R6.15–R6.17, R7.1–R7.5 |
 | A17.4 sources, manifest, claim inventory, quote cards, evidence gate, freshness | R8, R9, R10, R23.1–R23.4, R23.6–R23.10, R27.1, R29, R32.1–R32.5, R42 |
-| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15, R45 |
+| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15, R45, R47 |
 | A17.6 mechanical checks | R5.11, R13 |
 | A17.7 reference adoption through shims and first stamps | R21.2–R21.5 |
 | A17.8 graph, study, author and revision plans | R14, R15, R16, R21.6, R28.1–R28.3, R32.6 |

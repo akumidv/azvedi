@@ -330,3 +330,19 @@ Decision-ID: DEC-0001/D11 · Code: D-PLAN-IN-TOML
   erases `[review]` leaves a status line with no record, which `check` reports. The reviewer is given `[plan]` without `[review]`.
 - **Reconsider if:** agents damage `[review]` often while editing the plan.
 - **Links:** design §5, §6, §8; spec [R41](../specs/azvedi.spec.md).
+
+<a id="d12"></a>
+### D12 — An outcome that promises more than a right text gives is a major finding
+
+Decision-ID: DEC-0001/D12 · Code: D-REVIEW-OUTCOME
+
+- **Scope:** the severity of one finding that [D10](#d10) left open.
+- **Premises:** the check of the new severities ([measurements](../measurements/review.md), run 44) met an outcome wider than its article,
+  and the definitions of `blocking` and `major` both fitted it.
+- **Choice:** (a) it is `major`: the article gets no stamp until the outcome is narrowed or the text extended. A text that is itself
+  wrong in the main case stays `blocking`.
+- **Alternatives rejected:** `blocking` — puts an unkept promise above a real error in the text; `minor` — the article would be
+  stamped without delivering its outcome.
+- **Consequences:** a right text may wait for its stamp because of one line of the plan; narrowing that line is a cheap fix.
+- **Reconsider if:** authors narrow outcomes until they promise nothing the learner needs.
+- **Links:** [D10](#d10); [method/review.md](../../src/azvedi/method/review.md).

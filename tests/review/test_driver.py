@@ -347,6 +347,38 @@ def test_code_that_changes_the_unit_refused(desk, capsys):
     assert (code, "changed the files" in printed) == (2, True)
 
 
+@pytest.mark.parametrize("case", ["status-full", "missing-full", "status-change"])
+def test_a_failed_rerun_stops_the_review(desk, capsys, monkeypatch, case):
+    """R47.1: an execution that ends with another status stops the review before any engine is called."""
+    kind, mode = case.split("-")
+    monkeypatch.setattr(tempfile, "tempdir", str(desk.root / "scratch"))
+    (desk.root / "scratch").mkdir()
+    ran = desk.root / "other-ran"
+    other = desk.tools / "other.py"
+    other.write_text(f"import pathlib\npathlib.Path({str(ran)!r}).write_text('started')\n", encoding="utf-8")
+    command = json.dumps([sys.executable, str(other)])
+    add_engine(desk, "other", "z", f'level = "verifier"\nmodel = "o1"\ncommand = {command}\n')
+    if mode == "change":
+        assert review(desk, capsys)[0] == 0  # a base run the change mode continues from
+        desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+        fresh_answers(desk, "I loop it.", GOOD)  # the step state of the base run is cleared
+    if kind == "status":
+        desk.write("units/bowline/load.py", 'import sys\nprint("the reason", file=sys.stderr)\nsys.exit(1)\n')
+    else:
+        desk.edit("units/bowline/README.toml", f"{sys.executable} units/bowline/load.py", "/no/such/program")
+    options = ["--mode", "change"] if mode == "change" else []
+    code, printed = review(desk, capsys, *options)
+    assert code == 2
+    reasons = {"status": ["status 1", "the reason"], "missing": ["status 127", "/no/such/program"]}[kind]
+    for part in ("load", "no engine was called", *reasons):
+        assert part in printed
+    assert not (desk.tools / "state.json").exists()  # no engine was started
+    assert not ran.exists()  # the second declared engine was not started either
+    assert not (desk.root / f".azvedi/reviews/bowline-{'2' if mode == 'change' else '1'}").exists()  # no run folder
+    assert not (desk.root / ".azvedi/down.toml").exists()  # a failed rerun is no reason to replace an engine
+    assert not list((desk.root / "scratch").iterdir())  # no scratch folder left behind
+
+
 @pytest.mark.parametrize(
     ("text", "value"),
     [("load = 2.5", 2.5), ("load =\n  -1e-3 kN", -0.001), ("load = \N{MINUS SIGN}2,5", -2.5), ("other 1", None)],

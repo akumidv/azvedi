@@ -13,7 +13,10 @@ from pathlib import Path
 from azvedi.contract import skeleton
 
 TIMEOUT = 900
-_KEPT = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "USER")
+# Kept by exact name, never by the `UV_` prefix: a prefix lets variables through that may hold
+# credentials (`UV_PUBLISH_TOKEN`, `UV_INDEX_*_PASSWORD`).
+_KEPT = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "USER", "UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")
+_KEPT_LINES = 15  # the end of a failed execution's output the message of a failed review keeps (R47.1)
 _NUMBER = re.compile(r"\s*([-+\N{MINUS SIGN}]?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?)")
 
 
@@ -46,6 +49,15 @@ def value_after(label: str, text: str) -> float | None:
 def is_within(got: float, expected: skeleton.Expectation) -> bool:
     """Say whether a printed number is the stated one within its tolerance, allowing for float rounding."""
     return abs(got - expected.value) <= expected.tolerance + 1e-9 * max(1.0, abs(expected.value))
+
+
+def failure_text(failed: Sequence[Output], plan: skeleton.Skeleton) -> str:
+    """Name every failed execution: its id, its command as the plan holds it, its status and the end of its output."""
+    lines = ["the code behind the claims did not run again; no engine was called"]
+    for output in failed:
+        lines.append(f"{output.execution}: {plan.commands[output.execution]} ended with status {output.exit_status}")
+        lines += [f"  {line}" for line in output.text.splitlines()[-_KEPT_LINES:]]
+    return "\n".join(lines)
 
 
 def run(names: Sequence[str], plan: skeleton.Skeleton, root: Path) -> list[Output]:

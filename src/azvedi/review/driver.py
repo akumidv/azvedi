@@ -142,6 +142,10 @@ class OutOfReachError(Exception):
         self.calls = calls
 
 
+class RerunFailureError(ValueError):
+    """An execution of the rerun ended with a status other than 0: the review stops before any engine is called."""
+
+
 def _retry_at(text: str) -> datetime.datetime | None:
     """The retry time the adapter named on standard output, with its offset; None when it named none believable."""
     try:
@@ -470,7 +474,8 @@ def review_chain(
 
     Returns the run's folder, the engine that reviewed and the work folder. The next engine starts from the
     beginning in a new work folder, with nothing of the first one's answers; a failure that is not of access stops
-    the review as it does today. An engine named with --engine is always tried, never replaced, never remembered.
+    the review as it does today, and a failed rerun leaves no scratch folder behind (R47.1). An engine named with
+    --engine is always tried, never replaced, never remembered.
     """
     now = datetime.datetime.now().astimezone()
     memory = material.root / work.MEMORY
@@ -499,6 +504,9 @@ def review_chain(
         tell(f"scratch folder {folder} (kept if the review fails)")
         try:
             run_folder = review(material, engine, folder, tell, plan=plan, left=left)
+        except RerunFailureError:  # R47.1: the failed review leaves nothing behind, not even the empty scratch folder
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
         except OutOfReachError as failure:
             if named:
                 raise schema.RecordError(f"the engine {engine.name} failed: {failure.reason}") from failure
@@ -593,6 +601,8 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     outputs = rerun.run(names, planned, root) if planned else []
     if _digest(material) != material.digest:
         raise ValueError(f"running the code changed the files of {material.unit.id}; review it again")
+    if failed := [output for output in outputs if output.exit_status != 0]:  # R47.1: a failed rerun stops the review
+        raise RerunFailureError(rerun.failure_text(failed, planned))
     snapshot = changes.snapshot(material.unit, material.files, digest.basis(material.unit.kind, contract))
     split = _split(material, plan)
     served = _served(material, plan)
