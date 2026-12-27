@@ -1,4 +1,5 @@
 import hashlib
+import tempfile
 
 import pytest
 
@@ -68,6 +69,14 @@ id = "load"
 command = "python load.py"
 expect = [{ label = "load =", value = 2.5, tolerance = 0.1 }]
 """
+
+
+@pytest.fixture(autouse=True)
+def scratch(tmp_path, monkeypatch):
+    """The scratch folders of a review, kept ones included, stay under pytest's folder."""
+    folder = tmp_path / "azvedi-tmp"
+    folder.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(folder))
 
 
 class Reviewed:

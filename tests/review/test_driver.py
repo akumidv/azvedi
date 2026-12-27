@@ -1,8 +1,10 @@
+import hashlib
 import json
 import shutil
 import sys
 import tempfile
 import tomllib
+from importlib import resources
 from pathlib import Path
 
 import pytest
@@ -393,30 +395,153 @@ def test_tolerance_scales_with_the_value(got, ok):
 
 
 def reviewed_times(desk, capsys, count):
-    desk.answers(*(["I loop it.", GOOD] * count))
-    printed = []
-    for _ in range(count):
-        code, output = review(desk, capsys)
-        assert code == 0, output
-        printed.append(output)
-    return printed
+    """A full review, then `count` change reviews of a changed text; what each of them printed."""
+    assert review(desk, capsys)[0] == 0
+    return [changed_review(desk, capsys, number) for number in range(1, count + 1)]
+
+
+def changed_review(desk, capsys, number, **extra):
+    """Change the article once more and review the change; what was printed."""
+    desk.edit("units/bowline/README.md", "Tie it", f"Tie it {number}")
+    fresh_answers(
+        desk, "I loop it.", answer_with(impact_bounded=True, hunk=[{"id": "H1", "outcome": "accepted"}], **extra)
+    )
+    code, output = review(desk, capsys, "--mode", "change")
+    assert code == 0, output
+    return output
 
 
 def test_last_round_is_named(desk, capsys):
-    first, second, third, fourth = reviewed_times(desk, capsys, 4)
-    assert "round " not in first
-    assert "round 1 of 3\n" in second
-    assert "revise.md" not in third
-    assert "round 3 of 3: " in fourth
-    assert "revise.md" in fourth
+    first, second, third = reviewed_times(desk, capsys, 3)
+    assert "round 1 of 3 since the full review\n" in first
+    assert "revise.md" not in second
+    assert "round 3 of 3 since the full review: " in third
+    assert "revise.md" in third
 
 
 def test_count_restarts_after_stamp(desk, capsys):
-    desk.answers(*(["I loop it.", GOOD] * 3))
+    desk.answers("I loop it.", GOOD)
     assert review(desk, capsys)[0] == 0
     assert cli.main(["stamp", "bowline-1", "--root", str(desk.root)]) == 0
-    assert "round " not in review(desk, capsys)[1]
-    assert "round 1 of 3" in review(desk, capsys)[1]
+    assert "round " not in changed_review(desk, capsys, 1)
+    assert "round 1 of 3\n" in changed_review(desk, capsys, 2)
+
+
+def test_a_full_review_starts_the_rounds_anew(desk, capsys):
+    """R49.1: a full review is round 0, the rounds count from the last one, in the note, R6.23 and the stamp."""
+    reviewed_times(desk, capsys, 2)
+    fresh_answers(desk, "I loop it.", GOOD)
+    code, printed = review(desk, capsys)  # bowline-4, a full review again
+    assert code == 0, printed
+    assert "round " not in printed
+    assert "round 1 of 3 since the full review (4 runs since the stamp)\n" in changed_review(desk, capsys, 3)
+    finding = {"id": "f1", "severity": "major", "blocking": False, "place": "README.md:3", "text": "wrong"}
+    changed_review(desk, capsys, 4, finding=[{**finding, "quote": "Tie it"}])
+    result = desk.root / ".azvedi/reviews/bowline-6/result.toml"
+    row = '\n[[disposition]]\nfinding = "f1"\ndecision = "deferred"\nreason = "edge"\nby = "verifier"\n'
+    result.write_text(result.read_text(encoding="utf-8") + row, encoding="utf-8")
+    code, printed = stamp(desk, capsys, "bowline-6")
+    assert code == 1 and "before the last round (2 of 3)" in printed
+    result.write_text(result.read_text(encoding="utf-8").replace('"deferred"', '"rejected"'), encoding="utf-8")
+    code, printed = stamp(desk, capsys, "bowline-6")
+    assert code == 0, printed
+    assert records.load_review(desk.root / "units/bowline/README.toml").rounds == 3
+
+
+def test_the_reviewer_gets_the_page_on_content(desk, capsys):
+    """R50.1: the page stands after the review method, and the checklist of the run covers both."""
+    pages = resources.files("azvedi") / "method"
+    method, content = ((pages / name).read_text(encoding="utf-8") for name in ("review.md", "content.md"))
+    assert review(desk, capsys)[0] == 0
+    prompts = "\n".join(step["prompt"] for step in desk.steps())
+    assert 0 <= prompts.index(method) < prompts.index(content)
+    run = tomllib.loads((desk.root / ".azvedi/reviews/bowline-1/run.toml").read_text(encoding="utf-8"))
+    assert run["checklist"] == hashlib.sha256(f"{method}\n\n{content}".encode()).hexdigest()
+
+
+def test_a_worker_level_full_review_starts_nothing_anew(desk, capsys):
+    """R49.1: a full run whose reviewer cannot stamp does not reset the rounds."""
+    reviewed_times(desk, capsys, 1)
+    run = (desk.root / ".azvedi/reviews/bowline-1/run.toml").read_text(encoding="utf-8")
+    assert 'level = "verifier"' in run
+    worker = run.replace('level = "verifier"', 'level = "worker"')
+    desk.write(".azvedi/reviews/bowline-3/run.toml", worker)
+    unit = next(u for u in units.discover(desk.root, desk_contract(desk)) if u.id == "units/bowline")
+    assert driver.earlier_rounds(unit, desk.root, desk_contract(desk)).number == 3
+    desk.write(".azvedi/reviews/bowline-3/run.toml", run)
+    assert driver.earlier_rounds(unit, desk.root, desk_contract(desk)).number == 1
+
+
+def desk_contract(desk):
+    return study.load(desk.root / "study.toml")
+
+
+QUOTE = "It holds the knot\n`web:knots`."  # across a line end: whitespace is collapsed
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("major", False, None, "quoted", True),
+        ("major", False, "It holds nothing.", "quoted", True),
+        ("minor", True, None, "quoted", True),
+        ("major", False, None, "no json", True),
+        ("major", False, None, None, True),  # no third answer: the engine fails
+        ("major", False, None, "still none", True),
+        ("major", False, QUOTE, None, False),
+        ("major", False, "outcome =", None, False),  # the plan counts too
+        ("minor", False, None, None, False),
+    ],
+)
+def test_a_major_finding_of_a_change_review_quotes(desk, capsys, case):
+    """R49.2: a major or blocking finding of a change review quotes the text, else one more question is asked."""
+    severity, blocking, quote, second, asked = case
+    assert review(desk, capsys)[0] == 0
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    finding = {"id": "f1", "severity": severity, "blocking": blocking, "place": "README.md:3", "text": "wrong"}
+    if quote:
+        finding["quote"] = quote
+    answer = answer_with(impact_bounded=True, finding=[finding], hunk=[{"id": "H1", "outcome": "accepted"}])
+    quoted = answer_with(impact_bounded=True, finding=[{**finding, "quote": QUOTE}], hunk=[])
+    later = {"quoted": [quoted], "no json": ["no json"], "still none": [answer], None: []}[second]
+    fresh_answers(desk, answer, *later)
+    code, printed = review(desk, capsys, "--mode", "change")
+    assert code == 0, printed
+    steps = desk.steps()
+    assert len(steps) == 1 + asked
+    if asked:
+        assert "The finding f1 is major or blocking but quotes no statement" in steps[1]["prompt"]
+        assert "but names no major" not in steps[1]["prompt"]
+    folder = desk.root / ".azvedi/reviews/bowline-2"
+    (written,) = records.load_result(folder).findings
+    assert written.quote == (QUOTE if second == "quoted" else quote or "")
+    is_marked = "(quotes nothing)" in (folder / "report.md").read_text(encoding="utf-8")
+    assert is_marked is (asked and second != "quoted")
+
+
+def test_unquoted_findings_are_one_question(desk, capsys):
+    """R49.2: every finding without a quote goes into the one extra question."""
+    assert review(desk, capsys)[0] == 0
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    finding = {"id": "f1", "severity": "major", "blocking": False, "place": "README.md:3", "text": "wrong"}
+    findings = [finding, {**finding, "id": "f2"}]
+    answer = answer_with(impact_bounded=True, finding=findings, hunk=[{"id": "H1", "outcome": "accepted"}])
+    fresh_answers(desk, answer, answer)
+    assert review(desk, capsys, "--mode", "change")[0] == 0
+    (_, asked) = desk.steps()
+    assert "The finding f1 is" in asked["prompt"] and "The finding f2 is" in asked["prompt"]
+
+
+def test_a_full_review_asks_no_quote_and_keeps_one(desk, capsys):
+    """R49.2: full mode asks for no quote; one that the answer carries is kept."""
+    bare = {"id": "f1", "severity": "major", "blocking": False, "place": "README.md:3", "text": "wrong"}
+    desk.answers("I loop it.", answer_with(finding=[bare, {**bare, "id": "f2", "quote": "not there"}]))
+    assert review(desk, capsys)[0] == 0
+    assert len(desk.steps()) == 2
+    assert '"quote"' not in desk.steps()[1]["prompt"]
+    folder = desk.root / ".azvedi/reviews/bowline-1"
+    assert [row.quote for row in records.load_result(folder).findings] == ["", "not there"]
+    assert "quotes nothing" not in (folder / "report.md").read_text(encoding="utf-8")
 
 
 def test_round_limit_of_contract_and_unreadable_runs(desk, capsys):
@@ -424,9 +549,8 @@ def test_round_limit_of_contract_and_unreadable_runs(desk, capsys):
     desk.write("study.toml", f"{study}\n[review]\nmax_rounds = 1\n")
     desk.write(".azvedi/reviews/broken-1/run.toml", "not toml [")
     desk.write(".azvedi/reviews/other-1/run.toml", 'unit = "units/other"\n')
-    first, second = reviewed_times(desk, capsys, 2)
-    assert "round " not in first
-    assert "round 1 of 1: " in second
+    (first,) = reviewed_times(desk, capsys, 1)
+    assert "round 1 of 1 since the full review: " in first
 
 
 def test_library_book_in_the_review_copy(desk, bookshelf, capsys):

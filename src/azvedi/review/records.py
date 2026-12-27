@@ -49,6 +49,8 @@ class FindingNote:
     text: str
     decision: str = ""
     reason: str = ""
+    quote: str = ""
+    rule: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -121,6 +123,8 @@ class ReviewFinding:
     place: str
     text: str
     blocking: bool
+    quote: str = ""
+    rule: str = ""
 
     @property
     def is_major(self) -> bool:
@@ -278,6 +282,8 @@ def load_run(folder: Path) -> Run:
                     row["finding"]["text"],
                     row["finding"].get("decision", ""),
                     row["finding"].get("reason", ""),
+                    row["finding"].get("quote", ""),
+                    row["finding"].get("rule", ""),
                 ),
             )
             for row in record.get("previous", [])
@@ -297,7 +303,15 @@ def load_result(folder: Path) -> Result:
             for row in record["source"]
         ),
         findings=tuple(
-            ReviewFinding(row["id"], row["severity"], row["place"], row["text"], row["blocking"])
+            ReviewFinding(
+                row["id"],
+                row["severity"],
+                row["place"],
+                row["text"],
+                row["blocking"],
+                row.get("quote", ""),
+                row.get("rule", ""),
+            )
             for row in record["finding"]
         ),
         dispositions={

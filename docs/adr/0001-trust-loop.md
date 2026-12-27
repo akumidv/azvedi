@@ -346,3 +346,35 @@ Decision-ID: DEC-0001/D12 · Code: D-REVIEW-OUTCOME
 - **Consequences:** a right text may wait for its stamp because of one line of the plan; narrowing that line is a cheap fix.
 - **Reconsider if:** authors narrow outcomes until they promise nothing the learner needs.
 - **Links:** [D10](#d10); [method/review.md](../../src/azvedi/method/review.md).
+
+<a id="d13"></a>
+### D13 — A change review holds a stamp back only for a false statement it quotes
+
+Decision-ID: DEC-0001/D13 · Code: D-CHANGE-MAJOR (accepted as G-REVIEW-FIXES3)
+
+- **Scope:** serious findings of a change review and the count of rounds. Extends [D08](#d08) and [D10](#d10).
+- **Premises:** the first stamp of the reference (ds 03.05, 2026-12-28) took one full and two change reviews. All three major findings of the change reviews came from
+  the fix of one minor finding; two of them asked for more words beside a right statement, one with a counterexample outside the condition of
+  the statement. The tool said "round 8 of 3", because it counted the runs before the full review.
+- **Choice:** a `major` or `blocking` finding of a change review quotes the misleading statement, and the tool checks that the quote stands in the text;
+  a full review starts the rounds anew; a minor finding that only new text would fix is deferred by default; a finding names the project rule it comes from.
+- **Alternatives rejected:** the tool lowers a finding without a quote to minor — a program would then overrule the reviewer.
+- **Consequences:** one more question to the engine when a quote is missing. A full review can be used to win rounds; its price limits that.
+- **Reconsider if:** change reviews let real errors pass as minor.
+- **Links:** spec [R49](../specs/azvedi.spec.md); [method/revise.md](../../src/azvedi/method/revise.md).
+
+<a id="d14"></a>
+### D14 — An article without a plan is planned blind, then compared
+
+Decision-ID: DEC-0001/D14 · Code: D-PLAN-OLD (accepted as D-REF-OLD-REVIEW (b) and G-PLAN-OLD)
+
+- **Scope:** articles written before the plan existed. Extends [D11](#d11).
+- **Premises:** a review needs a plan, and 257 of the 383 units of the reference are articles without a plan. The owner's concern: such an article may not cover its topic.
+- **Choice:** an agent that has not read the article writes the plan from the topic and the sources; the article is then compared with it, and the main session
+  decides on every difference. Done when an article is reworked or needs a stamp.
+- **Alternatives rejected:** a plan read off the article — it repeats the gaps; keeping the old review tool for such articles — two tools and two meanings of
+  "verified".
+- **Consequences:** each old article costs a plan and a comparison before its review. That the planner did not look is a rule of its brief, not
+  checked by the tool.
+- **Reconsider if:** the comparisons find nothing missing in several articles in a row.
+- **Links:** spec [R48](../specs/azvedi.spec.md); [method/author.md](../../src/azvedi/method/author.md).

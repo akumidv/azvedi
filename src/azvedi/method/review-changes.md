@@ -14,6 +14,10 @@ the sections and claims the change reaches (the impact set), and the earlier fin
    answer on a rejected or deferred one keeps it.
 4. **Report a problem outside the changed and impacted places only if it is major.** Minor remarks on unchanged
    text are not reported in a change review; they wait for a full review. Do not invent them here.
+   A `major` or `blocking` finding quotes in `quote`, word for word, the statement of the article or its plan that misleads the
+   reader, and says what a reader who trusts it gets wrong. When something is left out, quote the statement that misleads without
+   it. A right statement that could say more is `minor`: a wish for a condition of a conclusion the text does not draw is no
+   `major`. A counterexample meets every condition the quoted statement sets itself.
 5. **When the change reaches further than the impact set says, answer `impact_bounded = false`** — a full review is
    needed and the change run cannot stamp. It speaks of this change only: a finding about text the change did not touch is
    reported as such and does not make the impact unbounded.

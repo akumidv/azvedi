@@ -6,7 +6,9 @@ import tomllib
 from pathlib import Path
 
 import pytest
-from support import GOOD, fresh_answers, make_desk, review, stamp
+from support import GOOD, answer_with, fresh_answers, make_desk, review, stamp
+
+from azvedi.review import records
 
 
 @pytest.fixture
@@ -43,6 +45,31 @@ def test_rules_reach_the_reviewer(desk, capsys):
         ("_rules/review.md", hashlib.sha256(b"Keep every term plain.\n").hexdigest()),
         ("_rules/units.md", hashlib.sha256(b"No finding may rest on memory.\n").hexdigest()),
     ]
+
+
+def test_a_finding_names_its_rule(desk, capsys):
+    """R49.3: the rule of a finding is asked for with the rules, shown in the report and kept in result.toml."""
+    desk.write("_rules/review.md", "Keep every term plain.\n")
+    with_rules(desk, "_rules/review.md")
+    finding = {"id": "f1", "severity": "minor", "blocking": False, "place": "README.md:3", "text": "a term"}
+    desk.answers("I loop it.", answer_with(finding=[{**finding, "rule": "review.md 1"}]))
+    assert review(desk, capsys)[0] == 0
+    prompt = desk.steps()[1]["prompt"]
+    assert "Name the rule in `rule` of the finding" in prompt
+    assert '"rule"' not in prompt
+    folder = desk.root / ".azvedi/reviews/bowline-1"
+    assert "a term\n  - rule: review.md 1\n" in (folder / "report.md").read_text(encoding="utf-8")
+    assert records.load_result(folder).findings[0].rule == "review.md 1"
+    add_disposition = '\n[[disposition]]\nfinding = "f1"\ndecision = "rejected"\nreason = "no"\nby = "verifier"\n'
+    result = folder / "result.toml"
+    result.write_text(result.read_text(encoding="utf-8") + add_disposition, encoding="utf-8")
+    desk.edit("units/bowline/README.md", "It holds `web:knots`.", "It holds the knot `web:knots`.")
+    fresh_answers(desk, answer_with(impact_bounded=True, hunk=[{"id": "H1", "outcome": "accepted"}]))
+    code, printed = review(desk, capsys, "--mode", "change")
+    assert code == 0, printed
+    (row,) = run_record(desk, "bowline-2")["previous"]
+    assert row["finding"]["rule"] == "review.md 1"
+    assert records.load_run(desk.root / ".azvedi/reviews/bowline-2").previous[0].finding.rule == "review.md 1"
 
 
 def test_two_files_with_one_name_both_survive(desk, capsys):

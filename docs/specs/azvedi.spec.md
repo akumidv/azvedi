@@ -1573,13 +1573,39 @@ sandbox is built.
 - **R47.2 — uv's environment.** GIVEN `UV_PROJECT_ENVIRONMENT` or `UV_NO_SYNC` set by the caller · WHEN the code is rerun · THEN they reach it; any other variable outside the
   short list, `UV_PUBLISH_TOKEN` included, does not. Test: `unit tests/review/test_rerun.py::test_only_named_variables_reach_the_code`.
 
+### R48 — A plan for an article that is already written · ADDED (D-PLAN-OLD, ADR 0001 D14) · A17.5
+
+`azvedi new UNIT --plan` SHALL write the unit's data file with the empty `[plan]` of the template beside an existing article and SHALL change nothing else.
+
+- **R48.1 — Beside the article.** GIVEN an article without a data file · WHEN `new UNIT --plan` runs · THEN the data file is created, no other file is created or
+  changed, and `--title` is not asked for. Test: `unit tests/test_scaffold.py::test_a_plan_beside_an_article`.
+- **R48.2 — Refused.** GIVEN no article at that path, or a data file already there · WHEN `new UNIT --plan` runs · THEN it writes nothing, names the reason and exits
+  non-zero. Test: `unit tests/test_scaffold.py::test_a_plan_is_refused`.
+
+### R49 — What a change review may hold back · ADDED (D-CHANGE-MAJOR, ADR 0001 D13) · A17.5
+
+- **R49.1 — Rounds since the full review.** GIVEN runs of a unit with a `full` run among them · WHEN a round is counted, for the note of `review`, for the stop of
+  R6.23 or for the stamp · THEN only the runs since the later of the last stamp and the last `full` run count, that `full` run included; a run of a worker-level reviewer starts nothing anew; the note
+  also names the number of all runs since the stamp. Test: `unit tests/review/test_driver.py::test_a_full_review_starts_the_rounds_anew`.
+- **R49.2 — A quote.** GIVEN a change review whose answer has a `major` or `blocking` finding without `quote`, or with a `quote` that is neither in the reviewed text nor in the plan · WHEN it
+  is read · THEN the reviewer is asked once more to quote the statement, for an omission the one that misleads without it, or to make the finding minor; when that answer
+  does not fit or the engine fails, the first one stands, and the report says that the finding quotes nothing. Test:
+  `unit tests/review/test_driver.py::test_a_major_finding_of_a_change_review_quotes`.
+- **R49.3 — The rule named.** GIVEN a finding with `rule` · WHEN the report is written · THEN it shows the rule; `result.toml` keeps it. Test:
+  `unit tests/review/test_rules.py::test_a_finding_names_its_rule`.
+
+### R50 — One page says what a good article holds · ADDED (D-METHOD-CONTENT, ADR 0005 D11) · A17.5
+
+- **R50.1 — For the reviewer.** GIVEN a review in any mode · WHEN the prompt is built · THEN it holds `method/content.md` after `method/review.md`, and the
+  `checklist` of the run record covers both. Test: `unit tests/review/test_driver.py::test_the_reviewer_gets_the_page_on_content`.
+
 | Athlos | Requirements |
 |---|---|
 | A17.1 reference baseline and golden fixtures | R21.1 |
 | A17.2 contract, markers, discovery, work levels, machine-record schemas (first deliverable, owner-accepted) | R1, R2, R3, R22.1, R22.2 |
 | A17.3 digest, status, stamp, restamp, stamp gate | R4, R6.1, R6.2, R5.1–R5.10, R6.4–R6.12, R6.15–R6.17, R7.1–R7.5 |
 | A17.4 sources, manifest, claim inventory, quote cards, evidence gate, freshness | R8, R9, R10, R23.1–R23.4, R23.6–R23.10, R27.1, R29, R32.1–R32.5, R42 |
-| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15, R45, R47 |
+| A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15, R45, R47, R48, R49, R50 |
 | A17.6 mechanical checks | R5.11, R13 |
 | A17.7 reference adoption through shims and first stamps | R21.2–R21.5 |
 | A17.8 graph, study, author and revision plans | R14, R15, R16, R21.6, R28.1–R28.3, R32.6 |

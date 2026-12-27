@@ -267,20 +267,11 @@ def _deferred(
 
 
 def _round_of(built: chain.Chain, world: World, run_id: str) -> int:
-    """The round a run was made in: the unit's runs after the one the `[review]` table names, before this one."""
+    """The round a run was made in: the rounds counted up to it, without itself (R49.1)."""
     unit_id = built.runs[0].run.unit
-    current = chain.slug(unit_id)
     named = built.stamp.run if built.stamp is not None else ""
-    target = chain.order(named, current) if named else None
-    bound = chain.order(run_id, current)
-    count = 0
-    for record in (world.root / world.contract.runs).glob(f"*/{records.RUN}"):
-        if chain.unit_of(record, world.contract) != unit_id:
-            continue
-        position = chain.order(record.parent.name, current)
-        if (target is None or position > target) and position < bound:
-            count += 1
-    return count
+    counted = chain.rounds(unit_id, world.root, world.contract, stamped=named, upto=run_id)
+    return max(0, counted.number - 1)
 
 
 def _stood(built: chain.Chain, world: World, entry: chain.ChainRun, finding: records.ReviewFinding) -> bool:

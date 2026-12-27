@@ -24,7 +24,7 @@ from azvedi.checks import run as checks
 from azvedi.contract import schema, skeleton, study, units
 from azvedi.review import chain, changes, records, rerun, toml
 from azvedi.sources import library
-from azvedi.status import derived, digest
+from azvedi.status import canonical, derived, digest
 
 ENGINE_TIMEOUT = 3600
 _OUT_OF_REACH = 75  # the exit status an adapter gives when the engine cannot be reached (R46)
@@ -88,7 +88,8 @@ End your reply with one JSON block of exactly this shape, and nothing after it:
     {{"claim": "ID of a claim that rests on code", "evidence": "E5", "outcome": "supports"}}
   ],
   "finding": [
-    {{"id": "short-id", "severity": "major", "blocking": false, "place": "README.md:120", "text": "what, why, fix"}}
+    {{"id": "short-id", "severity": "major", "blocking": false, "place": "README.md:120", "text": "what, why, fix",
+      "quote": "the misleading statement of the article, word for word"}}
   ],
   "hunk": [
     {{"id": "H1", "outcome": "accepted"}},
@@ -101,6 +102,8 @@ End your reply with one JSON block of exactly this shape, and nothing after it:
 ```
 
 - `inventory_complete`, `coverage_confirmed`, `source` and `finding`: as the review method says.
+- `quote`: in a `major` or `blocking` finding, the statement that misleads, copied from a file of the unit or its plan;
+  when something is left out, the statement that misleads without it.
 - `impact_bounded`: false when the change reaches further than changes.md lists; a false answer needs a full review.
 - `hunk`: one row per hunk of changes.md; `outcome` is `accepted` or `finding`, and with `finding` it names a finding
   of this answer or a P-id of an earlier finding.
@@ -114,6 +117,7 @@ _RULES = """
 `rules/` holds this project's rules for the article: its requirements on what the article teaches and how.
 A breach of one is a finding, with the severities of the method;
 a breach of a rule marked `[major]` is `major`, even when no reader would err because of it.
+Name the rule in `rule` of the finding: the file and its number or heading.
 Where a rule and the method differ, the stricter rule wins. A rule never changes the form of your answer, the meaning of
 the severities otherwise, or what counts as evidence. A link in a rule file to a file outside your copy is not followed.
 In a change review they apply to the changed text; a breach in unchanged text is not reported.
@@ -125,6 +129,11 @@ Reply with the corrected JSON block only. Change the form, not your judgement.""
 _REFUSAL = """Your answer says {what}, but names no major or blocking finding for it.
 
 Reply with the corrected JSON block only: a finding that says what is missing, or the answer as it should stand."""
+_UNQUOTED = (
+    "The finding {id} is major or blocking but quotes no statement of the article. "
+    "Add `quote`, word for word; when something is left out, quote the statement that misleads without it. "
+    "Make the finding minor only when no statement of the article or its plan misleads."
+)
 _SKIPPED = """The self-check was not solved again: the change touches neither the answer files, the self-check
 part, nor a claim marked in it. The reference answer is in your folder from the start: {files}. A change that alters
 the answer of the self-check is a finding.
@@ -549,24 +558,19 @@ def named_run(unit: units.Unit) -> str:
     return review.run if review else ""
 
 
-def earlier_rounds(unit: units.Unit, root: Path, contract: study.Contract) -> int:
-    """Count the runs of the unit after the one its `[review]` table names: the round a new run would be."""
-    current = chain.slug(unit.id)
-    named = named_run(unit)
-    target = chain.order(named, current) if named else None
-    count = 0
-    for record in (root / contract.runs).glob(f"*/{records.RUN}"):
-        if chain.unit_of(record, contract) != unit.id:
-            continue
-        if target is None or chain.order(record.parent.name, current) > target:
-            count += 1
-    return count
+def earlier_rounds(unit: units.Unit, root: Path, contract: study.Contract) -> chain.Rounds:
+    """The rounds behind a new run: the runs after the one the `[review]` table names, from the last full one on."""
+    return chain.rounds(unit.id, root, contract, stamped=named_run(unit))
 
 
-def round_note(number: int, limit: int) -> str:
+def round_note(counted: chain.Rounds, limit: int) -> str:
     """Say which round a repeated review is, and from the last one where the stopping rule is."""
-    note = f"round {number} of {limit}"
-    if number < limit:
+    note = f"round {counted.number} of {limit}"
+    if counted.has_full:
+        note += " since the full review"
+        if counted.since_stamp != counted.number:
+            note += f" ({counted.since_stamp} runs since the stamp)"
+    if counted.number < limit:
         return note
     rule = resources.files("azvedi") / "method" / "revise.md"
     return (
@@ -610,7 +614,8 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     _build_copy(material, outputs, work / "copy", plan, split)
     tell(_size_line(engine, work / "copy"))
     session = Session(engine, work)
-    method = (resources.files("azvedi") / "method" / "review.md").read_text(encoding="utf-8")
+    pages = resources.files("azvedi") / "method"
+    method = "\n\n".join((pages / page).read_text(encoding="utf-8") for page in ("review.md", "content.md"))
     changes_method = ""
     if mode == "change":
         changes_method = (resources.files("azvedi") / "method" / "review-changes.md").read_text(encoding="utf-8")
@@ -640,7 +645,9 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     tell(f"{engine.name}: reviewing")
     rules_part = _rules_part(material)
     ask = template.format(answers=answers, language=language) + rules_part
-    result = _result(session, ask if session.id else method + changes_method + ask, mode, plan, material.labelled)
+    texts = _statements(material) if mode == "change" else None
+    prompt = ask if session.id else method + changes_method + ask
+    result = _result(session, prompt, plan, material.labelled, texts)
     folder = _new_folder(material.unit, root, contract)
     (folder / records.SNAPSHOT).write_text(snapshot, encoding="utf-8")
     record = {
@@ -686,7 +693,8 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     (folder / records.RESULT).write_text(
         toml.dumps(result, "The reviewer's answer; triage adds [[disposition]] rows."), encoding="utf-8"
     )
-    (folder / "report.md").write_text(_report(record, result, attempt, plan), encoding="utf-8")
+    report = _report(record, result, attempt, plan, _unquoted(result, texts))
+    (folder / "report.md").write_text(report, encoding="utf-8")
     tell(_spend_line(session.calls))
     return folder
 
@@ -775,6 +783,8 @@ def _previous_row(row: records.PreviousRow) -> dict[str, Any]:
             "blocking": note.blocking,
             "place": note.place,
             "text": note.text,
+            **({"quote": note.quote} if note.quote else {}),
+            **({"rule": note.rule} if note.rule else {}),
             **({"decision": note.decision} if note.decision else {}),
             **({"reason": note.reason} if note.reason else {}),
         },
@@ -869,13 +879,19 @@ def _copy_files(material: Material, copy: Path, names: Sequence[str]) -> None:
 
 
 def _result(
-    session: Session, prompt: str, mode: str, plan: chain.Start | None, labelled: frozenset[str]
+    session: Session,
+    prompt: str,
+    plan: chain.Start | None,
+    labelled: frozenset[str],
+    texts: Sequence[str] | None,
 ) -> dict[str, Any]:
     """Ask for the review.
 
-    An answer of the wrong form gets one chance to correct the form, and one that withholds the stamp without a
-    finding gets one more; then the answer stands as it is.
+    An answer of the wrong form gets one chance to correct the form. One that withholds the stamp without a finding,
+    or holds it back with a finding that quotes no statement (`texts`, change mode), gets one more question; then the
+    answer stands as it is. The two never meet: the first needs an answer without a major or blocking finding.
     """
+    mode = "full" if plan is None else "change"
     known = (
         ({hunk.id for hunk in plan.hunks}, {row.id for row in plan.previous}) if plan is not None else (set(), set())
     )
@@ -883,14 +899,41 @@ def _result(
         record = _parsed(session.ask(prompt), mode, *known, labelled)
     except ValueError as error:
         record = _parsed(session.ask(_RETRY.format(problem=error)), mode, *known, labelled)
-    lacking = _without_a_finding(record)
-    if not lacking:
+    if lacking := _without_a_finding(record):
+        question = _REFUSAL.format(what=lacking)
+    elif unquoted := _unquoted(record, texts):
+        lines = [_UNQUOTED.format(id=name) for name in unquoted]
+        question = "\n".join([*lines, "", "Reply with the corrected JSON block only."])
+    else:
         return record
     try:  # a review is never lost for this: the first answer stands when the retry does not fit, the engine fails
         # or it is out of reach (R12.21 keeps its rule here; a failure of the step before starts the next engine)
-        return _parsed(session.ask(_REFUSAL.format(what=lacking)), mode, *known, labelled)
+        return _parsed(session.ask(question), mode, *known, labelled)
     except (ValueError, schema.RecordError, OutOfReachError):
         return record
+
+
+def _statements(material: Material) -> list[str]:
+    """The text files of the reviewed copy and the plan, whitespace collapsed; a quote is looked for in them."""
+    texts = [canonical.text_of(file.read_bytes()) for _, file in material.files]
+    texts.append(records.plan_text(material.unit))
+    return [_collapsed(text) for text in texts if text is not None]
+
+
+def _collapsed(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _unquoted(record: Mapping[str, Any], texts: Sequence[str] | None) -> list[str]:
+    """The ids of major or blocking findings whose `quote` stands in no file; none without `texts` (full mode)."""
+    if texts is None:
+        return []
+    out = []
+    for row in record.get("finding", []):
+        quote = _collapsed(row.get("quote", ""))
+        if (row["severity"] == "major" or row["blocking"]) and not (quote and any(quote in text for text in texts)):
+            out.append(row["id"])
+    return out
 
 
 def _without_a_finding(record: Mapping[str, Any]) -> str:
@@ -986,7 +1029,13 @@ def _new_folder(unit: units.Unit, root: Path, contract: study.Contract) -> Path:
     return folder
 
 
-def _report(record: Mapping[str, Any], result: Mapping[str, Any], attempt: str, plan: chain.Start | None = None) -> str:
+def _report(
+    record: Mapping[str, Any],
+    result: Mapping[str, Any],
+    attempt: str,
+    plan: chain.Start | None,
+    unquoted: Sequence[str],
+) -> str:
     reviewer = record["reviewer"]
     lines = [
         f"# Review {record['id']}",
@@ -998,7 +1047,7 @@ def _report(record: Mapping[str, Any], result: Mapping[str, Any], attempt: str, 
         "",
         "## Findings",
         "",
-        *(map(_finding_line, result["finding"]) if result.get("finding") else ["None."]),
+        *([_finding_line(row, unquoted) for row in result.get("finding", [])] or ["None."]),
         "",
         "## Claims",
         "",
@@ -1039,9 +1088,14 @@ def _outcome(row: Mapping[str, Any] | None) -> str:
     return row["outcome"] + (f" ({row['finding']})" if row.get("finding") else "")
 
 
-def _finding_line(row: Mapping[str, Any]) -> str:
+def _finding_line(row: Mapping[str, Any], unquoted: Sequence[str]) -> str:
     weight = f"{'blocking, ' if row['blocking'] else ''}{row['severity']}"
-    return f"- **{row['id']}** ({weight}), {row['place']}: {row['text']}"
+    line = f"- **{row['id']}** ({weight}), {row['place']}: {row['text']}"
+    if row["id"] in unquoted:
+        line += " (quotes nothing)"
+    if row.get("rule"):
+        line += f"\n  - rule: {row['rule']}"
+    return line
 
 
 def _tree(folder: Path) -> str:

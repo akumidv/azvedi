@@ -72,6 +72,8 @@
               "blocking": { "type": "boolean" },
               "place": { "type": "string" },
               "text": { "type": "string", "minLength": 1 },
+              "quote": { "type": "string" },
+              "rule": { "type": "string" },
               "decision": { "type": "string", "description": "Its latest decision: fixed, rejected or deferred." },
               "reason": { "type": "string" }
             }

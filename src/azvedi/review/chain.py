@@ -18,7 +18,7 @@ import tempfile
 import tomllib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from azvedi.contract import schema, study, units
 from azvedi.review import changes, records
@@ -45,11 +45,46 @@ def order(name: str, current: str) -> tuple[bool, int, str]:
 
 def unit_of(record: Path, contract: study.Contract) -> str:
     """Return the unit a run record names; empty for a record that cannot be read, which counts for no unit."""
+    return _head(record, contract)[0]
+
+
+def _head(record: Path, contract: study.Contract) -> tuple[str, str]:
+    """The unit and the mode a run record names; both empty for a record that cannot be read.
+
+    The mode is empty for a worker-level reviewer too: its run gives no stamp and starts no rounds anew.
+    """
     try:
-        name = tomllib.loads(record.read_text(encoding="utf-8")).get("unit")
+        raw = tomllib.loads(record.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return ""
-    return units.resolve(name, contract.aliases) if isinstance(name, str) else ""
+        return "", ""
+    name = raw.get("unit")
+    reviewer = raw.get("reviewer")
+    is_worker = isinstance(reviewer, dict) and reviewer.get("level") == "worker"
+    mode = "" if is_worker else str(raw.get("mode", ""))
+    return (units.resolve(name, contract.aliases) if isinstance(name, str) else ""), mode
+
+
+class Rounds(NamedTuple):
+    """The runs of a unit that count as rounds, against all of its runs since the stamp."""
+
+    number: int  # from the last full run on, that one included; all of them when none is full
+    since_stamp: int
+    has_full: bool
+
+
+def rounds(unit_id: str, root: Path, contract: study.Contract, *, stamped: str, upto: str = "") -> Rounds:
+    """Count the unit's runs after the `stamped` one, and no later than `upto` when it is given (R49.1)."""
+    current = slug(unit_id)
+    found = []
+    for record in (root / contract.runs).glob(f"*/{records.RUN}"):
+        name, mode = _head(record, contract)
+        position = order(record.parent.name, current)
+        if name != unit_id or (stamped and position <= order(stamped, current)):
+            continue
+        if not upto or position <= order(upto, current):
+            found.append((position, mode))
+    full = [index for index, (_, mode) in enumerate(sorted(found)) if mode == "full"]
+    return Rounds(len(found) - (full[-1] if full else 0), len(found), bool(full))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -398,6 +433,8 @@ def _note(finding: records.ReviewFinding, disposition: records.Disposition | Non
         finding.text,
         disposition.decision if disposition else "",
         disposition.reason if disposition else "",
+        finding.quote,
+        finding.rule,
     )
 
 

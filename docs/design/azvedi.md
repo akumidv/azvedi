@@ -957,11 +957,14 @@ and accepted the disposition of the four external reviews of v1.
 | D-REVIEW-SEVERITY, D-REVIEW-LATE | major = misleads in what the article teaches; from the last round a late major finding on old text may be deferred | [0001 D10](../adr/0001-trust-loop.md#d10) |
 | D-PLAN-IN-TOML | the plan is `[plan]` of `README.toml`, `[review]` stays the tool's; replaces `brief.md` | [0001 D11](../adr/0001-trust-loop.md#d11) |
 | D-REVIEW-OUTCOME | an outcome that promises more than a right text gives is a major finding, not a blocking one | [0001 D12](../adr/0001-trust-loop.md#d12) |
+| D-CHANGE-MAJOR | a serious finding of a change review quotes the false statement; a full review starts the rounds anew; a minor finding that needs new text is deferred | [0001 D13](../adr/0001-trust-loop.md#d13) |
+| D-PLAN-OLD | an article without a plan gets one from an agent that has not read it, then is compared with it | [0001 D14](../adr/0001-trust-loop.md#d14) |
 | D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBACK | one table `[work]`: executors per kind of work, tried in order, the machine's file over the project's; access failures remembered; worker-level work may end at the session's own model, a review never does (not built yet) | [0006 D06](../adr/0006-token-economy.md#d06) |
 | D-RULES-COVERAGE | theses with probable sources from memory first, then checked and extended by the sources, the text last | [0005 D09](../adr/0005-packaging-attachment.md#d09) |
 | D-SRC-WATCH, D-SRC-DOWNLOAD | the agent sees the end of a site's check by the tab's title; an open file is saved without asking | [0002 D10](../adr/0002-evidence.md#d10) |
 | D-RULES-LAYERS, D-RULES-SELFCHECK, D-RULES-SEARCH, D-RULES-REST | rules split by reader; the method is not repeated in a project; where they differ the stricter rule wins; `[review].rules` for the reviewer | [0005 D09](../adr/0005-packaging-attachment.md#d09) |
 | D-RULES-SEVERITY | a project rule marked `[major]` makes its breach a major finding | [0005 D10](../adr/0005-packaging-attachment.md#d10) |
+| D-METHOD-CONTENT | the general rules of a good article are a page of the method, `content.md`, for the author and the reviewer | [0005 D11](../adr/0005-packaging-attachment.md#d11) |
 | D-SRC-WINDOW, D-SRC-LABEL, D-SRC-INDIRECT | unread sources: sought alone, then with the learner before writing; numbered and labelled; never the only support of a required claim | [0002 D08](../adr/0002-evidence.md#d08) |
 | D-LINK-WEB, D-LINK-LOCAL | an entry's title links the source's address; the link to a local copy is made by key where the article is shown (not built yet) | [0002 D09](../adr/0002-evidence.md#d09) |
 | D-REVIEW-MODES | `full`, `change`, `evidence`, `upgrade`, `editorial`, `pre-check`; tool-computed impact set; snapshots | [0001 D06](../adr/0001-trust-loop.md#d06) |

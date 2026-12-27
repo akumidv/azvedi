@@ -6,7 +6,8 @@ questions stay in the design, [azvedi.md](../design/azvedi.md) (§ Decisions tak
 - [0001 — Trust loop](0001-trust-loop.md): D01 D-DIGEST · D02 D-EDITORIAL · D03 D-METHOD-VERSION · D04 D-STAMP-GATE, D-CHANGE-BASE ·
   D05 D-REVIEW-RECORD · D06 D-REVIEW-MODES · D07 D-ENGINE-ADAPTER · D08 D-REVIEW-ROUNDS ·
   D09 D-REVIEW-RECORDS, D-ARTICLE-DATA · D10 D-REVIEW-SEVERITY, D-REVIEW-LATE ·
-  D11 D-PLAN-IN-TOML · D12 D-REVIEW-OUTCOME
+  D11 D-PLAN-IN-TOML · D12 D-REVIEW-OUTCOME · D13 D-CHANGE-MAJOR ·
+  D14 D-PLAN-OLD
 - [0002 — Evidence](0002-evidence.md): D01 D-OFFLINE · D02 D-CORROBORATE · D03 D-CARDS · D04 D-CLAIMS ·
   D05 D-FRESHNESS · D06 D-CLAIM-SOURCES · D07 D-CITE-FORM, D-CITE-OLD ·
   D08 D-SRC-WINDOW, D-SRC-LABEL, D-SRC-INDIRECT · D09 D-LINK-WEB, D-LINK-LOCAL ·
@@ -18,7 +19,7 @@ questions stay in the design, [azvedi.md](../design/azvedi.md) (§ Decisions tak
 - [0005 — Packaging and attachment](0005-packaging-attachment.md): D01 D-CORE-STDLIB · D02 D-EXTRAS · D03 D-MODES ·
   D04 D-RECORD · D05 D-METHOD-DELIVERY · D06 D-PROFILES · D07 D-RULES-LANG ·
   D08 D-SKILL-MODEL · D09 D-RULES-LAYERS, D-RULES-SELFCHECK, D-RULES-SEARCH, D-RULES-REST, D-RULES-COVERAGE ·
-  D10 D-RULES-SEVERITY
+  D10 D-RULES-SEVERITY · D11 D-METHOD-CONTENT
 - [0006 — Token economy](0006-token-economy.md): D01 levels of work · D02 tools before tokens, verifiable worker
   output · D03 escalation on signal, budgets · D04 pay once, cache-stable packs, short outputs (owner directive) ·
   D05 D-DELEGATE-HOOK · D06 D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBACK

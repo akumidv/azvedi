@@ -38,7 +38,9 @@
           "severity": { "enum": ["major", "minor"] },
           "blocking": { "type": "boolean", "description": "It affects the outcome or a claim the outcome requires." },
           "place": { "type": "string" },
-          "text": { "type": "string", "minLength": 1 }
+          "text": { "type": "string", "minLength": 1 },
+          "quote": { "type": "string", "description": "The misleading statement, word for word; a change run asks it of a major or blocking finding." },
+          "rule": { "type": "string", "description": "The project rule the finding comes from: the file and its number or heading." }
         }
       }
     },

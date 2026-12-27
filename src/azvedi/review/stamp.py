@@ -57,7 +57,7 @@ def stamp(run_id: str, root: Path, contract: study.Contract, today: str) -> unit
         digest=current,
         basis=rests_on,
         covered=tuple(path for path, _ in files),
-        rounds=previous.rounds if is_repeated else max(1, driver.earlier_rounds(unit, root, contract)),
+        rounds=previous.rounds if is_repeated else max(1, driver.earlier_rounds(unit, root, contract).number),
         method=run.method,
         checklist=run.checklist,
         independence=gate.independence(built),

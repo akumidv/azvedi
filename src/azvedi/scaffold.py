@@ -23,14 +23,31 @@ def create(root: Path, contract: study.Contract, path: str, title: str) -> list[
     if existing:
         raise ValueError(f"{path} already has {', '.join(existing)}")
     values = _values(contract, title)
-    templates = resources.files("azvedi") / "templates" / "unit"
     folder.mkdir(parents=True, exist_ok=True)
     for name in FILES:
-        text = (templates / name).read_text(encoding="utf-8")
-        if "sources" not in contract.markers:
-            text = _SOURCES.sub("\n", text)
-        (folder / name).write_text(string.Template(text).substitute(values), encoding="utf-8")
+        (folder / name).write_text(_filled(contract, name, values), encoding="utf-8")
     return [folder / name for name in FILES]
+
+
+def plan_beside(root: Path, contract: study.Contract, path: str) -> Path:
+    """Write the data file with the empty plan beside the unit's article and return it; change nothing else (R48)."""
+    unit_id = units.unit_id(path)
+    found = units.discover(root, contract)
+    unit = next((unit for unit in found if unit.id == unit_id and unit.kind == "unit"), None)
+    if unit is None:
+        raise ValueError(f"no article of a unit at {path!r}: `new --plan` adds a plan beside one that stands")
+    if unit.data.exists():
+        raise ValueError(f"{path} already has {unit.data.name}")
+    unit.data.write_text(_filled(contract, "README.toml", _values(contract, "")), encoding="utf-8")
+    return unit.data
+
+
+def _filled(contract: study.Contract, name: str, values: dict[str, str]) -> str:
+    """One template of a unit with the contract's values in it."""
+    text = (resources.files("azvedi") / "templates" / "unit" / name).read_text(encoding="utf-8")
+    if "sources" not in contract.markers:
+        text = _SOURCES.sub("\n", text)
+    return string.Template(text).substitute(values)
 
 
 def _values(contract: study.Contract, title: str) -> dict[str, str]:

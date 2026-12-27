@@ -3,6 +3,8 @@
 For the agent or person who writes a unit. The consuming project's own rules apply on top of this text: its section
 order, style and extra blocks stay. Write in the language declared in `study.toml`.
 
+Read [content.md](content.md) too: what the text must give its reader, and what counts as a source.
+
 The main session does not write the unit itself: [delegate.md](delegate.md) says who does what.
 
 ## Steps
@@ -71,6 +73,23 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
    compares the numbers. Fix every `ERROR`; read every `note`.
 6. **Leave the status as draft.** Only a review followed by the stamp tool changes it.
 7. **After a review**, follow [revise.md](revise.md): who decides on a finding, and when to stop.
+
+## An article that has no plan yet
+
+An older article is planned as if it were not written, and then compared with the plan. A plan read off the article repeats
+its gaps.
+
+1. `azvedi new <unit path> --plan` puts `README.toml` with an empty `[plan]` beside the article and leaves the article as it is.
+2. **An agent that has not read the article fills the plan,** by steps 2 and 3 above. Its brief gives the topic, who the article is
+   for, the neighbouring units and the sources to look in, and forbids opening the article, its code and its reviews.
+   `author_family` is the vendor of the model that wrote the article, not of the one that plans it.
+3. **Another agent compares the two** and returns a table: each thesis and claim with its place in the article, "missing" or
+   "says something else"; and each statement of the article that the outcome rests on and the plan lacks.
+4. **The main session decides on every row:** add it to the article, leave it out with the reason (it goes into the thesis), add it
+   to the plan, or correct the plan. The outcome may be narrowed, never widened to hold whatever the article says.
+5. The author makes the changes, puts the claim markers and numbers the sources. `azvedi check` names every claim that still has no
+   marker and every part the article lacks.
+6. A full review follows. Do this when an article is reworked or needs a stamp, not for all old articles at once.
 
 When only the project's owner can decide something, ask as [questions.md](questions.md) says.
 

@@ -200,3 +200,18 @@ Decision-ID: DEC-0005/D10 · Code: D-RULES-SEVERITY
 - **Consequences:** the project answers for the number of marks: each one can hold a stamp back.
 - **Reconsider if:** reviews stop ending because of marked rules.
 - **Links:** spec [R45](../specs/azvedi.spec.md); [method/review.md](../../src/azvedi/method/review.md).
+
+<a id="d11"></a>
+### D11 — What a good article holds is a page of the method
+
+Decision-ID: DEC-0005/D11 · Code: D-METHOD-CONTENT, D-CONTENT-TEXT
+
+- **Scope:** the general rules of content that only the reference's `AGENTS.md` held. Carries out a consequence of [D09](#d09).
+- **Premises:** rules such as a worked number before the formula, the authority of a source or alternatives to a single source hold in any
+  project. In the reference they stood twice, for the author and in the extract for the reviewer.
+- **Choice:** (a) `method/content.md`, read by the author and given to the reviewer after the review method; a breach is `minor` unless a reader errs. A
+  project keeps what is its own: its reader, rights, confidentiality, the format of terms, its themes.
+- **Alternatives rejected:** the page for the author only — a breach would pass the review unseen.
+- **Consequences:** the prompt grows by about 4 KB. A general rule is now changed in azvedi, not in the project.
+- **Reconsider if:** reviews fill with minor findings from this page.
+- **Links:** spec [R50](../specs/azvedi.spec.md); [method/content.md](../../src/azvedi/method/content.md).

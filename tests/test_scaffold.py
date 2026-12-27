@@ -1,5 +1,7 @@
 import tomllib
 
+import pytest
+
 from azvedi import cli
 from azvedi.checks import run
 from azvedi.contract import schema, study
@@ -21,6 +23,52 @@ def test_new_never_overwrites(consumer, capsys):
     assert cli.main(["new", path, "--title", "x", "--root", str(consumer)]) == 2
     assert (consumer / path / "README.md").read_bytes() == before
     assert not (consumer / path / "README.toml").exists()
+
+
+OLD = "tea/questions/01_brewing/01_time"
+
+
+def files_of(root):
+    return {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
+
+
+def test_a_plan_beside_an_article(consumer, capsys):
+    """R48.1: the data file appears, nothing else changes, and no title is asked for."""
+    before = files_of(consumer)
+    assert cli.main(["new", OLD, "--plan", "--root", str(consumer)]) == 0
+    printed = capsys.readouterr().out
+    assert f"created {OLD}/README.toml\n" in printed
+    assert "has not read the article" in printed and "author.md" in printed
+    after = files_of(consumer)
+    assert {path for path in after if after[path] != before.get(path)} == {consumer / OLD / "README.toml"}
+    assert set(before) <= set(after)
+    text = (consumer / OLD / "README.toml").read_text(encoding="utf-8")
+    assert tomllib.loads(text)["plan"]["outcome"] == "" and "$" not in text
+
+
+@pytest.mark.parametrize(
+    ("path", "title", "reason"),
+    [
+        (UNIT, [], "no article of a unit"),
+        (OLD, ["--title", "x"], "--title is refused with --plan"),
+        (OLD, ["--title", ""], "--title is refused with --plan"),
+        ("tea/questions/01_brewing/01_time", [], "already has README.toml"),
+    ],
+)
+def test_a_plan_is_refused(consumer, capsys, path, title, reason):
+    """R48.2: no article, a data file already there, or a title: nothing is written and the reason is named."""
+    if reason.startswith("already"):
+        (consumer / path / "README.toml").write_text("schema = 1\n", encoding="utf-8")
+    before = files_of(consumer)
+    assert cli.main(["new", path, "--plan", *title, "--root", str(consumer)]) != 0
+    assert reason in capsys.readouterr().err
+    assert files_of(consumer) == before
+
+
+def test_new_needs_a_title_without_a_plan(consumer, capsys):
+    assert cli.main(["new", UNIT, "--root", str(consumer)]) == 2
+    assert "--title is required" in capsys.readouterr().err
+    assert not (consumer / UNIT).exists()
 
 
 def test_new_outside_the_layout_is_reported(consumer, capsys):

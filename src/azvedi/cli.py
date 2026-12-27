@@ -110,7 +110,8 @@ def _parser() -> argparse.ArgumentParser:
     restamping.set_defaults(run=_restamp)
     new = commands.add_parser("new", help="create a unit from the template")
     new.add_argument("unit", help="path of the unit folder from the project root")
-    new.add_argument("--title", required=True, help="heading of the article")
+    new.add_argument("--title", help="heading of the article; needed unless --plan")
+    new.add_argument("--plan", action="store_true", help="add only the data file with an empty plan beside an article")
     new.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
     new.set_defaults(run=_new)
     text = "create study.toml if it is absent, then do what `sync` does"
@@ -161,8 +162,10 @@ def _review(root: Path, contract: study.Contract, args: argparse.Namespace) -> i
     order = driver.order(contract, author_family, args.engine)
     if args.engine and order.engines[0].level == "worker":
         print(f"engine {order.engines[0].name} is worker-level: its report is kept and gives no stamp", flush=True)
-    if rounds := driver.earlier_rounds(material.unit, root, contract):
-        print(driver.round_note(rounds, contract.max_rounds), flush=True)
+    if args.mode == "change":  # a full review is round 0 (R49.1)
+        counted = driver.earlier_rounds(material.unit, root, contract)
+        if counted.number:
+            print(driver.round_note(counted, contract.max_rounds), flush=True)
     folder, engine, work = driver.review_chain(
         material, order, lambda text: print(text, flush=True), plan, named=bool(args.engine)
     )
@@ -268,6 +271,16 @@ def _init(root: Path, args: argparse.Namespace) -> int:
 def _new(root: Path, contract: study.Contract, args: argparse.Namespace) -> int:
     from azvedi import scaffold
 
+    if args.plan:
+        if args.title is not None:
+            raise ValueError("--title is refused with --plan: the article already stands and keeps its heading")
+        created = scaffold.plan_beside(root, contract, args.unit)
+        print(f"created {created.relative_to(root).as_posix()}")
+        author = paths.method_folder() / "author.md"
+        print(f"the plan is filled by an agent that has not read the article, see {author}")
+        return 0
+    if args.title is None:
+        raise ValueError("--title is required: it is the heading of the new article (or use --plan beside an old one)")
     for created in scaffold.create(root, contract, args.unit, args.title):
         print(f"created {created.relative_to(root).as_posix()}")
     if units.unit_id(args.unit) not in {unit.id for unit in units.discover(root, contract) if unit.kind == "unit"}:
