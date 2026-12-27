@@ -19,7 +19,7 @@ questions stay in the design, [azvedi.md](../design/azvedi.md) (§ Decisions tak
 - [0005 — Packaging and attachment](0005-packaging-attachment.md): D01 D-CORE-STDLIB · D02 D-EXTRAS · D03 D-MODES ·
   D04 D-RECORD · D05 D-METHOD-DELIVERY · D06 D-PROFILES · D07 D-RULES-LANG ·
   D08 D-SKILL-MODEL · D09 D-RULES-LAYERS, D-RULES-SELFCHECK, D-RULES-SEARCH, D-RULES-REST, D-RULES-COVERAGE ·
-  D10 D-RULES-SEVERITY · D11 D-METHOD-CONTENT
+  D10 D-RULES-SEVERITY · D11 D-METHOD-CONTENT · D12 D-AGENTS-BLOCK (replaces D05)
 - [0006 — Token economy](0006-token-economy.md): D01 levels of work · D02 tools before tokens, verifiable worker
   output · D03 escalation on signal, budgets · D04 pay once, cache-stable packs, short outputs (owner directive) ·
   D05 D-DELEGATE-HOOK · D06 D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBACK

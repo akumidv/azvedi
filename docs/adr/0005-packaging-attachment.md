@@ -78,7 +78,7 @@ Decision-ID: DEC-0005/D04 · Code: D-RECORD
 <a id="d05"></a>
 ### D05 — Method materialised into `_azvedi/method/` behind a managed block
 
-Decision-ID: DEC-0005/D05 · Code: D-METHOD-DELIVERY
+Decision-ID: DEC-0005/D05 · Code: D-METHOD-DELIVERY · Replaced by [D12](#d12)
 
 - **Scope:** how the English method texts reach the consumer's `AGENTS.md`, and whether the generated copy is
   committed.
@@ -215,3 +215,41 @@ Decision-ID: DEC-0005/D11 · Code: D-METHOD-CONTENT, D-CONTENT-TEXT
 - **Consequences:** the prompt grows by about 4 KB. A general rule is now changed in azvedi, not in the project.
 - **Reconsider if:** reviews fill with minor findings from this page.
 - **Links:** spec [R50](../specs/azvedi.spec.md); [method/content.md](../../src/azvedi/method/content.md).
+
+<a id="d12"></a>
+### D12 — `AGENTS.md` gets a short managed block that says what to open; the method stays in the package
+
+Decision-ID: DEC-0005/D12 · Code: D-AGENTS-BLOCK (owner: the delivery follows akmon's model) · Replaces [D05](#d05)
+
+- **Scope:** how the rules split by reader ([D09](#d09)) reach a consuming project. The reference was split by hand; `init` and `sync` do not touch
+  `AGENTS.md`.
+- **Premises:** D05 imports the whole method into every session, which is what the split removed. akmon copies into a project only what has to be loaded at every
+  start and finds the rest through `akmon path`; nothing of azvedi has to be loaded at every start but the table of what to open.
+- **Choice:** (a) akmon's verbs and record with less copied:
+  - `init` writes `study.toml` when absent, creates `AGENTS.md` with the block or appends the block to an existing one, and writes the record. For the provider
+    `claude` it writes a `CLAUDE.md` of one import line when there is none; an existing one is left alone.
+  - `sync` keeps the block between `<!-- azvedi:begin -->` and `<!-- azvedi:end -->` equal to what the package and `study.toml` give: the
+    command that prints the method's folder, and a table "work → what to open". Text outside the marks is never changed. No method text is copied.
+  - `verify` writes nothing and reports a missing or changed block, a rule file that does not exist, and an agent entry file (`CLAUDE.md`) that does not
+    lead to `AGENTS.md`.
+  - `update` moves to another release, then runs `init`, `sync --check` and `verify`; it never commits.
+  - The project names its own files per kind of work in `study.toml`, and `sync` puts them into the row:
+
+    ```toml
+    [attach.rules]
+    every = ["_rules/README.md"]         # any work
+    author = ["_rules/authoring.md"]     # beside content.md, author.md
+    sources = ["_rules/sources.md"]      # finding and checking a source
+    session = ["_rules/session.md"]      # directing agents, accepting; beside delegate.md, revise.md, questions.md
+    ```
+
+    The reviewer's files stay in `[review].rules`: the driver hands them over, the table does not list them.
+- **Against akmon:** there `init` writes the block once, it is the project's own text afterwards, and `sync` rewrites only a marked region of imports in it. azvedi's block is
+  such a region as a whole: it holds nothing of the project but the file names from `study.toml`. Its lines name files to open instead of importing them.
+- **Alternatives rejected:** (b) D05 — the cost at every start, and not every harness follows an import; (c) skills only — an agent that starts no skill
+  never learns of the rules.
+- **Consequences:** an update of the package changes the method without a `sync`; the table changes with `sync`. An agent must open the files
+  itself and needs to read the package's folder. An old `AGENTS.md` that repeats the method is not split by the tool: the owner decides on each difference (D09).
+  The record of [D04](#d04) lists the block and the stubs, not copies of the method.
+- **Reconsider if:** agents work without opening the files of their row, or a harness cannot read outside the project.
+- **Links:** design §14; spec [R19](../specs/azvedi.spec.md).

@@ -620,10 +620,10 @@ One console program `azvedi`; extras add `reader` and `charts`. What each verb m
 
 | Verb | Writes |
 |---|---|
-| `init` | `study.toml` only if absent, the record, materialised files |
-| `sync` | materialised files, the managed import block, harness wrappers, the record |
+| `init` | `study.toml` and `CLAUDE.md` only if absent, the block in `AGENTS.md`, harness wrappers, the record |
+| `sync` | the block in `AGENTS.md`, harness wrappers, the record |
 | `sync --check`, `verify`, `check`, `graph` | nothing |
-| `update [--ref]` | the record and materialised files; never `study.toml`; prints pending contract migrations |
+| `update [--ref]` | what `init` writes; never `study.toml`; prints pending contract migrations |
 | `migrate [--apply]` | nothing; `--apply` writes the migrated `study.toml` |
 | `status [--independence]` | nothing; `--update-tables` rewrites only generated blocks |
 | `review` | a run directory (§7) |
@@ -636,10 +636,10 @@ One console program `azvedi`; extras add `reader` and `charts`. What each verb m
 | `plan` | plan outputs |
 | `metrics` | the measurements folder |
 
-Mount modes `package` (a version tag) and `path` (migration); `vendored` on demand. `sync` materialises English method
-texts into `_azvedi/method/` (not committed), a managed import block in the consumer's `AGENTS.md`, and harness
-wrappers generated per harness from templates (one generator per supported harness — neutrality means no tool
-*requires* a harness, not that none is known). On a fresh checkout CI runs `azvedi sync && azvedi sync --check`.
+Mount modes `package` (a version tag) and `path` (migration); `vendored` on demand. `sync` keeps a short block
+in the consumer's `AGENTS.md`, a table "work → what to open" (ADR 0005 D12), and harness wrappers generated per harness from templates (one generator per
+supported harness — neutrality means no tool *requires* a harness, not that none is known). The method is not copied: agents open it in the folder
+`azvedi path method` prints. On a fresh checkout CI runs `azvedi sync && azvedi sync --check`.
 A skill has one source, `skills/<name>/SKILL.md` in the root of this
 repository, and a stub per provider in the consumer (ADR 0005 D08). Skills shipped: `scope` (theme outline and unit skeleton, §17), `author`, `verify`, `review`, `plan`, `capture`
 (draft capture into a holding pen — a folder the contract declares outside unit discovery, so a captured draft is
@@ -994,7 +994,7 @@ and accepted the disposition of the four external reviews of v1.
 | D-EXTRAS | charts and reader are extras | [0005 D02](../adr/0005-packaging-attachment.md#d02) |
 | D-MODES | `package` + `path` + `vendored`; `submodule`/`subtree` when a consumer needs them | [0005 D03](../adr/0005-packaging-attachment.md#d03) |
 | D-RECORD | a separate tool-written `.azvedi.toml` | [0005 D04](../adr/0005-packaging-attachment.md#d04) |
-| D-METHOD-DELIVERY | materialise into `_azvedi/method/` + a managed import block; the copy is not committed, `sync --check` in CI | [0005 D05](../adr/0005-packaging-attachment.md#d05) |
+| D-AGENTS-BLOCK | `sync` keeps a short block in `AGENTS.md` that says what to open for which work; the method is not copied; replaces D-METHOD-DELIVERY | [0005 D12](../adr/0005-packaging-attachment.md#d12) |
 | D-PROFILES | one learner profile in v1 (`unsystematic`) | [0005 D06](../adr/0005-packaging-attachment.md#d06) |
 | D-RULES-LANG | a consumer runs in its user's language (new rule files, reports, material); only azvedi's own artifacts are English; existing rule files are not mass-translated | [0005 D07](../adr/0005-packaging-attachment.md#d07) |
 | (owner directive) | token economy: levels of work, tools before tokens, verifiable worker output, escalation on signal | [0006 D01–D04](../adr/0006-token-economy.md) |

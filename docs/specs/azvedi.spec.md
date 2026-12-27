@@ -712,17 +712,17 @@ and stamps nothing.
 
 ## Attachment
 
-### R19 — Attach, sync and verify without touching hand-written text · ADDED (azvedi §14) · A17.10
+### R19 — Attach, sync and verify without touching hand-written text · CHANGED (D-AGENTS-BLOCK, ADR 0005 D12) · A17.10
 
-`init`, `sync`, `verify` and `update` SHALL materialise method texts and generated wrappers, keep a hashed record in
+`init`, `sync` and `update` SHALL keep the block of `AGENTS.md` and the generated wrappers, copy no method text, keep a hashed record in
 `.azvedi.toml`, preserve all text outside the managed block, report drift with `sync --check`, and never commit; every
 verb SHALL write only the outputs design §14 declares for it — `verify`, `sync --check`, `check` and `graph` nothing,
 and `update` never `study.toml`, printing pending contract migrations instead.
 
 - **R19.1 — Managed block only.** GIVEN an `AGENTS.md` with hand-written text · WHEN `sync` runs · THEN only the managed
   block changes. Test: `unit tests/attach/test_sync.py::test_hand_text_preserved`.
-- **R19.2 — Drift.** GIVEN a materialised method file edited by hand · WHEN `sync --check` runs · THEN it fails naming
-  the file. Test: `unit tests/attach/test_sync.py::test_drift_reported`.
+- **R19.2 — Drift.** GIVEN a block edited by hand, or `[attach.rules]` changed after the last `sync` · WHEN `sync --check` runs · THEN it fails naming
+  `AGENTS.md`. Test: `unit tests/attach/test_sync.py::test_drift_reported`.
 - **R19.3 — Clean install.** GIVEN a synthetic consumer and a built wheel · WHEN `init` then `verify` run · THEN verify
   passes. Test: `conf tests/consumer/test_synthetic_consumer.py::test_clean_install`.
 - **R19.4 — Generated wrappers marked.** GIVEN two harnesses configured · WHEN `sync` runs · THEN each wrapper carries a
@@ -731,15 +731,19 @@ and `update` never `study.toml`, printing pending contract migrations instead.
 - **R19.5 — Update leaves the contract.** GIVEN a contract at schema N-1 and a package with a migration to N · WHEN
   `update` runs · THEN `study.toml` is byte-identical and the pending migration is printed. Test:
   `unit tests/attach/test_update.py::test_update_never_writes_contract`.
-- **R19.6 — Checks write nothing.** GIVEN a synced consumer, one materialised file edited · WHEN `verify` and
+- **R19.6 — Checks write nothing.** GIVEN a synced consumer, its block edited · WHEN `verify` and
   `sync --check` run · THEN both report the drift and no file changes. Test:
   `unit tests/attach/test_sync.py::test_check_verbs_write_nothing`.
-- **R19.7 — Clean checkout.** GIVEN a clean checkout of a synthetic consumer without the materialised method · WHEN
+- **R19.7 — Clean checkout.** GIVEN a clean checkout of a synthetic consumer · WHEN
   `azvedi sync && azvedi sync --check` runs · THEN both succeed. Test:
   `conf tests/consumer/test_synthetic_consumer.py::test_clean_checkout_sync_sequence`.
 - **R19.8 — Writes per verb.** GIVEN a synthetic consumer · WHEN each verb runs · THEN the changed paths are a subset of
   the outputs design §14 declares for that verb. Test:
   `conf tests/consumer/test_synthetic_consumer.py::test_verb_writes_declared_only`.
+- **R19.9 — The project's files in the row.** GIVEN `[attach.rules]` with files for `author` · WHEN `sync` runs · THEN the author's row of the block names the method's pages and those files;
+  a file that does not exist is reported by `verify`. Test: `unit tests/attach/test_sync.py::test_block_names_the_files_of_the_project`.
+- **R19.10 — First attach.** GIVEN no `AGENTS.md`, or one without the block · WHEN `init` runs · THEN the file is created with the block, or the block is appended and every other byte kept; an existing
+  `CLAUDE.md` is left alone, and `verify` reports one that does not lead to `AGENTS.md`. Test: `unit tests/attach/test_sync.py::test_first_attach`.
 
 ## Measurements and the reference
 
