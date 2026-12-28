@@ -701,7 +701,8 @@ shared by several targets once, its practice line counting the track's units tha
 hard prerequisites in weeks (its summed declared effort at the weekly budget, unknown effort reported as such) against
 the weeks remaining and mark a target whose chain exceeds them infeasible whatever the rest of the budget, and when
 the selection does not fit SHALL return a prerequisite-closed partial plan by declared priority with uncovered
-outcomes and reasons; readiness SHALL count an outcome as demonstrated only from a completed attempt of the unit's
+outcomes and reasons, and SHALL give the time those covered leave to the units of the uncovered ones that hours or a
+chain left out, never at the cost of a covered unit or a revision; readiness SHALL count an outcome as demonstrated only from a completed attempt of the unit's
 self-check or of a task in its goal practice part whose digest is the unit's current digest or reaches it only
 through editorial restamps, and an attempt without a digest SHALL stay history only.
 
@@ -764,6 +765,20 @@ through editorial restamps, and an attempt without a digest SHALL stay history o
 - **R17.22 — Long lists.** GIVEN more than 20 uncovered targets · WHEN printed as text · THEN 20 are listed with a count of the rest, and `--json` holds all. Test:
   `unit tests/plan/test_by_date.py::test_long_lists_are_cut_in_text_only`.
 - **R17.23 — Read only.** GIVEN a project with a state file · WHEN `plan by-date` runs · THEN no file changes. Test: `unit tests/plan/test_by_date.py::test_nothing_written`.
+- **R17.24 — Time left.** GIVEN uncovered targets of reason `insufficient-hours` or `chain-too-long` and time the covered ones leave · WHEN planned · THEN their
+  unstudied units are laid out after all covered units, target by target in the track's order and each in the study order, a prerequisite before what needs it;
+  such a target stays uncovered, nothing is added when every target is covered, and a unit needed only for missing material is never begun. Test:
+  `unit tests/plan/test_by_date.py::test_time_left_is_filled`, `unit tests/plan/test_by_date.py::test_only_missing_material_has_its_own_heading`.
+- **R17.25 — What an added unit may cost.** GIVEN time left · WHEN a unit is tried · THEN it is taken only when its prerequisites are studied or taken, it is begun
+  before the deadline and every revision due before the deadline is still paid; the study of covered units keeps its weeks. The first added unit that is not
+  finished by the deadline runs over it and is the last one added; a unit refused is not tried again, nor is one that needs it. Test:
+  `unit tests/plan/test_by_date.py::test_filling_keeps_the_weeks_of_covered_targets`, `unit tests/plan/test_by_date.py::test_added_unit_never_leaves_a_revision_unpaid`.
+- **R17.26 — Added units are marked.** GIVEN an added unit · WHEN printed · THEN its line carries a short mark that one line explains, and `--json` holds in
+  `added_for` the first uncovered target that needs it, empty for other units; "hours needed", the practice line and the longest chain do not change. Test:
+  `unit tests/plan/test_by_date.py::test_time_left_is_filled`.
+- **R17.27 — Only material is missing.** GIVEN every uncovered target is `missing-material` and every revision is paid · WHEN printed as text · THEN the heading says
+  that everything written fits and counts the targets without material; `fits` in `--json` stays false. Test:
+  `unit tests/plan/test_by_date.py::test_only_missing_material_has_its_own_heading`.
 
 ## Similarity and decisions
 

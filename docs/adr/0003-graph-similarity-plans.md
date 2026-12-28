@@ -221,3 +221,18 @@ Decision-ID: DEC-0003/D11 · Code: D-EFFORT
 - **Consequences:** long and short units count alike, so one week may be off while the whole is roughly right; the plan names how many units stand on a default.
 - **Reconsider if:** the learner's real times differ from the defaults by a wide margin.
 - **Links:** design §11; spec [R17](../specs/azvedi.spec.md).
+
+<a id="d12"></a>
+### D12 — Hours left over start the next target
+
+Decision-ID: DEC-0003/D12 · Code: D-BYDATE-REST
+
+- **Scope:** what a by-date plan does with weekly time that no covered target takes.
+- **Premises:** a target is covered only when all it needs fits before the deadline ([D11](#d11), spec R17.2). With a near deadline the next target often does not fit whole, and the
+  first trial left some four fifths of the weeks after the first empty.
+- **Choice:** (a) the time left goes to the units of the first uncovered target that has material, in the study order, then of the next one. They are marked as begun for a target the
+  deadline does not reach; the target stays uncovered.
+- **Alternatives rejected:** (b) leaving the time empty — the learner has to plan it by hand.
+- **Consequences:** some of what is studied reaches no target by the deadline. Covered targets and all revisions keep their place: the added units never push them out.
+- **Reconsider if:** learners take the added units for a promise.
+- **Links:** design §11; spec [R17](../specs/azvedi.spec.md).

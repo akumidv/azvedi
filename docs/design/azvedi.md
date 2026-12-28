@@ -603,7 +603,8 @@ Unacknowledged proposals are listed apart (§9).
   the longest chain of hard prerequisites in weeks — its summed declared effort at the weekly budget, units of unknown
   effort reported as such — and a target whose chain exceeds the weeks remaining is infeasible whatever the rest of
   the budget. If it cannot fit, return a prerequisite-closed partial plan by declared outcome priority,
-  with uncovered outcomes and reasons (missing material, insufficient hours, a chain that is too long); unknown effort is listed apart. Rebuild from current
+  with uncovered outcomes and reasons (missing material, insufficient hours, a chain that is too long); unknown effort is listed apart. Hours left over
+  begin the next target that does not fit (D-BYDATE-REST). Rebuild from current
   progress when the learner falls behind.
 - **author** — missing or unverified units blocking the selected outcomes, ranked by the outcomes they unblock;
   learner time and authoring effort stay separate.
@@ -818,6 +819,9 @@ belongs to the consumer.
 
 ## 17. Scope — theme outline and unit skeleton
 
+Built so far (D-COURSE-SCOPE): the skill `azvedi-course` with `method/course.md` and `briefs/course-list.md`; the plan of a course is a page of the project. The commands and
+`outline.toml` below are not built.
+
 Coverage is decided before any text is written. What a theme includes and what a unit must say bound everything
 downstream: the author fills the skeleton, the reviewer checks against it, and the author plan counts its gaps. A
 topic nobody planned is invisible later, because no check fails on it. Scope is therefore a **separate strong-model
@@ -992,6 +996,7 @@ and accepted the disposition of the four external reviews of v1.
 | D-TRACK-FORM | targets and routes may name folders; no track means every unit | [0003 D09](../adr/0003-graph-similarity-plans.md#d09) |
 | D-LEARNER-STATE | azvedi reads the reader's progress file, named in the contract, and does not write it | [0003 D10](../adr/0003-graph-similarity-plans.md#d10) |
 | D-EFFORT | `[plan.effort]` gives the minutes of a study and of a revision for units that declare none | [0003 D11](../adr/0003-graph-similarity-plans.md#d11) |
+| D-BYDATE-REST | hours left over in a by-date plan go to the units of the next target that does not fit, marked as unfinished by the deadline | [0003 D12](../adr/0003-graph-similarity-plans.md#d12) |
 | D-GENERAL-PHRASES | before the first review an agent that did not write the text looks for a counterexample to every general phrase | [0001 D16](../adr/0001-trust-loop.md#d16) |
 | D-PHRASE-LEVEL | that check needs a strong model that is not the author; compared on the next article, dropped if it gains nothing | [0001 D17](../adr/0001-trust-loop.md#d17) |
 | D-FIX-WORDING | a brief for a fix names the fault and what shows it; the general part goes first, a condition needs a proof; thoughts are numbered, not places | [0001 D18](../adr/0001-trust-loop.md#d18) |
@@ -1044,6 +1049,7 @@ and accepted the disposition of the four external reviews of v1.
 | D-OUTLINE-DUAL | (a) two outline passes, one skeleton pass; merge by shared basis, then confirmed similarity | [0007 D04](../adr/0007-scope-and-review-independence.md#d04) |
 | D-GAP-CHECK | a unit's plan is checked for gaps by a second strong pass before the text is written; a gap counts only when the outcome needs it | [0007 D07](../adr/0007-scope-and-review-independence.md#d07) |
 | D-SECTION-REVIEW | how a section is cut into units is looked at when they are planned and when they are written; the owner decides; `check` notes an article over `[check].max_words` | [0007 D08](../adr/0007-scope-and-review-independence.md#d08) |
+| D-COURSE-SCOPE | a new course is planned by the skill `azvedi-course` and `course.md` first; the outline tools of §17 follow after a trial | [0007 D09](../adr/0007-scope-and-review-independence.md#d09) |
 | D-UNIT-PATHS | unit ids are NFC paths in any script; ASCII only for grammar keys and enums | [0008 D01](../adr/0008-identity-and-language.md#d01) |
 
 D-REPO-LICENCE is settled (public, Apache-2.0).

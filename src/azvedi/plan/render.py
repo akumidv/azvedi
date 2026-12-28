@@ -205,19 +205,12 @@ def by_date_text(plan: by_date.Plan, titles: Mapping[str, str], said: Mapping[st
     """Return the by-date plan as lines: the result, the weeks, then what is left out and what is uncertain."""
     budget = plan.budget
     lines = [f"{_heading('by_date', plan.track, said)}, {budget.date}"]
-    result = said["by_date_fits" if plan.fits else "by_date_short"]
-    lines.append(
-        result.format(
-            deadline=budget.deadline,
-            covered=len(plan.covered),
-            targets=len(plan.targets),
-            needed=_hours(plan.needed_study + plan.needed_revision),
-            available=_hours(plan.available),
-        )
-    )
+    lines.append(_result_line(plan, said))
     if not plan.with_state:
         lines.append(said["no_state"])
     lines += ["", *_week_lines(plan.weeks, titles, said)]
+    if any(item.added_for for week in plan.weeks for item in week.items):
+        lines.append(said["ahead_note"])
     if plan.unpaid_revisions:
         lines.append(said["unpaid"].format(count=plan.unpaid_revisions))
     if plan.uncovered:
@@ -250,6 +243,25 @@ def by_date_text(plan: by_date.Plan, titles: Mapping[str, str], said: Mapping[st
     lines.append(said["assumption"])
     lines.append(said["practice"].format(count=len(plan.practice)))
     return "\n".join(lines + _unknown_id_lines(plan.unknown_ids, said))
+
+
+def _result_line(plan: by_date.Plan, said: Mapping[str, str]) -> str:
+    """Say whether the plan fits; a plan short of written material only is not short of hours."""
+    missing = sum(row.reason == by_date.MATERIAL for row in plan.uncovered)
+    if plan.fits:
+        key = "by_date_fits"
+    elif missing == len(plan.uncovered) and not plan.unpaid_revisions:
+        key = "by_date_unwritten"
+    else:
+        key = "by_date_short"
+    return said[key].format(
+        deadline=plan.budget.deadline,
+        covered=len(plan.covered),
+        targets=len(plan.targets),
+        missing=missing,
+        needed=_hours(plan.needed_study + plan.needed_revision),
+        available=_hours(plan.available),
+    )
 
 
 def by_date_json(plan: by_date.Plan, titles: Mapping[str, str]) -> str:
@@ -328,7 +340,8 @@ def _item_line(item: by_date.Item, titles: Mapping[str, str], said: Mapping[str,
     title = titles.get(item.unit, "")
     name = item.unit + (f" \N{EM DASH} {title}" if title else "")
     time = said["minutes_unknown"] if item.minutes is None else said["minutes"].format(minutes=item.minutes)
-    return f"{name}: {time}" + (f", {said['continued']}" if item.continued else "")
+    marks = [said[mark] for mark, held in (("continued", item.continued), ("ahead", item.added_for)) if held]
+    return ", ".join((f"{name}: {time}", *marks))
 
 
 def _first(names: Sequence[str], said: Mapping[str, str]) -> str:

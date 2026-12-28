@@ -166,7 +166,7 @@ def test_chain_exceeds_deadline_infeasible(course: Course, capsys) -> None:
     assert document["uncovered"] == [
         {"target": "units/f", "reason": "chain-too-long", "path": [f"units/{name}" for name in "abcdef"]}
     ]
-    assert (document["covered"], scheduled(document)) == (["units/g"], ["g"])
+    assert (document["covered"], scheduled(document)) == (["units/g"], ["g", "a", "b", "c"])
     assert "units/f: its chain is longer than the time left (units/a -> " in run(course, capsys, *outcomes("f", "g"))[1]
 
 
@@ -176,10 +176,10 @@ def test_revisions_take_time_before_new_units(course: Course, capsys) -> None:
         course.unit(name, [])
     progress(course, a=("ready", "2030-05-12"), b=("review", "2030-05-14"))
     document = planned(course, capsys, weeks=1)
-    assert units(document) == [[]]
+    assert units(document) == [[("c", 30)]]
     assert document["covered"] == ["units/a", "units/b"]
     assert [row["reason"] for row in document["uncovered"]] == ["insufficient-hours"]
-    assert document["weeks"][0]["used_minutes"] == 30
+    assert document["weeks"][0]["used_minutes"] == 60
     assert document["weeks"][0]["revisions"] == 2
     document = planned(course, capsys, weeks=2)
     assert units(document) == [[("c", 30)], [("c", 30)]]
@@ -205,8 +205,8 @@ def test_overdue_revisions_come_first_and_carry_over(course: Course, capsys) -> 
     progress(course, a=("ready", "2030-01-01"), b=("ready", "2030-02-01"))
     document = planned(course, capsys, weeks=3)
     # Week 1 pays a and half of b, week 2 the rest of b and a again; week 3 has 20 minutes left, too few for c.
-    assert [(week["used_minutes"], week["revisions"]) for week in document["weeks"]] == [(60, 1), (60, 2), (40, 1)]
-    assert units(document) == [[], [], []]
+    assert [(week["used_minutes"], week["revisions"]) for week in document["weeks"]] == [(60, 1), (60, 2), (60, 1)]
+    assert units(document) == [[], [], [("c", 20)]]
     assert [row["target"] for row in document["uncovered"]] == ["units/c"]
     assert document["unpaid_revisions"] == 0
 
@@ -228,8 +228,8 @@ def test_a_unit_over_two_weeks_and_a_short_last_week(course: Course, capsys) -> 
     assert [week["available_minutes"] for week in document["weeks"]] == [60, 60, 25]
     assert (document["weeks"][-1]["start"], document["weeks"][-1]["end"]) == ("2030-05-24", "2030-05-26")
     assert document["covered"] == ["units/a"]
-    assert units(document) == [[("a", 60)], [("a", 20)], []]
-    assert [row["continued"] for week in document["weeks"] for row in week["units"]] == [False, True]
+    assert units(document) == [[("a", 60)], [("a", 20), ("b", 40)], [("b", 25)]]
+    assert [row["continued"] for week in document["weeks"] for row in week["units"]] == [False, True, False, True]
     assert "units/a \N{EM DASH} Title of a: 20 min, continued" in run(course, capsys, weeks=2, days=3)[1]
 
 
@@ -291,6 +291,89 @@ def test_both_languages_and_no_state(course: Course, capsys) -> None:
     assert "Укладывается к 2030-09-27: целей 1 из 1" in text
     assert "Файла прогресса нет" in text
     assert "Недели " in text
+
+
+def marks(document: dict) -> dict[str, str]:
+    """The target each scheduled unit was added for, by short names; empty for a unit of a covered target."""
+    return {
+        row["unit"].removeprefix("units/"): row["added_for"].removeprefix("units/")
+        for week in document["weeks"]
+        for row in week["units"]
+    }
+
+
+def test_time_left_is_filled(course: Course, capsys) -> None:
+    contract(course)
+    course.unit("a", [])
+    course.unit("f", [])
+    course.unit("b", ["f"])
+    course.unit("c", ["f"])
+    for name in "de":
+        course.unit(name, ["b"])
+    words = outcomes("a", "d", "c", "e")
+    document = planned(course, capsys, *words, weeks=3)
+    assert document["covered"] == ["units/a", "units/c"]
+    assert [row["target"] for row in document["uncovered"]] == ["units/d", "units/e"]
+    assert units(document) == [[("a", 60)], [("f", 60)], [("c", 60)]]
+    assert set(marks(document).values()) == {""}
+    document = planned(course, capsys, *words, weeks=5)
+    assert document["covered"] == ["units/a", "units/d", "units/c"]
+    assert [row["reason"] for row in document["uncovered"]] == ["insufficient-hours"]
+    assert scheduled(document) == ["a", "f", "b", "c", "d"]
+    document = planned(course, capsys, *outcomes("d", "e"), weeks=2)
+    assert (document["covered"], scheduled(document)) == ([], ["f", "b"])
+    assert marks(document) == {"f": "d", "b": "d"}
+    assert (document["needed_minutes"]["study"], document["units_on_default_time"]) == (240, 2)
+    text = run(course, capsys, *outcomes("d", "e"), weeks=2)[1]
+    assert "    units/f \N{EM DASH} Title of f: 60 min, ahead\n" in text
+    assert "ahead: taken in the time left, for a target the plan does not reach by the deadline." in text
+    course.contract("[plan]\n[plan.effort]\nstudy = 60\n", language="ru")
+    text = run(course, capsys, *outcomes("d", "e"), weeks=2)[1]
+    assert "60 мин, задел\n" in text
+    assert "задел — взято в свободное время" in text
+
+
+def test_filling_keeps_the_weeks_of_covered_targets(course: Course, capsys) -> None:
+    contract(course, study=90, revision=10)
+    for name, needs in (("a", []), ("b", []), ("c", ["b"]), ("d", ["c"]), ("e", [])):
+        course.unit(name, needs)
+    alone = planned(course, capsys, *outcomes("a", "e"), weeks=6)
+    filled = planned(course, capsys, *outcomes("a", "d", "e"), weeks=6)
+    assert filled["covered"] == ["units/a", "units/e"]
+    kept = [[(name, minutes) for name, minutes in week if name in ("a", "e")] for week in units(filled)]
+    assert kept == units(alone)
+    assert scheduled(filled) == ["a", "e", "b", "c"]
+    assert marks(filled) == {"a": "", "e": "", "b": "d", "c": "d"}
+    assert filled["unpaid_revisions"] == 0
+
+
+def test_added_unit_never_leaves_a_revision_unpaid(course: Course, capsys) -> None:
+    contract(course, revision=40)
+    course.unit("x", [])
+    course.unit("y", [], entries="effort_minutes = 20\n")
+    course.unit("z", ["y"])
+    course.unit("w", [])
+    document = planned(course, capsys, *outcomes("x", "y", "z", "w"), weeks=3)
+    # y would be finished in week 2 and its revision would not fit beside the one of x; z needs y.
+    assert document["covered"] == ["units/x"]
+    assert units(document) == [[("x", 60)], [("w", 20)], [("w", 20)]]
+    assert (document["unpaid_revisions"], [week["revisions"] for week in document["weeks"]]) == (0, [0, 1, 1])
+
+
+def test_only_missing_material_has_its_own_heading(course: Course, capsys) -> None:
+    contract(course)
+    course.unit("f", [])
+    course.unit("a", ["f", "gone"])
+    course.unit("b", [])
+    document = planned(course, capsys, *outcomes("a", "b"))
+    assert (document["fits"], scheduled(document), marks(document)) == (False, ["b"], {"b": ""})
+    text = run(course, capsys, *outcomes("a", "b"))[1]
+    heading = "Everything written fits by 2030-06-07: targets 1 of 2, without material yet: 1; hours needed: at least"
+    assert heading in text
+    assert "ahead" not in text
+    assert "Does not fit by" in run(course, capsys, *outcomes("a", "b"), weeks=1, hours="0.5")[1]
+    course.contract("[plan]\n[plan.effort]\nstudy = 60\n", language="ru")
+    assert "Всё написанное укладывается к 2030-06-07" in run(course, capsys, *outcomes("a", "b"))[1]
 
 
 def test_long_lists_are_cut_in_text_only(course: Course, capsys) -> None:

@@ -10,7 +10,7 @@ import collections
 import dataclasses
 import datetime
 import heapq
-from collections.abc import Mapping, Sequence, Set
+from collections.abc import Callable, Mapping, Sequence, Set
 
 from azvedi.contract import study
 from azvedi.graph import order
@@ -36,11 +36,15 @@ class Budget:
 
 @dataclasses.dataclass(frozen=True)
 class Item:
-    """The first study of one unit in one week; `minutes` is None when the effort is unknown."""
+    """The first study of one unit in one week; `minutes` is None when the effort is unknown.
+
+    `added_for` is set for a unit that takes time the covered targets leave: the first uncovered target that needs it.
+    """
 
     unit: str
     minutes: int | None
     continued: bool = False
+    added_for: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -110,12 +114,12 @@ class _Run:
     """One layout of a set of units over the weeks."""
 
     weeks: tuple[Week, ...]
-    finished: bool  # every unit given was studied to its end
+    waiting: frozenset[str]  # units given and not studied to their end
     unpaid: int  # revisions due before the deadline and not finished
 
     @property
     def fits(self) -> bool:
-        return self.finished and not self.unpaid
+        return not self.waiting and not self.unpaid
 
 
 class _Ledger:
@@ -202,7 +206,8 @@ def plan(
 
     `entries` is the learner's progress by unit: a unit in it is not studied again, it is only revised. `declared` holds
     the `effort_minutes` of the units that have one. Targets are taken in the order of the track, which is their
-    priority; one is covered when it, all it needs and the revisions still fit.
+    priority; one is covered when it, all it needs and the revisions still fit. The time left then goes to the units of
+    the targets that hours or a chain left uncovered.
     """
     spans = _spans(budget)
     available = sum(span.available for span in spans)
@@ -231,13 +236,16 @@ def plan(
             kept = set(trial)
         covered.append(target)
     chosen = [unit for unit in new if unit in kept]
-    final = _run(spans, chosen, efforts, revised, budget)
+    short = {row.target: selected.needed[row.target] for row in uncovered if row.reason != MATERIAL}
+    added = _fill(chosen, new, short, hard, lambda given: _run(spans, given, efforts, revised, budget))
+    scheduled = [*chosen, *added]
+    final = _run(spans, scheduled, efforts, revised, budget)
     full = _run(spans, new, efforts, revised, budget)
     revisions = sum(week.revisions for week in full.weeks) + full.unpaid
     return Plan(
         computed.track,
         budget,
-        final.weeks,
+        _marked(final.weeks, added),
         computed.targets,
         tuple(covered),
         tuple(uncovered),
@@ -245,9 +253,49 @@ def plan(
         sum(efforts[unit] or 0 for unit in new),
         revisions * (budget.revision_minutes or 0),
         final.unpaid,
-        tuple(unit for unit in chosen if efforts[unit] is None),
-        sum(unit not in declared and efforts[unit] is not None for unit in chosen),
+        tuple(unit for unit in scheduled if efforts[unit] is None),
+        sum(unit not in declared and efforts[unit] is not None for unit in scheduled),
         any(efforts[unit] is None for unit in new) or (budget.revision_minutes is None and revisions > 0),
+    )
+
+
+def _fill(
+    chosen: Sequence[str],
+    unstudied: Sequence[str],
+    short: Mapping[str, Set[str]],
+    hard: order.Adjacency,
+    lay: Callable[[Sequence[str]], _Run],
+) -> dict[str, str]:
+    """Return the units that take the time `chosen` leaves, each with its target, in the order they are laid out.
+
+    `short` holds what each uncovered target needs, in the order of the track; `unstudied` is in the study order. A unit
+    goes after all others, so it delays no study of them. It is taken when its prerequisites are, it is begun before
+    the deadline and every revision is still paid. The first one not finished by the deadline is the last one taken.
+    """
+    added: dict[str, str] = {}
+    placed, tried, new = set(chosen), set(chosen), set(unstudied)
+    for target, needed in short.items():
+        for unit in unstudied:
+            if unit not in needed or unit in tried or not hard.get(unit, set()) & new <= placed:
+                continue
+            tried.add(unit)
+            run = lay([*chosen, *added, unit])
+            if run.unpaid or not any(item.unit == unit for week in run.weeks for item in week.items):
+                continue
+            added[unit] = target
+            placed.add(unit)
+            if unit in run.waiting:
+                return added
+    return added
+
+
+def _marked(weeks: Sequence[Week], added: Mapping[str, str]) -> tuple[Week, ...]:
+    """Return the weeks with the target of each added unit at its items."""
+    return tuple(
+        dataclasses.replace(
+            week, items=tuple(dataclasses.replace(item, added_for=added.get(item.unit, "")) for item in week.items)
+        )
+        for week in weeks
     )
 
 
@@ -271,7 +319,7 @@ def _run(
 ) -> _Run:
     ledger = _Ledger(units, efforts, entries, budget)
     weeks = tuple(ledger.week(span) for span in spans)
-    return _Run(weeks, not ledger.waiting, ledger.unpaid())
+    return _Run(weeks, frozenset(ledger.waiting), ledger.unpaid())
 
 
 def _longest(units: Sequence[str], hard: order.Adjacency, efforts: Mapping[str, int | None]) -> Chain:
