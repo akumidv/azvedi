@@ -123,6 +123,7 @@ def _parser() -> argparse.ArgumentParser:
     new.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
     new.set_defaults(run=_new)
     _add_attach(commands)
+    _add_similar(commands)
     library.add_parser(commands)
     sources.add_parser(commands)
     return parser
@@ -151,6 +152,23 @@ def _add_attach(commands: argparse._SubParsersAction) -> None:
     updating.add_argument("--ref", help="tag, branch or commit to move to; default: the newest release tag")
     updating.add_argument("--repo", help="repository of azvedi (default: its public one)")
     updating.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
+
+
+def _add_similar(commands: argparse._SubParsersAction) -> None:
+    text = "propose units that are like a unit or a draft; a person decides, nothing changes"
+    likening = commands.add_parser("similar", help=text, description=text)
+    likening.add_argument("subject", metavar="unit", help="unit id, or the path of a draft")
+    likening.add_argument("--point", choices=("duplicate", "placement", "prerequisite"), default="duplicate")
+    likening.add_argument("--limit", type=int, default=10, help="most proposals to print (default: 10)")
+    likening.add_argument("--json", action="store_true", help="print one JSON document instead of lines")
+    likening.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
+    likening.set_defaults(run=_similar)
+
+
+def _similar(root: Path, contract: study.Contract, args: argparse.Namespace) -> int:
+    from azvedi.similarity import command
+
+    return command.run(root, contract, args)
 
 
 def _add_work(commands: argparse._SubParsersAction) -> None:

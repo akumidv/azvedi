@@ -17,3 +17,4 @@ Rules of a record (ADR 0007 D06):
 |---|---|
 | [review.md](review.md) | Which model, context and effort finds which errors of a unit |
 | [authoring.md](authoring.md) | What writing and fixing a unit costs, by stage and model |
+| [similarity.md](similarity.md) | How often a ranking by words finds the prerequisites an article names |

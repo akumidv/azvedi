@@ -709,6 +709,22 @@ and stamps nothing.
   · THEN the draft sits in the holding pen with a ranked `placement` proposal, and statuses, stamp records and the
   plan's steps are byte-identical to before. Test:
   `unit tests/similarity/test_capture.py::test_capture_proposes_placement_only`.
+- **R18.8 — Duplicate leaves the subject out.** GIVEN a unit id in any form other commands accept, or the path of its
+  article · WHEN `similar` is asked for `duplicate` · THEN other units are ranked, never that one, and no file of the
+  project changes. Test: `unit tests/similarity/test_command.py::test_duplicate_leaves_the_unit_out`.
+- **R18.9 — Same input, same output.** GIVEN units of equal score · WHEN they are ranked · THEN they stand by unit id,
+  whatever order they were read in, and scores are rounded. Test:
+  `unit tests/similarity/test_port.py::test_rank_orders_equal_scores_by_unit_and_leaves_the_subject_out`.
+- **R18.10 — The author chooses.** GIVEN a draft that is no unit · WHEN `placement` is asked · THEN sections are ranked,
+  each with the units that speak for it, and the tool says that a new unit or a part of one is the author's choice.
+  Test: `unit tests/similarity/test_command.py::test_placement_leaves_the_choice_to_the_author`.
+- **R18.11 — Declared prerequisites are not proposed.** GIVEN a unit whose `[plan]` declares a prerequisite · WHEN
+  `prerequisite` is asked · THEN that unit is not listed. Test:
+  `unit tests/similarity/test_command.py::test_prerequisite_leaves_out_the_declared`.
+- **R18.12 — Refusal.** GIVEN a subject that does not fit the point, holds no words or cannot be read · WHEN `similar`
+  runs · THEN it prints one message and exits 2. Test: `unit tests/similarity/test_command.py::test_refusals`.
+
+Built: R18.1, R18.8–R18.12. Not built: R18.2–R18.7 (adapter, plan, `capture` skill).
 
 ## Attachment
 
