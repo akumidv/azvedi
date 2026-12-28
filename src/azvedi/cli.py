@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import collections
 import datetime
+import os
 import shutil
 import sys
 import tomllib
@@ -88,6 +89,7 @@ def _parser() -> argparse.ArgumentParser:
                 action="store_true",
                 help="run each declared execution and compare the numbers it prints",
             )
+    _add_work(commands)
     reviewing = commands.add_parser("review", help="have a unit reviewed by an engine of another family")
     reviewing.add_argument("unit", help="unit id")
     reviewing.add_argument("--engine", default="", help="engine of study.toml; default: the first of another family")
@@ -130,6 +132,40 @@ def _parser() -> argparse.ArgumentParser:
     library.add_parser(commands)
     sources.add_parser(commands)
     return parser
+
+
+def _add_work(commands: argparse._SubParsersAction) -> None:
+    from azvedi import work
+
+    text = "say who does each kind of work, or do one kind with the first executor of [work] that can"
+    working = commands.add_parser("work", help=text, description=text)
+    working.add_argument("kind", nargs="?", choices=tuple(work.LEVEL_OF))
+    working.add_argument("brief", nargs="?", type=Path, help="text file that says what to do")
+    for flag, metavar, help_text in (
+        ("--file", "PATH", "project files the executor may read"),
+        ("--second", "PATH", "gap-check: files given only in the second step"),
+        ("--source", "KEY", "source-search: keys whose local copies are given"),
+    ):
+        working.add_argument(flag, action="extend", nargs="+", default=[], metavar=metavar, help=help_text)
+    working.add_argument("--out", type=Path, help="new file for the answer (default: print it)")
+    working.add_argument("--harness", default="", help="whose [own] table to name when the work stays own")
+    working.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
+    working.set_defaults(run=_work)
+
+
+def _work(root: Path, contract: study.Contract, args: argparse.Namespace) -> int:
+    from azvedi import work_command
+
+    if args.kind is None:
+        for line in work_command.listing(root, contract):
+            print(line)
+        return 0
+    if args.brief is None:
+        raise ValueError(f"work {args.kind} needs a BRIEF: a text file that says what to do")
+    options = work_command.Options(
+        args.brief, tuple(args.file), tuple(args.second), tuple(args.source), args.out, args.harness
+    )
+    return work_command.perform(work_command.Job(args.kind, root, contract, options, os.environ))
 
 
 def _status(root: Path, contract: study.Contract, args: argparse.Namespace) -> int:

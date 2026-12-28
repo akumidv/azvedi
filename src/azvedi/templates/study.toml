@@ -29,7 +29,27 @@ mode = "remind"            # off | remind | enforce: the hook holds the main ses
 #                                                       # next; any other failure stops the review
 # retry_minutes = 30                                    # how long an engine out of reach is not called again,
 #                                                       # unless it named a time; the machine's work.toml replaces
-#                                                       # what it names
+#                                                       # what it names, never `external` and `never`
+# The other kinds of work, for `azvedi work`: the executors to try in order, each engine[:model][@effort]
+# or "own", the model of the harness the session runs in; an empty list means "own".
+# plan = ["engine-a", "own"]                            # plan and gap-check need a verifier-level engine
+# gap-check = ["engine-a", "own"]
+# phrase-check = ["engine-b", "own"]                    # phrase-check and source-search take a worker-level one too
+# source-search = ["engine-b", "own"]
+# write = ["own"]                                       # write and edit take only "own"
+# edit = ["own"]
+# external = ["source-search"]                          # the kinds whose material may go to an engine; none by default
+# never = [".env", ".env.*", "*/.env", "*/.env.*"]      # project paths never given to an engine
+
+# The agent or model of a harness for each level: strong (plan, gap-check), author (write),
+# worker (phrase-check, source-search, edit). The hook of [delegation] takes author and worker from here.
+# [own.claude]
+# strong = "..."
+# author = "..."
+# worker = "..."
+
+# [check]
+# max_words = 3000         # a note for a unit whose article has more words; none by default
 
 [sources]
 # browser = ""             # the browser window shared with the learner for the sources nobody can open; empty: none

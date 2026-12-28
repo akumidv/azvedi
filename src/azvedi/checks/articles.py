@@ -39,6 +39,17 @@ def status_line(text: str, file: str, contract: study.Contract) -> Iterator[Find
         yield Finding(file, lines[0].line, f"unknown status word, expected {words}")
 
 
+def length(text: str, file: str, contract: study.Contract) -> Iterator[Finding]:
+    """One note when the article has more words than `check.max_words` allows before the cut should be looked at."""
+    words = len(text.split())
+    if contract.max_words is not None and words > contract.max_words:
+        note = (
+            f"{words} words, more than check.max_words = {contract.max_words}: "
+            "look whether the section should be cut differently"
+        )
+        yield Finding(file, 0, note, is_note=True)
+
+
 def rubric(text: str, file: str, contract: study.Contract) -> Iterator[Finding]:
     """Require every rubric part, with content; a part counts as empty only when all its occurrences are."""
     occurrences = collections.defaultdict(list)

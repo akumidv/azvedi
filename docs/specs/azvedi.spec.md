@@ -1648,6 +1648,40 @@ sandbox is built.
 - **R53.4 — The template.** GIVEN `azvedi new` · WHEN the plan is written · THEN it holds a commented topic block with the allowed values of `treat`. Test:
   `unit tests/test_scaffold.py::test_plan_template_topic_block_is_valid_once_uncommented`.
 
+### R54 — A kind of work goes to the executor the user registered · ADDED (D-WORK-ROUTES, D-WORK-KINDS, ADR 0006 D06, D07) · A17.22
+
+- **R54.1 — Who does what.** GIVEN `[work]` and `[own.<harness>]` in `study.toml` · WHEN `azvedi work` runs without a kind · THEN it prints each kind with its level and executors, for an engine whether
+  it may be used and until when it counts as down; the machine's `work.toml` replaces what it names and may hold neither `external` nor `never`. Test:
+  `unit tests/test_work_command.py::test_the_listing_names_level_executors_use_and_the_time_until_down`,
+  `unit tests/test_work_command.py::test_the_machine_replaces_each_key_it_names_and_own_by_harness`,
+  `unit tests/test_work_command.py::test_the_machine_file_may_not_hold_what_the_project_decides`.
+- **R54.2 — Which engine may.** GIVEN an engine for a kind outside `external`, of too low a level, or without a model · WHEN the kind runs · THEN the engine is passed over with the reason; with no
+  executor left the command names every reason and exits 2. Test:
+  `unit tests/test_work_command.py::test_a_level_too_low_skips_the_engine_and_own_ends_the_search`,
+  `unit tests/test_work_command.py::test_an_engine_without_a_model_may_not_be_used`,
+  `unit tests/test_work_command.py::test_no_executor_left_names_each_reason_and_the_level`.
+- **R54.3 — Own.** GIVEN `own` is reached, or the kind is `write` or `edit` · WHEN the command runs · THEN nothing is started: it names the agent of the harness for the level, the instructions and the
+  material. Test: `unit tests/test_work_command.py::test_own_prints_the_agent_the_instructions_and_the_material`,
+  `unit tests/test_work_command.py::test_writing_kinds_always_end_at_own_and_only_echo_the_material`.
+- **R54.4 — Only what was named.** GIVEN `--file` and `--source` · WHEN an engine works · THEN its folder holds those files and copies only; a file outside the project or covered by `never` is refused
+  before any call. Test: `unit tests/test_work_command.py::test_an_engine_works_in_a_folder_of_the_given_files_only`,
+  `unit tests/test_work_command.py::test_what_is_refused_before_any_call`.
+- **R54.5 — Own list first.** GIVEN `gap-check` · WHEN an engine runs it · THEN it gets the plan only after it has written its own list. Test:
+  `unit tests/test_work_command.py::test_gap_check_gives_the_second_files_only_in_the_second_step`.
+- **R54.6 — Quotations.** GIVEN the answer of `source-search` · WHEN it is read · THEN each quotation is compared with the copy, one that is not there is marked, listed first and the exit code is 1; a wrong
+  form is asked for once more. Test: `unit tests/test_work_command.py::test_a_quote_that_is_not_in_the_copy_is_marked_listed_first_and_exits_1`,
+  `unit tests/test_work_command.py::test_a_wrong_block_is_asked_for_once_more_in_the_same_session`.
+- **R54.7 — Failures.** GIVEN an engine out of reach · WHEN the kind runs · THEN it is remembered as in R46.4 and the next executor works; another failure stops the command and keeps the scratch folder.
+  `.azvedi/work.jsonl` keeps engine, model, tokens and replacements. Test:
+  `unit tests/test_work_command.py::test_an_engine_out_of_reach_is_remembered_and_the_next_one_works`,
+  `unit tests/test_work_command.py::test_any_other_failure_stops_keeps_the_folder_and_tries_no_other`.
+
+### R55 — A long article is a reason to look at the section · ADDED (D-SECTION-REVIEW, ADR 0007 D08) · A17.6
+
+- **R55.1 — One note.** GIVEN `[check].max_words` and a unit whose article has more words · WHEN `check` runs · THEN one note gives both numbers and the exit code does not change; without the key nothing is
+  said. Test: `unit tests/checks/test_length.py::test_an_article_over_the_limit_gets_one_note`,
+  `unit tests/checks/test_length.py::test_there_is_no_limit_by_default_and_only_units_are_measured`.
+
 | Athlos | Requirements |
 |---|---|
 | A17.1 reference baseline and golden fixtures | R21.1 |
@@ -1655,7 +1689,7 @@ sandbox is built.
 | A17.3 digest, status, stamp, restamp, stamp gate | R4, R6.1, R6.2, R5.1–R5.10, R6.4–R6.12, R6.15–R6.17, R7.1–R7.5 |
 | A17.4 sources, manifest, claim inventory, quote cards, evidence gate, freshness | R8, R9, R10, R23.1–R23.4, R23.6–R23.10, R27.1, R29, R32.1–R32.5, R42 |
 | A17.5 review driver, run records, `full` and `pre-check` modes, engine adapter, E5 sandbox, spend block, skeleton pack | R11, R12, R22.3, R23.5, R23.11, R23.12, R24.1–R24.3, R24.5, R24.6, R24.11, R24.12, R25.4, R25.6, R26.6, R30, R31, R33, R41, R6.3, R6.13, R6.18–R6.22, R24.4, R24.9, R24.10, R24.13–R24.15, R45, R47, R48, R49, R50, R51, R53 |
-| A17.6 mechanical checks | R5.11, R13 |
+| A17.6 mechanical checks | R5.11, R13, R55 |
 | A17.7 reference adoption through shims and first stamps | R21.2–R21.5 |
 | A17.8 graph, study, author and revision plans | R14, R15, R16, R21.6, R28.1–R28.3, R32.6 |
 | A17.9 by-date plans and learner readiness | R17 |
@@ -1670,7 +1704,7 @@ sandbox is built.
 | A17.18 change, evidence, editorial and upgrade modes, snapshots and impact set, budgets with reservation and escalation | R6.14, R7.6, R24.7, R24.8, R25.1–R25.3, R25.5, R25.7–R25.9 |
 | A17.20 local library: catalogue, places, update, duplicates, folder hints, full text, `lib:` keys | R34, R37 |
 | A17.21 sources gathered with the learner | R38, R43, R44, R52 |
-| A17.22 delegation: method text and the hook; `[work]` | R40, R46 |
+| A17.22 delegation: method text and the hook; `[work]` | R40, R46, R54 |
 
 Split requirements keep their header on the earlier step and tag each scenario: R6 and R7 (A17.3 gate and restamps;
 A17.18 change-mode and editorial-batch scenarios), R24 and R25 (A17.5 `full`/`pre-check` packs and recorded spend;

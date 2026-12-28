@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from support import GOOD, RESULT, add_engine, answer_with, fresh_answers, make_desk, review, stamp
 
-from azvedi import cli
+from azvedi import adapter, cli
 from azvedi.contract import skeleton, study, units
 from azvedi.review import driver, records, rerun, toml
 from azvedi.sources import library
@@ -301,7 +301,7 @@ def test_missing_engine_executable(desk, capsys):
 
 
 def test_engine_timeout(desk, capsys, monkeypatch):
-    monkeypatch.setattr(driver, "ENGINE_TIMEOUT", 0.2)
+    monkeypatch.setattr(adapter, "ENGINE_TIMEOUT", 0.2)
     (desk.tools / "engine.py").write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
     code, printed = review(desk, capsys)
     assert (code, "the engine lens failed" in printed, "timed out" in printed) == (2, True, True)

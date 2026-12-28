@@ -53,14 +53,29 @@ class Delegation:
 
 
 @dataclasses.dataclass(frozen=True)
-class Work:
-    """Who runs each kind of work (ADR 0006 D06); the first step is the kind `review`.
+class Levels:
+    """The agent or model of one harness for each level of work; empty: none is registered."""
 
-    Entries are `engine[:model][@effort]`; `retry_minutes` is the memory's setting.
+    strong: str = ""
+    author: str = ""
+    worker: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class Work:
+    """Who runs each kind of work (ADR 0006 D06).
+
+    Entries of `review` and of `routes` are `engine[:model][@effort]`, in `routes` also `own`. `routes` holds the
+    other kinds, `external` those whose material may go to an engine, `never` the project paths that never do,
+    `own` the agents by harness; `retry_minutes` is the memory's setting.
     """
 
     review: tuple[str, ...] = ()
     retry_minutes: int = 30
+    routes: Mapping[str, tuple[str, ...]] = dataclasses.field(default_factory=dict)
+    external: tuple[str, ...] = ()
+    never: tuple[str, ...] = ()
+    own: Mapping[str, Levels] = dataclasses.field(default_factory=dict)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -102,6 +117,7 @@ class Contract:
     engines: tuple[Engine, ...]
     labels: Labels = Labels()
     work: Work = Work()
+    max_words: int | None = None
 
     def digest_exclude(self, kind: str) -> tuple[str, ...]:
         """Return the patterns that every group of this kind leaves out of a digest."""
@@ -178,7 +194,25 @@ def parse(raw: Mapping[str, object], source: str = FILE_NAME) -> Contract:
             )
             for name, engine in record["engines"].items()
         ),
-        work=Work(review=tuple(record["work"]["review"]), retry_minutes=record["work"]["retry_minutes"]),
+        work=_work(record["work"], record["own"]),
+        max_words=record["check"].get("max_words"),
+    )
+
+
+def levels_by_harness(own: Mapping[str, Mapping[str, str]]) -> dict[str, Levels]:
+    """The `[own.<harness>]` tables as typed values."""
+    return {harness: Levels(**names) for harness, names in own.items()}
+
+
+def _work(record: Mapping[str, object], own: Mapping[str, Mapping[str, str]]) -> Work:
+    other = ("review", "retry_minutes", "external", "never")
+    return Work(
+        review=tuple(record["review"]),
+        retry_minutes=record["retry_minutes"],
+        routes={kind: tuple(entries) for kind, entries in record.items() if kind not in other},
+        external=tuple(record["external"]),
+        never=tuple(record["never"]),
+        own=levels_by_harness(own),
     )
 
 

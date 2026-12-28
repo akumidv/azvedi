@@ -10,8 +10,12 @@ stays in its context and is paid for again on every later step. So it directs, a
 | Finding the sources of a plan; writing a unit, its code and charts from a brief; fixing the findings of a review; comparing sources | author | a mid-level model |
 | What a unit covers and states: outcome, topics, claims in words, examples ([author.md](author.md), step 2) | verifier | a strong model in a clean context, one unit or several neighbouring ones at once |
 | Looking for gaps in a plan before the text is written | verifier | another strong model, or another clean context, not the planner |
+| Looking at how a section is cut into units ([section.md](section.md)) | verifier | a strong model that did not write the plans; the owner decides |
 | The brief, accepting a plan and other work, deciding on findings, questions to the learner | verifier | the main session |
 | Independent review | verifier | another model family, started by `azvedi review` |
+
+`azvedi work KIND BRIEF` starts the executor registered in `[work]` of `study.toml` for `plan`, `gap-check`, `phrase-check` and `source-search`, or names the agent of your
+own harness to give the brief to; for `write` and `edit` it only names the agent. Without a registered executor go by the table.
 
 The project's own rules say which model or agent takes each level; when they are silent, choose by the third column.
 

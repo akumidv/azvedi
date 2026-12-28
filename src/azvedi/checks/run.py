@@ -148,6 +148,7 @@ def _unit_findings(
     pages = [unit.article]
     if unit.kind == "unit":
         pages = sorted(unit.article.parent.rglob("*.md"))
+        yield from articles.length(text, file, contract)
         if plan is not None or contract.rubric_for_all:
             yield from articles.rubric(text, file, contract)
         if plan is not None:

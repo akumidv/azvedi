@@ -107,6 +107,17 @@ def text_of(copy: Copy, pdf_text: Sequence[str]) -> str:
     return visible(text)
 
 
+def write_pack(texts: Mapping[str, str], folder: Path, notes: Sequence[str] = ()) -> None:
+    """Write the `sources/` folder an engine works in: numbered files and an INDEX.md ending in `notes`."""
+    folder.mkdir(parents=True)
+    index = ["# Sources: key = file"]
+    for number, (key, text) in enumerate(texts.items(), 1):
+        name = f"{number:02}.txt"
+        (folder / name).write_text(text, encoding="utf-8")
+        index.append(f"- `{key}` = {name}")
+    (folder / "INDEX.md").write_text("\n".join([*index, *notes]) + "\n", encoding="utf-8")
+
+
 def is_page(text: str) -> bool:
     """Say whether a text is the markup of a page."""
     return re.search(r"<(?:html|body|article|p|div)\b", text, re.IGNORECASE) is not None

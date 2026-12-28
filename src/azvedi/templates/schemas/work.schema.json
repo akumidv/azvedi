@@ -6,6 +6,29 @@
   "additionalProperties": false,
   "properties": {
     "review": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "The engines a review of this machine tries, in order, each engine[:model][@effort]; it replaces the project's list." },
-    "retry_minutes": { "type": "integer", "minimum": 1, "default": 30, "description": "How long an engine out of reach is not called again on this machine, unless it named a time." }
+    "plan": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "The executors of the kind `plan`, in the order to try them, each engine[:model][@effort] or `own`; empty means `own`." },
+    "gap-check": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "The executors of the kind `gap-check`, in the order to try them, each engine[:model][@effort] or `own`; empty means `own`." },
+    "phrase-check": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "The executors of the kind `phrase-check`, in the order to try them, each engine[:model][@effort] or `own`; empty means `own`." },
+    "source-search": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "The executors of the kind `source-search`, in the order to try them, each engine[:model][@effort] or `own`; empty means `own`." },
+    "write": { "type": "array", "default": [], "items": { "enum": ["own"] }, "description": "Who does the kind `write`: only `own`, the session's own harness; empty means `own`." },
+    "edit": { "type": "array", "default": [], "items": { "enum": ["own"] }, "description": "Who does the kind `edit`: only `own`, the session's own harness; empty means `own`." },
+    "retry_minutes": { "type": "integer", "minimum": 1, "default": 30, "description": "How long an engine out of reach is not called again on this machine, unless it named a time." },
+    "own": {
+    "type": "object",
+    "default": {},
+    "description": "The agent or model of each harness for each level of work, by harness name.",
+    "additionalProperties": false,
+    "patternProperties": {
+      "^[A-Za-z0-9][A-Za-z0-9._+-]*$": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "strong": { "type": "string", "description": "For the kinds plan and gap-check." },
+          "author": { "type": "string", "description": "For the kind write." },
+          "worker": { "type": "string", "description": "For the kinds phrase-check, source-search and edit." }
+        }
+      }
+    }
+  }
   }
 }

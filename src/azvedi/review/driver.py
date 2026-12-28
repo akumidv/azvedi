@@ -8,9 +8,7 @@ import fnmatch
 import hashlib
 import json
 import os
-import re
 import shutil
-import subprocess
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from importlib import resources
@@ -18,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import azvedi
-from azvedi import work
+from azvedi import adapter, work
 from azvedi.checks import citations, rules
 from azvedi.checks import run as checks
 from azvedi.contract import schema, skeleton, study, units
@@ -26,10 +24,6 @@ from azvedi.review import chain, changes, records, rerun, toml
 from azvedi.sources import library
 from azvedi.status import canonical, derived, digest
 
-ENGINE_TIMEOUT = 3600
-_OUT_OF_REACH = 75  # the exit status an adapter gives when the engine cannot be reached (R46)
-_KEPT_OF_FAILURE = 1500  # characters of each end of what a failed engine said
-_JSON_BLOCK = re.compile(r"```json[ \t]*\n(.*?)\n```", re.DOTALL)
 _ATTEMPT = """
 
 # This step
@@ -140,100 +134,8 @@ the answer of the self-check is a finding.
 """
 
 
-class OutOfReachError(Exception):
-    """The engine could not be reached: a reason to try the next engine of the list, not a failure of the review."""
-
-    def __init__(self, name: str, model: str, reason: str, retry_at: datetime.datetime | None, calls: list) -> None:
-        super().__init__(f"the engine {name} failed: {reason}")
-        self.engine = name
-        self.model = model
-        self.reason = reason
-        self.retry_at = retry_at
-        self.calls = calls
-
-
 class RerunFailureError(ValueError):
     """An execution of the rerun ended with a status other than 0: the review stops before any engine is called."""
-
-
-def _retry_at(text: str) -> datetime.datetime | None:
-    """The retry time the adapter named on standard output, with its offset; None when it named none believable."""
-    try:
-        moment = datetime.datetime.fromisoformat(json.loads(text)["retry_at"])
-    except (ValueError, KeyError, TypeError):
-        return None
-    return moment if moment.tzinfo else None
-
-
-@dataclasses.dataclass
-class Session:
-    """A conversation with the engine: every step continues the previous one."""
-
-    engine: study.Engine
-    work: Path
-    id: str = ""
-    calls: list[dict[str, Any]] = dataclasses.field(default_factory=list)
-
-    def ask(self, prompt: str) -> str:
-        """Run one step through the adapter and return the engine's last message."""
-        answer = self.work / f"answer-{len(self.calls) + 1}.md"
-        request = {
-            "prompt": prompt,
-            "copy": str(self.work / "copy"),
-            "answer": str(answer),
-            "log": str(self.work / "engine.log"),
-            "session": self.id,
-            "model": self.engine.model,
-            "effort": self.engine.effort,
-        }
-        reply, text = self._step(request, answer)
-        self.id = reply["session"]
-        usage = reply.get("usage")
-        spent = usage or {"input": len(prompt) // 3, "output": answer.stat().st_size // 3}
-        row = {"level": self.engine.level, "engine": self.engine.name, **spent}
-        self.calls.append({**row, "source": "reported" if usage else "estimated"})
-        return text
-
-    def _step(self, request: Mapping[str, str], answer: Path) -> tuple[dict[str, Any], str]:
-        """Call the adapter; every way it can fail is a failure of the engine, not of the review's form.
-
-        A missing program, a timeout and an exit status of 75 are out of reach instead (R46).
-        """
-        failed = f"the engine {self.engine.name} failed"
-        try:
-            done = subprocess.run(
-                self.engine.command,
-                input=json.dumps(request),
-                capture_output=True,
-                text=True,
-                timeout=ENGINE_TIMEOUT,
-                check=False,
-            )
-        except FileNotFoundError as error:
-            raise OutOfReachError(self.engine.name, self.engine.model, str(error), None, self.calls) from error
-        except subprocess.TimeoutExpired as error:
-            raise OutOfReachError(self.engine.name, self.engine.model, str(error), None, self.calls) from error
-        except OSError as error:
-            raise schema.RecordError(f"{failed}: {error}") from error
-        if done.returncode == _OUT_OF_REACH:
-            reason = _shortened(done.stderr.strip()) or "exit status 75 with no reason"
-            raise OutOfReachError(self.engine.name, self.engine.model, reason, _retry_at(done.stdout), self.calls)
-        if done.returncode or not answer.is_file():
-            reason = _shortened(done.stderr.strip()) or "it wrote no answer"
-            raise schema.RecordError(f"{failed}: {reason}")
-        try:
-            reply = json.loads(done.stdout)
-            text = answer.read_text(encoding="utf-8")
-        except (OSError, ValueError) as error:
-            raise schema.RecordError(f"{failed}: {error}") from error
-        if not isinstance(reply, dict) or not reply.get("session"):
-            raise schema.RecordError(f"the adapter of {self.engine.name} reported no session")
-        return reply, text
-
-
-def _shortened(text: str) -> str:
-    """Keep both ends of a long failure: an adapter puts the engine's reason first, a crash ends with its own."""
-    return text if len(text) <= 2 * _KEPT_OF_FAILURE else f"{text[:_KEPT_OF_FAILURE]}\n...\n{text[-_KEPT_OF_FAILURE:]}"
 
 
 def _size_line(engine: study.Engine, copy: Path) -> str:
@@ -243,14 +145,6 @@ def _size_line(engine: study.Engine, copy: Path) -> str:
     return (
         f"{engine.name}: model {engine.model}, effort {engine.effort or 'default'}; "
         f"review copy {len(files)} files, {kilobytes:.0f} KB"
-    )
-
-
-def _spend_line(calls: Sequence[Mapping[str, Any]]) -> str:
-    """Sum the tokens the calls spent; `estimated` when any adapter reported no usage."""
-    totals = {name: sum(call.get(name, 0) for call in calls) for name in ("input", "cached", "output")}
-    return f"spend: input {totals['input']}, cached {totals['cached']}, output {totals['output']} tokens" + (
-        " (estimated)" if any(call["source"] == "estimated" for call in calls) else ""
     )
 
 
@@ -383,7 +277,7 @@ def order(contract: study.Contract, author_family: str, name: str, environ: Mapp
     else:
         listed = _listed(contract, environ)
         engines = listed if listed is not None else tuple(contract.engines)
-    return Order(engines, author_family, _retry_minutes(contract, environ))
+    return Order(engines, author_family, work.retry_minutes(contract, environ))
 
 
 def _listed(contract: study.Contract, environ: Mapping[str, str] | None) -> tuple[study.Engine, ...] | None:
@@ -391,22 +285,7 @@ def _listed(contract: study.Contract, environ: Mapping[str, str] | None) -> tupl
     entries, source = _work_entries(contract, environ)
     if entries is None:
         return None
-    engines = []
-    for text in entries:
-        entry = work.parse_entry(text, source)
-        engine = next((one for one in contract.engines if one.name == entry.engine), None)
-        if engine is None:
-            raise ValueError(f"unknown engine {entry.engine!r} in {source}")
-        engines.append(_apply(engine, entry))
-    return tuple(engines)
-
-
-def _retry_minutes(contract: study.Contract, environ: Mapping[str, str] | None) -> int:
-    """How long an engine out of reach is remembered: the machine's setting when it names one, else the project's."""
-    machine_work = work.machine(os.environ if environ is None else environ)
-    if machine_work and machine_work.retry_minutes is not None:
-        return machine_work.retry_minutes
-    return contract.work.retry_minutes
+    return tuple(work.engine_of(contract, text, source) for text in entries)
 
 
 def _work_entries(contract: study.Contract, environ: Mapping[str, str] | None) -> tuple[tuple[str, ...] | None, str]:
@@ -421,17 +300,6 @@ def _work_entries(contract: study.Contract, environ: Mapping[str, str] | None) -
     if contract.work.review:
         return contract.work.review, study.FILE_NAME
     return None, ""
-
-
-def _apply(engine: study.Engine, entry: work.Entry) -> study.Engine:
-    """The engine with the entry's model and effort.
-
-    An effort in the entry holds for every mode; the engine's `effort_by_mode` only when the entry holds none.
-    """
-    model = entry.model or engine.model
-    if entry.effort:
-        return dataclasses.replace(engine, model=model, effort=entry.effort, effort_by_mode={})
-    return dataclasses.replace(engine, model=model)
 
 
 def _ineligible(engine: study.Engine, author_family: str) -> str:
@@ -517,7 +385,7 @@ def review_chain(
         except RerunFailureError:  # R47.1: the failed review leaves nothing behind, not even the empty scratch folder
             shutil.rmtree(folder, ignore_errors=True)
             raise
-        except OutOfReachError as failure:
+        except adapter.OutOfReachError as failure:
             if named:
                 raise schema.RecordError(f"the engine {engine.name} failed: {failure.reason}") from failure
             shutil.rmtree(folder, ignore_errors=True)
@@ -613,7 +481,7 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     served = _served(material, plan)
     _build_copy(material, outputs, work / "copy", plan, split)
     tell(_size_line(engine, work / "copy"))
-    session = Session(engine, work)
+    session = adapter.Session(engine, work)
     pages = resources.files("azvedi") / "method"
     method = "\n\n".join((pages / page).read_text(encoding="utf-8") for page in ("review.md", "content.md"))
     changes_method = ""
@@ -695,7 +563,7 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     )
     report = _report(record, result, attempt, plan, _unquoted(result, texts))
     (folder / "report.md").write_text(report, encoding="utf-8")
-    tell(_spend_line(session.calls))
+    tell(adapter.spend_line(session.calls))
     return folder
 
 
@@ -812,19 +680,15 @@ def _build_copy(
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(author_text, encoding="utf-8", newline="")
     given = _served(material, plan)
-    (copy / "sources").mkdir(parents=True)
-    index = ["# Sources: key = file"]
-    for number, (key, source) in enumerate(given.items(), 1):
-        name = f"{number:02}.txt"
-        (copy / "sources" / name).write_text(library.text_of(source, contract.sources.pdf_text), encoding="utf-8")
-        index.append(f"- `{key}` = {name}")
+    texts = {key: library.text_of(source, contract.sources.pdf_text) for key, source in given.items()}
+    notes = []
     others = [key for key in material.copies if key not in given]
     if others:  # R24.17: the index names the keys the pack does not serve
-        index.append(f"Not given: {', '.join(others)}")
+        notes.append(f"Not given: {', '.join(others)}")
     if material.labelled:  # R43.4: the article says itself that nobody read them
-        index.append("# Not verified, support nothing")
-        index += [f"- `{key}`" for key in sorted(material.labelled)]
-    (copy / "sources" / "INDEX.md").write_text("\n".join(index) + "\n", encoding="utf-8")
+        notes.append("# Not verified, support nothing")
+        notes += [f"- `{key}`" for key in sorted(material.labelled)]
+    library.write_pack(texts, copy / "sources", notes)
     if material.rules:  # R45.1: the project's rules under their own names; a taken name gets a suffix
         names = _rule_names(material.rules)
         (copy / "rules").mkdir()
@@ -879,7 +743,7 @@ def _copy_files(material: Material, copy: Path, names: Sequence[str]) -> None:
 
 
 def _result(
-    session: Session,
+    session: adapter.Session,
     prompt: str,
     plan: chain.Start | None,
     labelled: frozenset[str],
@@ -909,7 +773,7 @@ def _result(
     try:  # a review is never lost for this: the first answer stands when the retry does not fit, the engine fails
         # or it is out of reach (R12.21 keeps its rule here; a failure of the step before starts the next engine)
         return _parsed(session.ask(question), mode, *known, labelled)
-    except (ValueError, schema.RecordError, OutOfReachError):
+    except (ValueError, schema.RecordError, adapter.OutOfReachError):
         return record
 
 
@@ -956,8 +820,7 @@ def _without_a_finding(record: Mapping[str, Any]) -> str:
 def _parsed(
     answer: str, mode: str, hunk_ids: set[str], previous_ids: set[str], labelled: frozenset[str]
 ) -> dict[str, Any]:
-    blocks = _JSON_BLOCK.findall(answer)
-    raw = json.loads(blocks[-1] if blocks else answer)
+    raw = json.loads(adapter.json_block(answer))
     if not isinstance(raw, dict) or raw.get("disposition"):
         raise ValueError("expected an object without `disposition`: the triage is not the reviewer's")
     if mode == "full" and any(key in raw for key in ("impact_bounded", "hunk", "previous")):

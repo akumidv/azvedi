@@ -44,6 +44,7 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
      recalculated. Several plans of a section may be checked in one task.
    - The main session decides on each row. **A gap is accepted only when the outcome cannot be reached without it.** Anything else is `brief`, goes to a
      neighbour, or is left out with the reason: the unit treats its own direction fully and readably, not everything that touches it.
+   - When all units of a section are planned, and again when they are written, look at how the section is cut: [section.md](section.md).
 3. **Check the topics and claims against the sources, then extend them.**
    - Open the source of each claim and find the place. When it is not there, look for another source; then narrow or drop the
      claim, or keep the statement in the text as "not verified". Model memory is never evidence.

@@ -22,10 +22,10 @@ questions stay in the design, [azvedi.md](../design/azvedi.md) (§ Decisions tak
   D10 D-RULES-SEVERITY · D11 D-METHOD-CONTENT · D12 D-AGENTS-BLOCK (replaces D05)
 - [0006 — Token economy](0006-token-economy.md): D01 levels of work · D02 tools before tokens, verifiable worker
   output · D03 escalation on signal, budgets · D04 pay once, cache-stable packs, short outputs (owner directive) ·
-  D05 D-DELEGATE-HOOK · D06 D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBACK
+  D05 D-DELEGATE-HOOK · D06 D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBACK · D07 D-WORK-KINDS
 - [0007 — Scope and review independence](0007-scope-and-review-independence.md): D01 scope as a verifier-level
   separate task with a package preamble · D02 review independence, same-family clean-context fallback (owner
   directive) · D03 D-OUTLINE-ACCEPT · D04 D-OUTLINE-DUAL ·
-  D05 D-REVIEW-LEVELS · D06 D-REVIEW-PASSES, D-REVIEW-MIXED · D07 D-GAP-CHECK
+  D05 D-REVIEW-LEVELS · D06 D-REVIEW-PASSES, D-REVIEW-MIXED · D07 D-GAP-CHECK · D08 D-SECTION-REVIEW
 - [0008 — Identity and language](0008-identity-and-language.md): D01 D-UNIT-PATHS
 - [0009 — The local library](0009-library.md): D01 D-LIB-HOME · D02 D-LIB-KEY · D03 D-LIB-SCOPE · D04 D-LIB-PLACES

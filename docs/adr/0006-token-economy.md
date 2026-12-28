@@ -160,6 +160,24 @@ Decision-ID: DEC-0006/D06 · Code: D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBAC
   a review that always stops when its engine is down — the work waits for a limit to pass.
 - **Consequences:** each harness needs an adapter, as the review engines do; the spend record says who did the work and whether it was the way back.
   The memory of failures lies in `.azvedi/`, out of git. Reviews by different engines find different things, so the record of a
-  replacement is needed to compare them. Built so far: the kind `review` (R46); the other kinds and `azvedi work` are not.
+  replacement is needed to compare them. Built first: the kind `review` (R46); the kinds that followed are in [D07](#d07).
 - **Reconsider if:** the way back is taken most of the time, or checked results of external executors are refused more often than those of the own model.
 - **Links:** [D01](#d01), [D03](#d03), [D05](#d05); design §16.
+
+<a id="d07"></a>
+### D07 — The first kinds of `azvedi work` only read; writing stays in the session's own harness
+
+Decision-ID: DEC-0006/D07 · Code: D-WORK-KINDS
+
+- **Scope:** which kinds of work `azvedi work` runs. Changes the first kinds named in [D06](#d06).
+- **Premises:** the method gained the check for gaps and the check of general phrases, both reading only, and both on the limit of the main harness. In the trial the
+  planner and the checker were one model, so what both miss was seen by nobody.
+- **Choice:** (a) `plan`, `gap-check`, `phrase-check` and `source-search`, besides `review`. `write` and `edit` are listed too, and for them the command only names the agent. `own` stands for the
+  agent of the session's harness by level, `[own.<harness>]` with `strong`, `author`, `worker`; the command names it and starts nothing. An engine gets a folder with the files named for the
+  task and nothing else. The project lists in `external` the kinds that may leave it, none by default, and in `never` the files that never do; the machine's file cannot widen either.
+- **Alternatives rejected:** (b) only `source-search` and `quote-card`, as D06 had it — their answers can be checked by a command, but the new checks stay on the main limit; (c) writing by an
+  outside engine as well — it needs write access to the project, and an error in an article costs more than is saved.
+- **Consequences:** a command checks only the quotations of `source-search`, word for word against the copy; the main session judges every other answer. The first version searches the copies
+  given to it, not the network. An answer in the wrong form is asked for once more and then stops the command; going a level up stays with the main session.
+- **Reconsider if:** most rows of an outside engine are refused, or `own` does nearly all the work.
+- **Links:** [D06](#d06); spec [R54](../specs/azvedi.spec.md).

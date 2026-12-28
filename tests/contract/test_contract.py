@@ -25,15 +25,15 @@ def test_rules_default_empty_and_carry_the_list():
 
 
 def test_work_defaults_empty_and_carries_the_list():
-    assert study.parse(MINIMAL).work == study.Work((), 30)
-    assert study.parse({**MINIMAL, "work": {"review": ["lens:m1"], "retry_minutes": 5}}).work == study.Work(
-        ("lens:m1",), 5
-    )
+    default = study.parse(MINIMAL).work
+    assert (default.review, default.retry_minutes) == ((), 30)
+    chosen = study.parse({**MINIMAL, "work": {"review": ["lens:m1"], "retry_minutes": 5}}).work
+    assert (chosen.review, chosen.retry_minutes) == (("lens:m1",), 5)
 
 
 def test_work_takes_no_other_key():
-    with pytest.raises(schema.RecordError, match=r"work.source-search: unknown field"):
-        study.parse({**MINIMAL, "work": {"source-search": ["own"]}})
+    with pytest.raises(schema.RecordError, match=r"work.quote-card: unknown field"):
+        study.parse({**MINIMAL, "work": {"quote-card": ["own"]}})
 
 
 def test_one_status_word_keeps_the_other_default():

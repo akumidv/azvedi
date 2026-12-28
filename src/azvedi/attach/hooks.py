@@ -13,6 +13,7 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 
+from azvedi import work
 from azvedi.attach import delegation
 from azvedi.contract import study
 from azvedi.library import catalogue
@@ -78,6 +79,7 @@ def _decide(payload: Mapping[str, object]) -> dict[str, object] | None:
     contract = study.load(root / study.FILE_NAME)
     if contract.delegation.mode == "off" or payload.get("agent_id"):  # off, or a subagent's call: nothing, no count
         return None
+    contract = delegation.with_own(contract, work.own_levels(contract, os.environ))
     event = str(payload.get("hook_event_name", ""))
     if event == "SessionStart":
         _sweep()

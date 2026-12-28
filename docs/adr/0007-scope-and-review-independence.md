@@ -183,3 +183,19 @@ Decision-ID: DEC-0007/D07 · Code: D-GAP-CHECK
   Longer plans make dearer articles, and the way topics are cut into units has to be looked at again when units grow.
 - **Reconsider if:** reviews go on finding missing topics, or most rows of the check are refused.
 - **Links:** [D01](#d01), [0002 D13](0002-evidence.md#d13); spec [R26](../specs/azvedi.spec.md).
+
+<a id="d08"></a>
+### D08 — How a section is cut into units is looked at twice
+
+Decision-ID: DEC-0007/D08 · Code: D-SECTION-REVIEW
+
+- **Scope:** splitting, merging and moving the units of a section, and who decides on it.
+- **Premises:** the cut into units rests on an assumption about their volume, and a check for gaps ([D07](#d07)) makes units grow. In the reference 25 of 265
+  articles have over 6000 words, the longest 13.5 thousand. One unit alone does not show where its surplus could go.
+- **Choice:** (a) a strong model looks at the whole section when its units are planned and again when they are written, and proposes to shorten, move, split, merge or add;
+  the owner decides. The direction of the section is not widened. `check` notes an article with more words than `[check].max_words`; without the key it says nothing. Old
+  sections are looked at when their turn comes.
+- **Alternatives rejected:** (b) only at the plans — what grows while writing and the old articles stay unseen; (c) only on request — it is forgotten.
+- **Consequences:** words do not measure readability, so the note is a reason to look and never an error. A split of a verified unit costs a new review.
+- **Reconsider if:** the second look changes nothing in several sections, or sections go on growing.
+- **Links:** method `section.md`; spec [R55](../specs/azvedi.spec.md).

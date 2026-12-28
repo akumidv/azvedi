@@ -964,7 +964,8 @@ and accepted the disposition of the four external reviews of v1.
 | D-PLAN-TOPICS | the plan holds `[[plan.topic]]`: each topic, how it is treated and the claims that carry it; `check` refuses a required topic without a claim | [0002 D13](../adr/0002-evidence.md#d13) |
 | D-STAMP-RUNS | the data file lists every run a stamp stands on, with its mode, engine, model and effort | [0001 D15](../adr/0001-trust-loop.md#d15) |
 | D-PLAN-OLD | an article without a plan gets one from an agent that has not read it, then is compared with it | [0001 D14](../adr/0001-trust-loop.md#d14) |
-| D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBACK | one table `[work]`: executors per kind of work, tried in order, the machine's file over the project's; access failures remembered; worker-level work may end at the session's own model, a review never does (not built yet) | [0006 D06](../adr/0006-token-economy.md#d06) |
+| D-WORK-ROUTES, D-WORK-TABLE, D-REVIEW-FALLBACK | one table `[work]`: executors per kind of work, tried in order, the machine's file over the project's; access failures remembered; worker-level work may end at the session's own model, a review never does | [0006 D06](../adr/0006-token-economy.md#d06) |
+| D-WORK-KINDS | `azvedi work` runs `plan`, `gap-check`, `phrase-check`, `source-search`; for `write` and `edit` it only names the agent; the project says what may leave it | [0006 D07](../adr/0006-token-economy.md#d07) |
 | D-RULES-COVERAGE | theses with probable sources from memory first, then checked and extended by the sources, the text last | [0005 D09](../adr/0005-packaging-attachment.md#d09) |
 | D-SRC-WATCH, D-SRC-DOWNLOAD | the agent sees the end of a site's check by the tab's title; an open file is saved without asking | [0002 D10](../adr/0002-evidence.md#d10) |
 | D-RULES-LAYERS, D-RULES-SELFCHECK, D-RULES-SEARCH, D-RULES-REST | rules split by reader; the method is not repeated in a project; where they differ the stricter rule wins; `[review].rules` for the reviewer | [0005 D09](../adr/0005-packaging-attachment.md#d09) |
@@ -1005,6 +1006,7 @@ and accepted the disposition of the four external reviews of v1.
 | D-DELEGATE-HOOK | a hook registered by `init` and `sync` holds the main session to its role | [0006 D05](../adr/0006-token-economy.md#d05) |
 | D-OUTLINE-DUAL | (a) two outline passes, one skeleton pass; merge by shared basis, then confirmed similarity | [0007 D04](../adr/0007-scope-and-review-independence.md#d04) |
 | D-GAP-CHECK | a unit's plan is checked for gaps by a second strong pass before the text is written; a gap counts only when the outcome needs it | [0007 D07](../adr/0007-scope-and-review-independence.md#d07) |
+| D-SECTION-REVIEW | how a section is cut into units is looked at when they are planned and when they are written; the owner decides; `check` notes an article over `[check].max_words` | [0007 D08](../adr/0007-scope-and-review-independence.md#d08) |
 | D-UNIT-PATHS | unit ids are NFC paths in any script; ASCII only for grammar keys and enums | [0008 D01](../adr/0008-identity-and-language.md#d01) |
 
 D-REPO-LICENCE is settled (public, Apache-2.0).

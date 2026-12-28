@@ -20,6 +20,7 @@ READ_CAP = 100 * 1024  # bytes of one text read counted
 MEDIA_BYTES = 8 * 1024  # one image or one PDF page
 GREP_BYTES = 1024  # one grep or glob
 PDF_PAGES = 10  # pages of a PDF counted when the read names none
+HARNESS = "claude"  # the harness this hook is written for: its `[own]` table names the agents of the hook's texts
 IMAGES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
 _INTERPRETERS = ("python", "python3")
 _SCRIPT_FLAGS = ("-e", "-f", "--expression")  # flags that give an in-place edit its script, not its first operand
@@ -63,6 +64,17 @@ def decide(tool: str, tool_input: Mapping[str, object], site: Site, counters: Co
     if site.contract.delegation.mode == "remind" and decision.action in ("deny", "ask"):
         decision = dataclasses.replace(decision, action="context")
     return decision, counters
+
+
+def with_own(contract: study.Contract, own: Mapping[str, study.Levels]) -> study.Contract:
+    """The contract whose `[delegation]` names give way to those of this harness in `[own]`."""
+    levels = own.get(HARNESS, study.Levels())
+    named = dataclasses.replace(
+        contract.delegation,
+        worker=levels.worker or contract.delegation.worker,
+        author=levels.author or contract.delegation.author,
+    )
+    return dataclasses.replace(contract, delegation=named)
 
 
 def session_text(contract: study.Contract) -> str:
