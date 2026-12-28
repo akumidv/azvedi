@@ -9,6 +9,7 @@ the learner is told to do, and what happens when they follow it to the end.
 For each look for a counterexample: an ordinary case first, then the ends of the range. Compute it when it has numbers. A condition stated beside the phrase counts; one stated
 elsewhere in the article does not help a reader of this line: name the place.
 
-Return one table: place (file and line) | the phrase, word for word | the counterexample, or "none found" and the case you tried | the missing condition. List the rows with a
-counterexample first. "None found" without a tried case is not an answer. Say so when a phrase rests on a source you could not open.
+Return one table: number | places (file and line) | the phrase, word for word | the counterexample, or "none found" and the case you tried | a possible condition. Number the
+thoughts, not the places: a thought repeated in the summary, a caption or the answer is one row with all its places. The condition is a hint for the author: say whether the text
+proves it, a source states it, or it is your guess. List the rows with a counterexample first. "None found" without a tried case is not an answer. Say so when a phrase rests on a source you could not open.
 Change nothing, and do not judge style, sources or completeness.
