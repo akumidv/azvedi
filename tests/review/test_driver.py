@@ -377,6 +377,23 @@ def test_review_gives_the_copy_of_a_git_file_as_it_is(desk, capsys, tmp_path):
     assert 'statement = "The knot holds under load."' in (copy / "unit/README.toml").read_text(encoding="utf-8")
 
 
+def test_an_unreadable_pdf_stops_the_review_before_the_code(desk, capsys, tmp_path):
+    """R47.3: a copy whose PDF gives no text is found before the code runs and before any engine is called."""
+    source = tmp_path / "scan.pdf"
+    source.write_bytes(b"%PDF a scan")
+    text = (desk.root / "study.toml").read_text(encoding="utf-8")
+    command = json.dumps([sys.executable, "-c", "pass"])
+    desk.write("study.toml", f"{text}\n[sources]\npdf_text = {command}\n")
+    assert cli.main(["sources", "add", "web:scan", str(source), "--root", str(desk.root)]) == 0
+    desk.edit("units/bowline/README.md", "`web:knots`", "`web:knots` and `web:scan`")
+    desk.write("units/bowline/load.py", 'open("ran.txt", "w").write("x")\nprint("load = 2.5")\n')
+    code, printed = review(desk, capsys)
+    assert code == 2 and "no text from the PDF of web:scan" in printed
+    assert not (desk.root / "ran.txt").exists()
+    assert not (desk.tools / "state.json").exists()  # no engine was started
+    assert not (desk.root / ".azvedi/reviews/bowline-1").exists()
+
+
 @pytest.mark.parametrize("case", ["status-full", "missing-full", "status-change"])
 def test_a_failed_rerun_stops_the_review(desk, capsys, monkeypatch, case):
     """R47.1: an execution that ends with another status stops the review before any engine is called."""

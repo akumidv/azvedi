@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import unicodedata
 import urllib.parse
 import webbrowser
@@ -221,6 +222,17 @@ def _thin_words(source: Path, data: bytes) -> int | None:
     return words if words < THIN_WORDS else None
 
 
+def _unreadable(copy: library.Copy, data: bytes, contract: study.Contract) -> str:
+    """Why the contract's command reads no text from a PDF copy; empty when it reads some or is not asked."""
+    if not data.startswith(b"%PDF") or not contract.sources.pdf_text:
+        return ""
+    try:
+        library.text_of(copy, contract.sources.pdf_text)
+    except (schema.RecordError, OSError, subprocess.SubprocessError) as error:
+        return " ".join(str(error).split())
+    return ""
+
+
 def _source(args: argparse.Namespace) -> tuple[Path, bytes]:
     """Return the file to register, refusing what cannot be a copy of a source."""
     source = args.file
@@ -272,6 +284,8 @@ def _add(args: argparse.Namespace) -> int:
             f"note      {_plain(key)}: the copy holds {words} words of readable text, under {THIN_WORDS}; "
             "it may be an announcement or an abstract, not the work"
         )
+    if reason := _unreadable(library.Copy(key, target, str(row["sha256"])), data, contract):
+        print(f"note      {_plain(key)}: {_plain(reason)}; a review that needs this copy will stop")
     print(f"summary: {len(rows)} row(s)")
     return 0
 

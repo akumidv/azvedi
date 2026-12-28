@@ -467,6 +467,9 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     root, contract = material.root, material.contract
     mode = "change" if plan is not None else "full"
     planned = material.plan
+    served = _served(material, plan)
+    # An unreadable copy stops the review here, before the code is run.
+    texts = {key: library.text_of(source, contract.sources.pdf_text) for key, source in served.items()}
     needed = [claim.execution for claim in planned.claims if claim.planned_evidence == "E5"] if planned else []
     names = list(dict.fromkeys(needed))
     engine = engine.for_mode(mode)
@@ -478,8 +481,8 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
         raise RerunFailureError(rerun.failure_text(failed, planned))
     snapshot = changes.snapshot(material.unit, material.files, digest.basis(material.unit.kind, contract))
     split = _split(material, plan)
-    served = _served(material, plan)
     _build_copy(material, outputs, work / "copy", plan, split)
+    _write_sources(material, texts, work / "copy")
     tell(_size_line(engine, work / "copy"))
     session = adapter.Session(engine, work)
     pages = resources.files("azvedi") / "method"
@@ -513,9 +516,9 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     tell(f"{engine.name}: reviewing")
     rules_part = _rules_part(material)
     ask = template.format(answers=answers, language=language) + rules_part
-    texts = _statements(material) if mode == "change" else None
+    statements = _statements(material) if mode == "change" else None
     prompt = ask if session.id else method + changes_method + ask
-    result = _result(session, prompt, plan, material.labelled, texts)
+    result = _result(session, prompt, plan, material.labelled, statements)
     folder = _new_folder(material.unit, root, contract)
     (folder / records.SNAPSHOT).write_text(snapshot, encoding="utf-8")
     record = {
@@ -561,7 +564,7 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     (folder / records.RESULT).write_text(
         toml.dumps(result, "The reviewer's answer; triage adds [[disposition]] rows."), encoding="utf-8"
     )
-    report = _report(record, result, attempt, plan, _unquoted(result, texts))
+    report = _report(record, result, attempt, plan, _unquoted(result, statements))
     (folder / "report.md").write_text(report, encoding="utf-8")
     tell(adapter.spend_line(session.calls))
     return folder
@@ -671,7 +674,6 @@ def _build_copy(
     plan: chain.Start | None = None,
     split: tuple[tuple[records.Hunk, ...], tuple[records.PreviousRow, ...]] = ((), ()),
 ) -> None:
-    contract = material.contract
     _copy_files(material, copy, [name for name, _ in material.files if name not in material.answers])
     # R41.13: the plan as the author wrote it, without the earlier verdict
     author_text = records.plan_text(material.unit)
@@ -679,16 +681,6 @@ def _build_copy(
         target = copy / "unit" / material.unit.data.name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(author_text, encoding="utf-8", newline="")
-    given = _served(material, plan)
-    texts = {key: library.text_of(source, contract.sources.pdf_text) for key, source in given.items()}
-    notes = []
-    others = [key for key in material.copies if key not in given]
-    if others:  # R24.17: the index names the keys the pack does not serve
-        notes.append(f"Not given: {', '.join(others)}")
-    if material.labelled:  # R43.4: the article says itself that nobody read them
-        notes.append("# Not verified, support nothing")
-        notes += [f"- `{key}`" for key in sorted(material.labelled)]
-    library.write_pack(texts, copy / "sources", notes)
     if material.rules:  # R45.1: the project's rules under their own names; a taken name gets a suffix
         names = _rule_names(material.rules)
         (copy / "rules").mkdir()
@@ -710,6 +702,18 @@ def _build_copy(
         )
     elif not material.answers:
         _write_remarks(material, copy)
+
+
+def _write_sources(material: Material, texts: Mapping[str, str], copy: Path) -> None:
+    """Give the reviewer the readable texts of the served copies and an index that names the keys left out."""
+    notes = []
+    others = [key for key in material.copies if key not in texts]
+    if others:  # R24.17: the index names the keys the pack does not serve
+        notes.append(f"Not given: {', '.join(others)}")
+    if material.labelled:  # R43.4: the article says itself that nobody read them
+        notes.append("# Not verified, support nothing")
+        notes += [f"- `{key}`" for key in sorted(material.labelled)]
+    library.write_pack(texts, copy / "sources", notes)
 
 
 def _write_remarks(material: Material, copy: Path) -> None:

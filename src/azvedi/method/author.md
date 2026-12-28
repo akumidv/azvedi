@@ -99,8 +99,9 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
    An older article gets its numbers when it is next reworked; until then `check` prints a note.
 5. **Check:** `azvedi check <unit path>` — add `--run` when the plan declares `[[plan.execution]]`; it runs them and
    compares the numbers. Fix every `ERROR`; read every `note`.
-6. **Have the general phrases checked** before the first review, by an agent that did not write the text; an economical model will do. It
-   goes through the article, the answer in `solution.md` and the captions and labels made by the code, and lists:
+6. **Have the general phrases checked** before the first review, by a strong model that did not write the text: to think of the case
+   in which a phrase fails is judgement, and in the first measurement an economical model missed many. It goes through the article,
+   the answer in `solution.md` and the captions and labels made by the code, and lists:
    - every statement that sounds general: "always", "never", "needs", "means", "shows", "the more … the more", a definition, a summary;
    - every piece of advice: what the learner is told to do, and what happens when they follow it to the end.
 

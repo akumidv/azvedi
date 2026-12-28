@@ -43,15 +43,15 @@ mode = "remind"            # off | remind | enforce: the hook holds the main ses
 # or "own", the model of the harness the session runs in; an empty list means "own".
 # plan = ["engine-a", "own"]                            # plan and gap-check need a verifier-level engine
 # gap-check = ["engine-a", "own"]
-# phrase-check = ["engine-b", "own"]                    # phrase-check and source-search take a worker-level one too
-# source-search = ["engine-b", "own"]
+# phrase-check = ["own", "engine-a"]                    # verifier-level too, and not the model that wrote the text
+# source-search = ["engine-b", "own"]                   # a worker-level engine will do
 # write = ["own"]                                       # write and edit take only "own"
 # edit = ["own"]
 # external = ["source-search"]                          # the kinds whose material may go to an engine; none by default
 # never = [".env", ".env.*", "*/.env", "*/.env.*"]      # project paths never given to an engine
 
-# The agent or model of a harness for each level: strong (plan, gap-check), author (write),
-# worker (phrase-check, source-search, edit). The hook of [delegation] takes author and worker from here.
+# The agent or model of a harness for each level: strong (plan, gap-check, phrase-check),
+# author (write), worker (source-search, edit). The hook of [delegation] takes author and worker from here.
 # [own.claude]
 # strong = "..."
 # author = "..."

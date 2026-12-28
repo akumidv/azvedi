@@ -1490,6 +1490,8 @@ or a comment, a link, and a bracket whose second part is a number or a single le
   `unit tests/checks/test_citations.py::test_a_claim_text_must_cite_its_entry`.
 - **R42.6 — Not a reference.** GIVEN `[1, 3]`, `[0, T]`, `[1](#a)` and `x[1]` in a code span · WHEN `check` runs · THEN none counts. Test:
   `unit tests/checks/test_citations.py::test_what_is_no_reference`.
+- **R42.9 — Before a colon.** GIVEN `see [3]:` or `[3, p. 7]:` in a line · WHEN `check` runs · THEN it counts as a reference; `[3]:` that begins a line is a link definition and does not.
+  Test: `unit tests/checks/test_citations.py::test_what_counts_as_a_reference`, `unit tests/checks/test_citations.py::test_what_is_no_reference`.
 - **R42.7 — Older article.** GIVEN an article that cites keys without a numbered list · WHEN `check` runs · THEN it gives one note and
   no error. Test:
   `unit tests/checks/test_citations.py::test_a_cited_key_without_a_list_is_one_note`.
@@ -1584,6 +1586,8 @@ sandbox is built.
   `unit tests/review/test_driver.py::test_a_failed_rerun_stops_the_review`.
 - **R47.2 — uv's environment.** GIVEN `UV_PROJECT_ENVIRONMENT` or `UV_NO_SYNC` set by the caller · WHEN the code is rerun · THEN they reach it; any other variable outside the
   short list, `UV_PUBLISH_TOKEN` included, does not. Test: `unit tests/review/test_rerun.py::test_only_named_variables_reach_the_code`.
+- **R47.3 — Unreadable copy.** GIVEN a cited PDF from which `sources.pdf_text` gets no text · WHEN `review` runs · THEN it stops naming the key before the code is run and before any engine
+  is called. Test: `unit tests/review/test_driver.py::test_an_unreadable_pdf_stops_the_review_before_the_code`.
 
 ### R48 — A plan for an article that is already written · ADDED (D-PLAN-OLD, ADR 0001 D14) · A17.5
 
@@ -1636,6 +1640,8 @@ sandbox is built.
 - **R52.3 — Little text.** GIVEN a whole text copy with under 1500 words of readable text · WHEN `sources add` runs · THEN the row is written and a note gives the number of words; a PDF, a
   fragment and a `git:` file get none. Test: `unit tests/sources/test_sources.py::test_add_notes_a_thin_text_copy`,
   `unit tests/sources/test_sources.py::test_add_says_nothing_of_other_copies`.
+- **R52.4 — A PDF without text.** GIVEN `sources.pdf_text` and a PDF it reads no text from · WHEN `sources add` runs · THEN the row is written and a note names the reason; without the command
+  nothing is said. Test: `unit tests/sources/test_sources.py::test_add_notes_a_pdf_that_gives_no_text`.
 
 ### R53 — The topics of a plan are checked · ADDED (D-PLAN-TOPICS, ADR 0002 D13) · A17.5
 
@@ -1677,6 +1683,8 @@ sandbox is built.
   `.azvedi/work.jsonl` keeps engine, model, tokens and replacements. Test:
   `unit tests/test_work_command.py::test_an_engine_out_of_reach_is_remembered_and_the_next_one_works`,
   `unit tests/test_work_command.py::test_any_other_failure_stops_keeps_the_folder_and_tries_no_other`.
+- **R54.8 — Phrases need a strong model.** GIVEN `phrase-check` · WHEN the command picks who does it · THEN it takes a verifier-level engine or the `strong` agent of the harness, never a
+  worker-level one (D-PHRASE-LEVEL, ADR 0001 D17). Test: `unit tests/test_work_command.py::test_the_check_of_general_phrases_needs_a_strong_model`.
 
 ### R55 — A long article is a reason to look at the section · ADDED (D-SECTION-REVIEW, ADR 0007 D08) · A17.6
 

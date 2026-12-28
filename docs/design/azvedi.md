@@ -959,6 +959,7 @@ and accepted the disposition of the four external reviews of v1.
 | D-REVIEW-OUTCOME | an outcome that promises more than a right text gives is a major finding, not a blocking one | [0001 D12](../adr/0001-trust-loop.md#d12) |
 | D-CHANGE-MAJOR | a serious finding of a change review quotes the false statement; a full review starts the rounds anew; a minor finding that needs new text is deferred | [0001 D13](../adr/0001-trust-loop.md#d13) |
 | D-GENERAL-PHRASES | before the first review an agent that did not write the text looks for a counterexample to every general phrase | [0001 D16](../adr/0001-trust-loop.md#d16) |
+| D-PHRASE-LEVEL | that check needs a strong model that is not the author; compared on the next article, dropped if it gains nothing | [0001 D17](../adr/0001-trust-loop.md#d17) |
 | D-CLAIM-STATEMENT | a claim of the plan carries its sentence in `statement`, optional; `value` of a run may wait for the code | [0002 D11](../adr/0002-evidence.md#d11) |
 | D-SRC-GIT | `sources add` takes one file of a `git:` source at its commit | [0002 D12](../adr/0002-evidence.md#d12) |
 | D-PLAN-TOPICS | the plan holds `[[plan.topic]]`: each topic, how it is treated and the claims that carry it; `check` refuses a required topic without a claim | [0002 D13](../adr/0002-evidence.md#d13) |

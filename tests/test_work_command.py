@@ -149,12 +149,12 @@ def test_the_machine_replaces_each_key_it_names_and_own_by_harness(desk, capsys)
     )
     machine_file('plan = ["own"]\n[own.claude]\nstrong = "m1"\n')
     _, out, _ = desk.run(capsys)
-    assert "plan [strong]: own" in out and "phrase-check [worker]: lens (may be used)" in out
+    assert "plan [strong]: own" in out and "phrase-check [strong]: lens (may be used)" in out
     _, out, _ = desk.do(capsys, "plan")
     assert "agent or model (claude): m1" in out and "agent or model (other): q" in out
     _, out, _ = desk.do(capsys, "phrase-check", "--harness", "claude")
     assert desk.steps("lens")  # the project's list decides where the machine names none
-    machine_file('phrase-check = ["own"]\n[own.claude]\nstrong = "m1"\n')
+    machine_file('phrase-check = ["own"]\n[own.claude]\nworker = "m1"\n')
     _, out, _ = desk.do(capsys, "phrase-check", "--harness", "claude")
     assert "no agent is registered" in out  # the machine's table of a harness replaces the whole project table
 
@@ -217,9 +217,18 @@ def test_own_prints_the_agent_the_instructions_and_the_material(desk, capsys):
     assert not desk.record() and not desk.steps("lens")
 
 
+def test_the_check_of_general_phrases_needs_a_strong_model(desk, capsys):
+    levels = '[own.claude]\nstrong = "big"\nworker = "small"\n'
+    desk.contract(f'{EXTERNAL}\nphrase-check = ["cheap", "own"]', desk.engine("cheap", "worker"), rest=levels)
+    code, out, err = desk.do(capsys, "phrase-check")
+    assert code == 0, err
+    assert "agent or model (claude): big" in out and "small" not in out
+    assert not desk.steps("cheap")
+
+
 def test_own_without_a_registered_agent_says_so(desk, capsys):
     desk.contract("", rest='[own.claude]\nstrong = "big"\n')
-    for kind, words in (("plan", ("--harness", "other")), ("edit", ()), ("phrase-check", ())):
+    for kind, words in (("plan", ("--harness", "other")), ("edit", ()), ("source-search", ("--source", "web:knots"))):
         code, out, _ = desk.do(capsys, kind, *words)
         assert code == 0 and "no agent is registered" in out, kind
 
@@ -338,7 +347,7 @@ def test_an_engine_works_in_a_folder_of_the_given_files_only(desk, capsys):
 
 
 def test_out_writes_a_new_file_and_prints_nothing(desk, capsys):
-    desk.contract(f'{EXTERNAL}\nphrase-check = ["cheap"]', desk.engine("cheap", "worker"))
+    desk.contract(f'{EXTERNAL}\nphrase-check = ["lens"]', desk.engine("lens"))
     out_file = desk.root / "answer.md"
     code, out, err = desk.do(capsys, "phrase-check", "--out", str(out_file))
     assert code == 0, err

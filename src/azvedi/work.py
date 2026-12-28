@@ -23,7 +23,7 @@ LEVEL_OF: Mapping[str, str] = {
     "plan": "strong",
     "gap-check": "strong",
     "write": "author",
-    "phrase-check": "worker",
+    "phrase-check": "strong",
     "source-search": "worker",
     "edit": "worker",
 }

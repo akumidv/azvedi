@@ -174,7 +174,8 @@ Decision-ID: DEC-0007/D07 · Code: D-GAP-CHECK
 - **Scope:** new units and older ones planned anew. Changes [D04](#d04) for the unit skeleton: one pass writes it, a second one looks for gaps.
 - **Premises:** D04 took one pass for a skeleton because an accepted theme outline already bounds it; no outline tool is built, so nothing bounds it.
   In the reference a second strong model, writing its own list before it opened the plans, found 30 gaps in seven plans, 22 of them needed by the
-  outcome, for about 18 thousand tokens a unit; adding to one finished article cost 176 thousand.
+  outcome, for about 22 thousand tokens a unit; adding to one finished article cost 200 thousand (new input and output, without what was
+  read from the cache; corrected on 2026-12-28, the first numbers were the size of the last request).
 - **Choice:** (a) every new unit; plans of one section may be checked together. The main session accepts a gap only when the outcome cannot be reached without
   it. The owner's bound: an article may be somewhat longer when that treats its topic rightly and readably, and it does not grow without end, since
   a unit covers one direction and not everything around it.

@@ -32,7 +32,7 @@ reads, a mid-level model writes. Read it again after the context was compacted.
    number and place, `[1, §12.2.4]`; the sources are a numbered list with keys. Your own reasoning carries no number.
 5. **Check:** `azvedi check <unit id>`; fix every `ERROR`, read every `note`. Add `--run` when the plan declares
    executions: it runs them from the project root and compares the numbers they print.
-6. **General phrases:** before the first review have an economical agent that did not write the text look for a counterexample to every general
+6. **General phrases:** before the first review have a strong model that did not write the text look for a counterexample to every general
    statement and piece of advice (`author.md`, step 6); the main session decides on what it returns.
 7. **State:** `azvedi status <unit id>`. Leave a new unit as a draft; only a review and `azvedi stamp` make it verified.
 

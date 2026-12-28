@@ -148,9 +148,9 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "strong": { "type": "string", "description": "For the kinds plan and gap-check." },
+            "strong": { "type": "string", "description": "For the kinds plan, gap-check and phrase-check." },
             "author": { "type": "string", "description": "For the kind write." },
-            "worker": { "type": "string", "description": "For the kinds phrase-check, source-search and edit." }
+            "worker": { "type": "string", "description": "For the kinds source-search and edit." }
           }
         }
       }

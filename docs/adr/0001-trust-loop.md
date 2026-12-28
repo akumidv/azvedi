@@ -404,10 +404,28 @@ Decision-ID: DEC-0001/D16 · Code: D-GENERAL-PHRASES
   condition and written as a general one. One of them was quoted correctly from a book. The first full review reported two of the six;
   the blind plan found none.
 - **Choice:** (a) an agent that did not write the text lists the general statements and the advice, and looks for a counterexample to each; the main session
-  decides. An economical model does it. A thesis taken from a source is asked whether it is true in general or only in the source's case.
+  decides. An economical model does it (replaced by [D17](#d17)). A thesis taken from a source is asked whether it is true in general or only in the source's case.
 - **Alternatives rejected:** (b) a second full review every time — dearer and late, after the fixes; (c) leaving it to the rounds — one such phrase
   costs a round. A limit over all rounds since the stamp was not proposed: the second full review of the trial found a real major finding.
 - **Consequences:** one more pass per article. Its use is not measured yet: the next article records how many rows were accepted and how many major findings of
   this kind the review still made.
 - **Reconsider if:** the review goes on finding such phrases after the pass, or the pass returns mostly noise.
 - **Links:** [method/author.md](../../src/azvedi/method/author.md), step 6; [method/revise.md](../../src/azvedi/method/revise.md).
+
+<a id="d17"></a>
+### D17 — The check of general phrases needs a strong model
+
+Decision-ID: DEC-0001/D17 · Code: D-PHRASE-LEVEL
+
+- **Scope:** who does the check of [D16](#d16). Replaces its sentence "An economical model does it"; the rest of D16 stays.
+- **Premises:** the first measured use, on backtesting 05.02. A worker-level model (Haiku) returned 59 rows, 19 of them accepted, for
+  114 thousand tokens of new input, 1.14 million read from the cache and 38 thousand of output. The full review after it
+  still made 12 major findings, 8 of them of this very kind; over all review runs so far there were 10. Finding the case in which a phrase fails is judgement, and by
+  [0006 D01](0006-token-economy.md#d01) judgement belongs to the verifier level.
+- **Choice:** (a) a strong model that is not the author. In the reference the session's own strong model comes first. The next article, backtesting 05.01, is the comparison.
+- **Alternatives rejected:** (b) the same level with a longer instruction — the instruction already asks for a counterexample to each phrase; (c) dropping the check — kept as
+  the way back if the comparison shows no gain.
+- **Consequences:** `phrase-check` of `azvedi work` takes a verifier-level engine or the `strong` agent; a worker-level engine registered for it is passed over with the reason. The
+  check becomes dearer, by how much is measured on 05.01. One article measured so far; the comparison will be two different articles, not one text checked twice.
+- **Reconsider if:** on 05.01 the full review still finds as many major general phrases: then the step is dropped (option c).
+- **Links:** [D16](#d16); [method/author.md](../../src/azvedi/method/author.md), step 6; spec [R54.8](../specs/azvedi.spec.md).

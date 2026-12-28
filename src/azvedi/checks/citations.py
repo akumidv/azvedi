@@ -16,11 +16,12 @@ from azvedi.sources import access, grammar, library, numbered
 _LINKED = re.compile(r"\]\(\s*https?://|<\s*https?://")
 # A reference: [N] or [N, place], N from 1 to 999 without a leading zero. The place must not start with a digit,
 # a minus or a plus (ASCII or U+2212) and must hold a digit or two letters in a row, so `[1, 3]`, `[1, -5]`,
-# `[1, n]` and `[0, T]` are no references. Nor is one after `]` or `!` or before `(`, `[` or `:`: a link, an image
-# or a definition, not a citation.
+# `[1, n]` and `[0, T]` are no references. Nor is one after `]` or `!` or before `(` or `[`: a link or an
+# image, not a citation. `[N]:` that begins a line is a link definition; before any other colon the reference counts.
 _REFERENCE = re.compile(
-    r"(?<![\]!])\[(?P<number>[1-9][0-9]{0,2})"
-    r"(?:,\s*(?P<place>(?![\s0-9+\-\u2212])[^\[\]]*?(?:\d|[^\W\d_]{2})[^\[\]]*))?\](?![\[:\(])"
+    r"(?!(?:(?<=^)|(?<=^ )|(?<=^  )|(?<=^   ))\[[0-9]+\]:)(?<![\]!])\[(?P<number>[1-9][0-9]{0,2})"
+    r"(?:,\s*(?P<place>(?![\s0-9+\-\u2212])[^\[\]]*?(?:\d|[^\W\d_]{2})[^\[\]]*))?\](?![\[\(])",
+    re.MULTILINE,
 )
 # A code span ends with as many backticks as it starts with and never crosses a blank line: a stray backtick is text.
 _CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)\1(?!`)", re.DOTALL)

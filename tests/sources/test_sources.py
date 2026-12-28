@@ -2,6 +2,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import sys
 
 import pytest
 
@@ -559,6 +560,27 @@ def test_add_notes_a_thin_text_copy(project, capsys, suffix, text, count):
         "it may be an announcement or an abstract, not the work"
     ) in capsys.readouterr().out
     assert len(rows_of(project)) == 1
+
+
+@pytest.mark.parametrize(
+    ("command", "reason"),
+    [
+        ([sys.executable, "-c", "pass"], "no text from the PDF of web:a"),
+        (["/no/such/program"], "/no/such/program"),
+        ([sys.executable, "-c", "print('words')"], None),
+        ([], None),
+    ],
+)
+def test_add_notes_a_pdf_that_gives_no_text(project, capsys, command, reason):
+    project.write(
+        "study.toml",
+        "schema = 1\ngoal = { kind = 'learn' }\nlanguage = { texts = 'en' }\n"
+        f"[sources]\npdf_text = {json.dumps(command)}\n",
+    )
+    assert run(project, "add", "web:a", str(book(project, "scan", b"%PDF a scan"))) == 0
+    notes = [line for line in capsys.readouterr().out.splitlines() if line.startswith("note")]
+    assert len(notes) == (reason is not None) and all(reason in note for note in notes)
+    assert len(rows_of(project)) == 1  # the row is written either way
 
 
 @pytest.mark.parametrize(

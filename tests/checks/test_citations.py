@@ -184,6 +184,9 @@ def test_a_table_is_part_of_its_block(project):
         ("[5, §4]", 5),
         ("[5, p. 7]", 5),
         ("[999]", 999),
+        ("see [5]:", 5),
+        ("The guide [5, p. 7]: a knot.", 5),
+        ("\n\n[5, p. 7]: a knot.", 5),
     ],
 )
 def test_what_counts_as_a_reference(project, form, number):
@@ -209,7 +212,8 @@ def test_what_counts_as_a_reference(project, form, number):
         "[1000]",
         "[5](README.toml)",
         "[5][x]",
-        "see [5]:",
+        "\n\n[5]: https://knots.example/guide",
+        "\n\n   [5]: https://knots.example/guide",
         "![5]",
         "a][5]",
         "`[5]`",
