@@ -6,6 +6,8 @@ alone does not show where its surplus could go. So the section is looked at whol
 - **when its units are planned,** after the check for gaps and before the texts are written: moving a topic costs a line then;
 - **when its units are written:** what grew, what is told twice, what a reader still cannot find.
 
+A new course or theme is planned as [course.md](course.md) says, before any of this.
+
 An old section is looked at when its turn comes, not all of them at once. `azvedi check` prints a note for an article longer than `[check].max_words` of `study.toml`. It is a reason
 to look and not an error: a long article that reads well may stay.
 

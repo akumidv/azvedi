@@ -3,7 +3,7 @@ import pytest
 from azvedi import cli
 from azvedi.attach import paths, skills
 
-NAMES = ("azvedi-author", "azvedi-library", "azvedi-review", "azvedi-sources")
+NAMES = ("azvedi-author", "azvedi-course", "azvedi-library", "azvedi-review", "azvedi-sources")
 FOLDERS = (".claude/skills", ".agents/skills")
 STUBS = [f"{folder}/{name}/SKILL.md" for folder in FOLDERS for name in NAMES]
 STUB = ".agents/skills/azvedi-library/SKILL.md"

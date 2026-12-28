@@ -200,3 +200,19 @@ Decision-ID: DEC-0007/D08 · Code: D-SECTION-REVIEW
 - **Consequences:** words do not measure readability, so the note is a reason to look and never an error. A split of a verified unit costs a new review.
 - **Reconsider if:** the second look changes nothing in several sections, or sections go on growing.
 - **Links:** method `section.md`; spec [R55](../specs/azvedi.spec.md).
+
+<a id="d09"></a>
+### D09 — A course is planned by the method first, by the outline tools later
+
+Decision-ID: DEC-0007/D09 · Code: D-COURSE-SCOPE
+
+- **Scope:** what is built now of the theme outline ([D01](#d01), [D03](#d03), [D04](#d04)), and where its result lives until the tools exist.
+- **Premises:** the outline tools (`pack outline`, `coverage`, `outline.toml`) are designed and not built. The reference began a new course without them, and its session first
+  gave the whole list to one model with borders of its own, which D01 and D04 exist to prevent.
+- **Choice:** (a) the skill `azvedi-course` and the method page `course.md` now: two lists of topics made apart, compared with tables of contents, the owner accepts. The plan is a page
+  of the project with a table that has the fields of an outline item: number, result, prerequisites, level, basis. The tools follow after a trial on the first course.
+- **Alternatives rejected:** (b) all tools at once — much code before anything shows which of them is needed; (c) the skill with one list — the gaps of one model stay unseen.
+- **Consequences:** coverage is compared by a model and not by a program, and units that are only planned do not appear in `azvedi plan author`. D01, D03 and D04 stay in force: this block
+  sets the order of building.
+- **Reconsider if:** the second list finds nothing in two courses, or a course is planned whose size a page no longer holds.
+- **Links:** design §17; spec [R26, R27, R28](../specs/azvedi.spec.md); method `course.md`, `briefs/course-list.md`.
