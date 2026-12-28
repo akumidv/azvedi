@@ -223,6 +223,17 @@
         "default_track": { "type": "string", "minLength": 1, "description": "The track of a plan with neither --track nor --outcome; without it such a plan covers every unit." },
         "learner_state": { "type": "string", "minLength": 1, "description": "Path, from the project root, of the state file the reader writes; `azvedi plan` only reads it." },
         "ladder": { "type": "array", "default": [3, 7, 14, 30, 60, 120], "minItems": 1, "items": { "type": "integer", "minimum": 1 }, "description": "Days until the next revision, by box; strictly increasing." },
+        "hours_per_week": { "type": "number", "description": "Hours a week of `plan by-date`, larger than 0; --hours replaces it." },
+        "effort": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {},
+          "description": "The default times of `plan by-date`, in minutes; the package has none of its own.",
+          "properties": {
+            "study": { "type": "integer", "minimum": 1, "description": "First study of a unit that declares no effort_minutes." },
+            "revision": { "type": "integer", "minimum": 1, "description": "One revision of a unit." }
+          }
+        },
         "tracks": {
           "type": "object",
           "default": {},

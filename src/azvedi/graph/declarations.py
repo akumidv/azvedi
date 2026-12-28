@@ -32,11 +32,16 @@ class Index:
 
 @dataclasses.dataclass(frozen=True)
 class Material:
-    """The graph of a project, the title of each of its units and the data files whose plan is not filled in yet."""
+    """The graph of a project, the title of each of its units and the data files whose plan is not filled in yet.
+
+    `efforts` holds the minutes of the units that declare `effort_minutes`; `practice` the units with a practice part.
+    """
 
     graph: model.Graph
     titles: Mapping[str, str]
     unfinished: tuple[str, ...] = ()
+    efforts: Mapping[str, int] = dataclasses.field(default_factory=dict)
+    practice: frozenset[str] = frozenset()
 
 
 def read(root: Path, contract: study.Contract, found: Sequence[units.Unit]) -> Material:
@@ -48,10 +53,16 @@ def read(root: Path, contract: study.Contract, found: Sequence[units.Unit]) -> M
     declared = []
     titles = {}
     unfinished = []
+    efforts = {}
+    practice = set()
     for unit in (unit for unit in found if unit.kind == model.UNIT):
         text = _article(unit, root)
         titles[unit.id] = markers.title(text) or ""
+        if any(part.marker == "practice" and not part.is_empty for part in markers.parts(text, contract.markers)):
+            practice.add(unit.id)
         plan, empty = _plan(unit, root)
+        if plan is not None and plan.effort_minutes is not None:
+            efforts[unit.id] = plan.effort_minutes
         if empty:
             unfinished.append(unit.data.relative_to(root).as_posix())
         if plan is None or (empty and not plan.prerequisites and not plan.entries):
@@ -61,7 +72,8 @@ def read(root: Path, contract: study.Contract, found: Sequence[units.Unit]) -> M
             data = unit.data.relative_to(root).as_posix()
             raise schema.RecordError(f"{data}: prerequisite {twice[0]!r} of unit {unit.id!r} is named twice in [plan]")
         declared.append(from_plan(unit.id, plan, contract.aliases))
-    return Material(model.build(declared, index.pages), titles, tuple(sorted(unfinished)))
+    graph = model.build(declared, index.pages)
+    return Material(graph, titles, tuple(sorted(unfinished)), efforts, frozenset(practice))
 
 
 def indexed(root: Path, found: Sequence[units.Unit]) -> Index:

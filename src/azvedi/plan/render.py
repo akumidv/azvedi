@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import json
 from collections.abc import Mapping, Sequence
 
 from azvedi.contract import study
-from azvedi.plan import author, revision
+from azvedi.plan import author, by_date, revision
 from azvedi.plan import study as study_plan
 
 SHOWN = 3  # names listed before a count
@@ -198,6 +199,136 @@ def author_json(plan: author.Plan, titles: Mapping[str, str]) -> str:
         "circles": [dataclasses.asdict(circle) for circle in plan.circles],
     }
     return json.dumps(document, ensure_ascii=False, indent=2)
+
+
+def by_date_text(plan: by_date.Plan, titles: Mapping[str, str], said: Mapping[str, str]) -> str:
+    """Return the by-date plan as lines: the result, the weeks, then what is left out and what is uncertain."""
+    budget = plan.budget
+    lines = [f"{_heading('by_date', plan.track, said)}, {budget.date}"]
+    result = said["by_date_fits" if plan.fits else "by_date_short"]
+    lines.append(
+        result.format(
+            deadline=budget.deadline,
+            covered=len(plan.covered),
+            targets=len(plan.targets),
+            needed=_hours(plan.needed_study + plan.needed_revision),
+            available=_hours(plan.available),
+        )
+    )
+    if not plan.with_state:
+        lines.append(said["no_state"])
+    lines += ["", *_week_lines(plan.weeks, titles, said)]
+    if plan.unpaid_revisions:
+        lines.append(said["unpaid"].format(count=plan.unpaid_revisions))
+    if plan.uncovered:
+        lines += ["", said["uncovered"]]
+        for row in plan.uncovered[:LISTED]:
+            path = f" ({' -> '.join(row.path)})" if row.path else ""
+            lines.append(f"  {row.target}: {said[f'reason_{row.reason}']}{path}")
+        lines += _rest(len(plan.uncovered), said)
+    if plan.chain.units:
+        lines += ["", said["chain"]]
+        lines += [f"  {number}. {unit}" for number, unit in enumerate(plan.chain.units[:LISTED], 1)]
+        lines += _rest(len(plan.chain.units), said)
+        lines.append(
+            said["chain_weeks"].format(
+                weeks=f"{plan.chain.minutes / budget.weekly_minutes:.1f}" if budget.weekly_minutes else "-",
+                left=f"{(budget.deadline - budget.date).days / 7:.1f}",
+                unknown=plan.chain.unknown,
+            )
+        )
+    lines.append("")
+    if plan.unknown_effort:
+        lines.append(said["unknown_effort"].format(count=len(plan.unknown_effort)))
+        lines += [f"  {unit}" for unit in plan.unknown_effort[:LISTED]]
+        lines += _rest(len(plan.unknown_effort), said)
+    if budget.revision_minutes is None:
+        lines.append(said["unknown_revision"])
+    if plan.lower_bound:
+        lines.append(said["lower_bound"])
+    lines.append(said["on_default"].format(count=plan.on_default))
+    lines.append(said["assumption"])
+    lines.append(said["practice"].format(count=len(plan.practice)))
+    return "\n".join(lines + _unknown_id_lines(plan.unknown_ids, said))
+
+
+def by_date_json(plan: by_date.Plan, titles: Mapping[str, str]) -> str:
+    """Return the by-date plan as one JSON document."""
+    budget = plan.budget
+    document = {
+        "schema": 1,
+        "plan": "by-date",
+        "track": dataclasses.asdict(plan.track),
+        "date": budget.date.isoformat(),
+        "by": budget.deadline.isoformat(),
+        "weekly_minutes": budget.weekly_minutes,
+        "effort": {"study": budget.study_minutes, "revision": budget.revision_minutes},
+        "learner_state": plan.with_state,
+        "fits": plan.fits,
+        "available_minutes": plan.available,
+        "needed_minutes": {"study": plan.needed_study, "revision": plan.needed_revision},
+        "lower_bound": plan.lower_bound,
+        "targets": plan.targets,
+        "covered": plan.covered,
+        "uncovered": [dataclasses.asdict(row) for row in plan.uncovered],
+        "weeks": [
+            {
+                "number": number,
+                "start": week.start.isoformat(),
+                "end": week.end.isoformat(),
+                "available_minutes": week.available,
+                "used_minutes": week.used,
+                "units": [{**dataclasses.asdict(item), "title": titles.get(item.unit, "")} for item in week.items],
+                "revisions": week.revisions,
+            }
+            for number, week in enumerate(plan.weeks, 1)
+        ],
+        "unpaid_revisions": plan.unpaid_revisions,
+        "longest_chain": dataclasses.asdict(plan.chain),
+        "unknown_effort": plan.unknown_effort,
+        "units_on_default_time": plan.on_default,
+        "practice_units": plan.practice,
+        "unknown_state_ids": plan.unknown_ids,
+    }
+    return json.dumps(document, ensure_ascii=False, indent=2)
+
+
+def _hours(minutes: int) -> str:
+    return f"{minutes / 60:.1f}"
+
+
+def _week_lines(weeks: Sequence[by_date.Week], titles: Mapping[str, str], said: Mapping[str, str]) -> list[str]:
+    """One block per week; neighbouring weeks with nothing in them share one line."""
+    lines = []
+    numbered = enumerate(weeks, 1)
+    for is_quiet, group in itertools.groupby(numbered, key=lambda pair: not (pair[1].items or pair[1].revisions)):
+        rows = list(group)
+        if is_quiet:
+            (first, begun), (last, ended) = rows[0], rows[-1]
+            key = "quiet_week" if first == last else "quiet_weeks"
+            lines.append(said[key].format(number=first, first=first, last=last, start=begun.start, end=ended.end))
+            continue
+        for number, week in rows:
+            lines.append(
+                said["week"].format(
+                    number=number,
+                    start=week.start,
+                    end=week.end,
+                    used=week.used,
+                    available=week.available,
+                    revisions=week.revisions,
+                )
+            )
+            lines += [f"    {_item_line(item, titles, said)}" for item in week.items[:LISTED]]
+            lines += _rest(len(week.items), said)
+    return lines
+
+
+def _item_line(item: by_date.Item, titles: Mapping[str, str], said: Mapping[str, str]) -> str:
+    title = titles.get(item.unit, "")
+    name = item.unit + (f" \N{EM DASH} {title}" if title else "")
+    time = said["minutes_unknown"] if item.minutes is None else said["minutes"].format(minutes=item.minutes)
+    return f"{name}: {time}" + (f", {said['continued']}" if item.continued else "")
 
 
 def _first(names: Sequence[str], said: Mapping[str, str]) -> str:

@@ -206,3 +206,18 @@ Decision-ID: DEC-0003/D10 · Code: D-LEARNER-STATE
   Attempts (`{task, result, at, digest}`) are read when present; until a reader writes them no outcome counts as demonstrated.
 - **Reconsider if:** the reader moves into the package, or a learner works without a reader.
 - **Links:** design §11; spec [R16](../specs/azvedi.spec.md).
+
+<a id="d11"></a>
+### D11 — Two default times stand in for the units that declare none
+
+Decision-ID: DEC-0003/D11 · Code: D-EFFORT
+
+- **Scope:** the minutes a by-date plan counts for studying a unit and for one revision of it.
+- **Premises:** a plan by weeks needs times; `effort_minutes` is optional and almost no unit of the reference has it; an effort is never guessed (spec R17.3).
+- **Choice:** (a) two numbers of the contract, `[plan.effort]`: `study` and `revision`, in minutes. `effort_minutes` of a unit replaces `study` for it. They are the
+  owner's statement and not a guess of the tool; without them the effort is unknown and reported so. The reference starts with 60 and 15.
+- **Alternatives rejected:** (b) minutes from the number of words and a reading speed — formulas and code read differently, so it is precise only in looks;
+  (c) `effort_minutes` alone — no plan until some 270 units are filled in.
+- **Consequences:** long and short units count alike, so one week may be off while the whole is roughly right; the plan names how many units stand on a default.
+- **Reconsider if:** the learner's real times differ from the defaults by a wide margin.
+- **Links:** design §11; spec [R17](../specs/azvedi.spec.md).

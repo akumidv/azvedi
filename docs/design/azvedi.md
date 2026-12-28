@@ -603,7 +603,7 @@ Unacknowledged proposals are listed apart (§9).
   the longest chain of hard prerequisites in weeks — its summed declared effort at the weekly budget, units of unknown
   effort reported as such — and a target whose chain exceeds the weeks remaining is infeasible whatever the rest of
   the budget. If it cannot fit, return a prerequisite-closed partial plan by declared outcome priority,
-  with uncovered outcomes and reasons (missing material, insufficient hours, unknown effort). Rebuild from current
+  with uncovered outcomes and reasons (missing material, insufficient hours, a chain that is too long); unknown effort is listed apart. Rebuild from current
   progress when the learner falls behind.
 - **author** — missing or unverified units blocking the selected outcomes, ranked by the outcomes they unblock;
   learner time and authoring effort stay separate.
@@ -616,8 +616,8 @@ editorial restamps; attempts without a digest stay as history and do not count; 
 learner readiness (`demonstrated`) are never merged.
 
 **Effort** is declared in the unit's skeleton (`effort_minutes`, optional, §17), else taken from the contract's
-default for the unit kind; with neither it is unknown, reported and never guessed. The by-date practice line counts the
-units of the track that carry a goal practice part.
+`[plan.effort].study`; with neither it is unknown, reported and never guessed. One revision takes
+`[plan.effort].revision`. The by-date practice line counts the units of the track that carry a goal practice part.
 
 ## 12. Reader and charts (extras)
 
@@ -991,6 +991,7 @@ and accepted the disposition of the four external reviews of v1.
 | D-PREREQ-FORM | the list stays; `[[plan.prerequisite]]` for helpful and conditional ones | [0003 D08](../adr/0003-graph-similarity-plans.md#d08) |
 | D-TRACK-FORM | targets and routes may name folders; no track means every unit | [0003 D09](../adr/0003-graph-similarity-plans.md#d09) |
 | D-LEARNER-STATE | azvedi reads the reader's progress file, named in the contract, and does not write it | [0003 D10](../adr/0003-graph-similarity-plans.md#d10) |
+| D-EFFORT | `[plan.effort]` gives the minutes of a study and of a revision for units that declare none | [0003 D11](../adr/0003-graph-similarity-plans.md#d11) |
 | D-GENERAL-PHRASES | before the first review an agent that did not write the text looks for a counterexample to every general phrase | [0001 D16](../adr/0001-trust-loop.md#d16) |
 | D-PHRASE-LEVEL | that check needs a strong model that is not the author; compared on the next article, dropped if it gains nothing | [0001 D17](../adr/0001-trust-loop.md#d17) |
 | D-FIX-WORDING | a brief for a fix names the fault and what shows it; the general part goes first, a condition needs a proof; thoughts are numbered, not places | [0001 D18](../adr/0001-trust-loop.md#d18) |

@@ -1,16 +1,18 @@
-"""`azvedi graph` and `azvedi plan study|revision|author`; none of them writes a file."""
+"""`azvedi graph` and `azvedi plan study|revision|author|by-date`; none of them writes a file."""
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime
+import math
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from azvedi.contract import study, units
 from azvedi.graph import declarations, dump
-from azvedi.plan import author, learner, render, revision
+from azvedi.plan import author, by_date, learner, render, revision
 from azvedi.plan import study as study_plan
 from azvedi.status import derived, digest
 
@@ -21,13 +23,14 @@ def add_parser(commands: argparse._SubParsersAction) -> None:
     drawing = commands.add_parser("graph", help=text, description=text)
     drawing.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
     drawing.set_defaults(run=graph)
-    text = "compute a study, revision or author plan"
+    text = "compute a study, revision, author or by-date plan"
     planning = commands.add_parser("plan", help=text, description=text)
     kinds = planning.add_subparsers(dest="kind", required=True)
     for name, function, text in (
         ("study", study_command, "what to study for a track, in order"),
         ("revision", revision_command, "what is due for revision on a date"),
         ("author", author_command, "what to write or finish next for a track"),
+        ("by-date", by_date_command, "what to study and revise in each week until a date"),
     ):
         command = kinds.add_parser(name, help=text, description=text)
         chosen = command if name == "author" else command.add_mutually_exclusive_group()
@@ -39,7 +42,10 @@ def add_parser(commands: argparse._SubParsersAction) -> None:
             command.add_argument("--state", type=Path, help="learner state file; default: plan.learner_state")
         if name == "study":
             command.add_argument("--verified-only", action="store_true", help="plan verified units only")
-        if name == "revision":
+        if name == "by-date":
+            command.add_argument("--by", type=datetime.date.fromisoformat, required=True, help="deadline, YYYY-MM-DD")
+            command.add_argument("--hours", type=float, help="hours a week; default: plan.hours_per_week")
+        if name in ("revision", "by-date"):
             command.add_argument(
                 "--date", type=datetime.date.fromisoformat, help="planning date, YYYY-MM-DD; default: today"
             )
@@ -110,6 +116,41 @@ def author_command(root: Path, contract: study.Contract, args: argparse.Namespac
     else:
         print(render.author_text(plan, material.titles, render.words(contract.language)))
     return 1 if plan.circles else 0
+
+
+def by_date_command(root: Path, contract: study.Contract, args: argparse.Namespace) -> int:
+    """Print the by-date plan; a partial plan is one too, exit 1 only for a circle of required edges."""
+    hours = contract.hours_per_week if args.hours is None else args.hours
+    if hours is None:
+        raise ValueError("no weekly hours: set `hours_per_week` under [plan] of study.toml, or pass --hours")
+    if not (hours > 0 and math.isfinite(hours)):
+        raise ValueError(f"--hours {hours}: must be a number larger than 0")
+    date = args.date or datetime.datetime.now().astimezone().date()
+    if args.by <= date:
+        raise ValueError(f"--by {args.by}: must be after the planning date {date}")
+    track = study_plan.select_track(contract, args.track, args.outcome)
+    path = _state_path(root, contract, args.state)
+    entries = learner.load(path, contract.ladder) if path else {}
+    material, states, _ = _read(root, contract)
+    progress = learner.placed(entries, contract.aliases, material.graph.units)
+    selected = study_plan.scope(material.graph, track, contract.aliases)
+    budget = by_date.Budget(
+        date, args.by, round(hours * 60), contract.ladder, contract.effort.study, contract.effort.revision
+    )
+    computed = study_plan.plan(material.graph, track, states, contract.aliases)
+    plan = by_date.plan(computed, selected, budget, progress.entries, material.efforts)
+    reached = set().union(*selected.needed.values()) if selected.needed else set()
+    plan = dataclasses.replace(
+        plan,
+        practice=tuple(sorted(reached & material.practice)),
+        with_state=path is not None,
+        unknown_ids=progress.unknown,
+    )
+    if args.json:
+        print(render.by_date_json(plan, material.titles))
+    else:
+        print(render.by_date_text(plan, material.titles, render.words(contract.language)))
+    return 1 if computed.is_blocked_by_circle else 0
 
 
 def _name_unfinished(material: declarations.Material) -> None:

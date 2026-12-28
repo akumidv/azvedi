@@ -648,8 +648,8 @@ available, and SHALL still schedule the unaffected targets.
   planned · THEN the outside unit comes first, then the units of the circle one after another, then the target. Test:
   `unit tests/graph/test_build.py::test_a_circle_stands_whole_before_what_needs_it`.
 
-Built: R14, R15 and R16 (`azvedi graph`, `azvedi plan study`, `azvedi plan revision`, `azvedi plan author`) and the readiness rules R17.4–R17.6 and R17.11. Not
-built: outcome priorities, outline items as targets, by-date (the rest of R17). No data file records an editorial restamp yet (A17.18), so `plan revision`
+Built: R14–R17 (`azvedi graph`, `azvedi plan study|revision|author|by-date`). Not built: outcome priorities other than the order a track declares its targets
+in, outline items as targets, minutes for practice. No data file records an editorial restamp yet (A17.18), so `plan revision`
 counts an attempt only at the unit's current digest; R17.5 holds in the readiness function.
 
 ### R16 — Revision follows the ladder and learner outcomes · ADDED (azvedi §11) · A17.8
@@ -696,8 +696,8 @@ record attempts `{task, result, at, digest}` with result `completed | needs-repe
 
 `plan by-date` SHALL allocate weekly hours across first study, due revision and goal practice, counting a prerequisite
 shared by several targets once, its practice line counting the track's units that carry a goal practice part
-(`marker.practice`); SHALL take a unit's effort from its skeleton's `effort_minutes`, else from the contract's default
-for its unit kind, else report it unknown, never guessed; SHALL show in its feasibility report the longest chain of
+(`marker.practice`); SHALL take a unit's effort from its skeleton's `effort_minutes`, else from the contract's
+`[plan.effort].study`, else report it unknown, never guessed; SHALL show in its feasibility report the longest chain of
 hard prerequisites in weeks (its summed declared effort at the weekly budget, unknown effort reported as such) against
 the weeks remaining and mark a target whose chain exceeds them infeasible whatever the rest of the budget, and when
 the selection does not fit SHALL return a prerequisite-closed partial plan by declared priority with uncovered
@@ -732,9 +732,9 @@ through editorial restamps, and an attempt without a digest SHALL stay history o
   weekly budget, a deadline four weeks away and spare hours in the total budget · WHEN planned · THEN that target is
   reported infeasible naming the chain, and the other targets are still scheduled. Test:
   `unit tests/plan/test_by_date.py::test_chain_exceeds_deadline_infeasible`.
-- **R17.10 — Effort sources.** GIVEN one unit whose skeleton declares `effort_minutes = 40`, one without it whose unit
-  kind has a contract default of 30 minutes, and one with neither · WHEN planned · THEN their efforts are 40, 30 and
-  unknown, the last reported as uncertainty. Test:
+- **R17.10 — Effort sources.** GIVEN one unit whose skeleton declares `effort_minutes = 40` and one without it · WHEN
+  planned with `[plan.effort].study = 30`, then without it · THEN their efforts are 40 and 30, then 40 and unknown, the
+  last reported as uncertainty. Test:
   `unit tests/plan/test_by_date.py::test_effort_skeleton_then_kind_default`.
 - **R17.11 — Practice task demonstrates.** GIVEN a completed attempt, at the unit's current digest, of a task in its
   goal practice part · WHEN readiness is computed · THEN the outcome is demonstrated. Test:
@@ -742,6 +742,28 @@ through editorial restamps, and an attempt without a digest SHALL stay history o
 - **R17.12 — Practice line.** GIVEN a track of three units, two of them with a goal practice part · WHEN `plan by-date`
   runs · THEN its practice line counts two units. Test:
   `unit tests/plan/test_by_date.py::test_practice_line_counts_practice_units`.
+- **R17.13 — Revisions before new units.** GIVEN units of the learner state due within a week · WHEN planned · THEN their `[plan.effort].revision` minutes are
+  taken first, a unit in the state is never studied again, and new units get the rest. Test: `unit tests/plan/test_by_date.py::test_revisions_take_time_before_new_units`.
+- **R17.14 — Revisions of this plan.** GIVEN a unit finished in a week · WHEN planned · THEN it enters the ladder at that week's end and each revision, assumed
+  done on its date and completed, sets the next one; the output says so. Test: `unit tests/plan/test_by_date.py::test_revisions_of_units_learned_in_this_plan`.
+- **R17.15 — Overdue and carried.** GIVEN overdue revisions of more minutes than a week has · WHEN planned · THEN they start in the first week and the rest goes to
+  the next one before anything new. Test: `unit tests/plan/test_by_date.py::test_overdue_revisions_come_first_and_carry_over`.
+- **R17.16 — Unpaid at the deadline.** GIVEN a revision due before the deadline that the weeks cannot pay · WHEN planned · THEN it is counted and the plan does not
+  fit. Test: `unit tests/plan/test_by_date.py::test_revisions_that_do_not_fit_are_counted`.
+- **R17.17 — Weeks.** GIVEN a unit longer than a week's time and a deadline that leaves three days over · WHEN planned · THEN the unit goes on as `continued`, weeks
+  run from the planning date, the deadline is no study day and the last week has its share of the minutes by days. Test:
+  `unit tests/plan/test_by_date.py::test_a_unit_over_two_weeks_and_a_short_last_week`.
+- **R17.18 — Missing material.** GIVEN a target that needs a gap or a circle of `required` edges · WHEN planned · THEN it is uncovered as `missing-material` with the
+  path, the others are planned, and only the circle makes exit 1. Test: `unit tests/plan/test_by_date.py::test_missing_material_and_circle`.
+- **R17.19 — Weekly hours.** GIVEN `[plan].hours_per_week` · WHEN `--hours` is given · THEN it replaces the key. Test:
+  `unit tests/plan/test_by_date.py::test_hours_of_the_call_replace_the_contract`.
+- **R17.20 — Wrong input.** GIVEN no weekly hours, hours or times not above 0, or `--by` not after the planning date · WHEN run · THEN exit 2 names what to fix.
+  Test: `unit tests/plan/test_by_date.py::test_input_errors`, `unit tests/plan/test_by_date.py::test_wrong_times_in_the_contract`.
+- **R17.21 — Language and no state.** GIVEN no learner state, in an English and a Russian course · WHEN printed · THEN one line says nothing counts as studied, and
+  weeks with nothing in them share one line. Test: `unit tests/plan/test_by_date.py::test_both_languages_and_no_state`.
+- **R17.22 — Long lists.** GIVEN more than 20 uncovered targets · WHEN printed as text · THEN 20 are listed with a count of the rest, and `--json` holds all. Test:
+  `unit tests/plan/test_by_date.py::test_long_lists_are_cut_in_text_only`.
+- **R17.23 — Read only.** GIVEN a project with a state file · WHEN `plan by-date` runs · THEN no file changes. Test: `unit tests/plan/test_by_date.py::test_nothing_written`.
 
 ## Similarity and decisions
 

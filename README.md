@@ -75,7 +75,7 @@ azvedi review · stamp · restamp · pack · cards               # the independe
 azvedi check · sources [refresh] · coverage · graph · metrics  # checks, source keys, scope coverage, graph, measurements
 azvedi similar UNIT        # like units, sections for a draft, candidate prerequisites: proposals only, writes nothing
 azvedi charts · reader                                       # the extras
-azvedi plan study|revision|author                            # study order, due revision, what to write (by-date: not built)
+azvedi plan study|revision|author|by-date                    # study order, due revision, what to write, weeks to a date
 ```
 
 The core imports only the standard library (Python ≥ 3.12), so `check`, `status`, `verify` and `sync` run in CI

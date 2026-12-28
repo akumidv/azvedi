@@ -93,6 +93,7 @@ class Skeleton:
     theses: tuple[str, ...] = ()
     topics: tuple[Topic, ...] = ()
     entries: tuple[Prerequisite, ...] = ()
+    effort_minutes: int | None = None
 
 
 def load(path: Path) -> Skeleton | None:
@@ -183,4 +184,5 @@ def _build(record: Mapping[str, object], name: str) -> Skeleton:
             )
             for entry in record["prerequisite"]
         ),
+        effort_minutes=record.get("effort_minutes"),
     )

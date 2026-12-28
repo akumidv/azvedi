@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import itertools
+import math
 import tomllib
 from collections.abc import Mapping, Sequence
 from importlib import resources
@@ -55,6 +56,14 @@ class Track:
     branch: str = ""
     targets: tuple[str, ...] = ()
     route: tuple[str, ...] = ()
+
+
+@dataclasses.dataclass(frozen=True)
+class Effort:
+    """The default minutes of `[plan.effort]`; None: not declared, so unknown."""
+
+    study: int | None = None
+    revision: int | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -150,6 +159,8 @@ class Contract:
     tracks: Mapping[str, Track] = dataclasses.field(default_factory=dict)
     learner_state: str = ""
     ladder: tuple[int, ...] = ()
+    hours_per_week: float | None = None
+    effort: Effort = Effort()
 
     def digest_exclude(self, kind: str) -> tuple[str, ...]:
         """Return the patterns that every group of this kind leaves out of a digest."""
@@ -234,6 +245,8 @@ def parse(raw: Mapping[str, object], source: str = FILE_NAME) -> Contract:
         tracks=_tracks(record["plan"], record["goal"]["kind"], source),
         learner_state=_learner_state(record["plan"].get("learner_state", ""), source),
         ladder=_ladder(record["plan"]["ladder"], source),
+        hours_per_week=_hours(record["plan"].get("hours_per_week"), source),
+        effort=Effort(**record["plan"]["effort"]),
     )
 
 
@@ -247,6 +260,12 @@ def _ladder(days: Sequence[int], source: str) -> tuple[int, ...]:
     if any(later <= earlier for earlier, later in itertools.pairwise(days)):
         raise schema.RecordError(f"{source}: plan.ladder = {list(days)} must be strictly increasing")
     return tuple(days)
+
+
+def _hours(hours: float | None, source: str) -> float | None:
+    if hours is not None and not (hours > 0 and math.isfinite(hours)):
+        raise schema.RecordError(f"{source}: plan.hours_per_week = {hours} must be a number larger than 0")
+    return hours
 
 
 def _tracks(plan: Mapping[str, object], goal: str, source: str) -> dict[str, Track]:
