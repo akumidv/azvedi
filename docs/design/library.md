@@ -143,12 +143,23 @@ those present on the machine. The file's bytes are compared with the catalogue's
 `review` gives the reviewer the text with its page marks, as for any other copy. On a machine without a catalogue `check`
 reports `lib:` keys as skipped.
 
+## Papers from a project's cache
+
+Not built; accepted as D-PAPER-LIB ([0009 D05](../adr/0009-library.md#d05)). The names below are a proposal until the build.
+
+- `azvedi library adopt` in a project lists the candidates: PDFs of its manifest cited from two units or more, or got by hand; each with its key, size and the units citing it.
+- `azvedi library adopt KEY --to PLACE:FOLDER` shows what it would do; `--write` copies the file, adds a `proposed` work and a `[[file]]` row with
+  `source_keys = ["web:jmlr.org/…"]`. A file with the same sha256 already in the catalogue only gains the key. A taken file name is refused; nothing in the place is overwritten.
+- `review`, `check` and `sources open` look for a cited key in the project's manifest first, then among `source_keys`. When the manifest records a sha256 whose file is gone, only a
+  library file with that sha256 replaces it without asking; another one is named as a different version.
+
 ## Order of building
 
 1. Catalogue, places, `update`, `check`, `duplicates`, `hints`, import of old keys.
 2. Triage of the first learner's books through the skill.
 3. `find` over titles, authors, topics and tables of contents, and the skill in the consuming projects.
 4. `index`, `find` over full text, `read`, and `lib:` keys in `review` and `check`.
+5. `adopt`: papers of a project's cache, after the first release.
 
 ## Open questions
 

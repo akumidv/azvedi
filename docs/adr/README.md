@@ -29,4 +29,5 @@ questions stay in the design, [azvedi.md](../design/azvedi.md) (§ Decisions tak
   directive) · D03 D-OUTLINE-ACCEPT · D04 D-OUTLINE-DUAL ·
   D05 D-REVIEW-LEVELS · D06 D-REVIEW-PASSES, D-REVIEW-MIXED · D07 D-GAP-CHECK · D08 D-SECTION-REVIEW
 - [0008 — Identity and language](0008-identity-and-language.md): D01 D-UNIT-PATHS
-- [0009 — The local library](0009-library.md): D01 D-LIB-HOME · D02 D-LIB-KEY · D03 D-LIB-SCOPE · D04 D-LIB-PLACES
+- [0009 — The local library](0009-library.md): D01 D-LIB-HOME · D02 D-LIB-KEY · D03 D-LIB-SCOPE · D04 D-LIB-PLACES ·
+  D05 D-PAPER-LIB

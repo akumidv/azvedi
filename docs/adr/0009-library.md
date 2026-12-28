@@ -48,3 +48,20 @@ Decision-ID: DEC-0009/D04 · Code: D-LIB-PLACES (owner directive)
   would have to join them.
 - **Consequences:** a copy in two places is normal; a place missing on this machine leaves its rows untouched.
 - **Links:** spec [R34](../specs/azvedi.spec.md).
+
+<a id="d05"></a>
+### D05 — A paper of a project's cache can join the library and keep its citation
+
+Decision-ID: DEC-0009/D05 · Code: D-PAPER-LIB
+
+- **Scope:** papers a project registered with `sources add`. Books and their `lib:` keys stay as they are.
+- **Premises:** the cache lies outside git on one machine, other projects do not see it and `library find` does not search it. In the reference 28 of its 59 PDFs are cited
+  from two or more folders, and 14 came by hand or through the browser.
+- **Choice:** (a) a command copies a chosen PDF from the project's cache into a folder of a place, adds its work as `proposed` and records the source key (`web:`, `doi:`, `arxiv:`, `ssrn:`) on the
+  file. The article keeps its citation; a project without a copy of its own takes the library's file for that key. The command also lists candidates: cited from two units or more, or
+  got by hand. The learner chooses and confirms the work.
+- **Alternatives rejected:** (b) by hand — it works today, but nothing ties the file to the citation, so the next project fetches the paper again; (c) replacing the citation by `lib:` —
+  the link to the open page is lost and a verified article loses its stamp.
+- **Consequences:** the key belongs to the file, not to the work: two versions of a preprint are two files. A copy recorded in the project's manifest with another
+  sha256 is never replaced silently. Pages of documentation and files of code stay in the project's cache. Built after the first release.
+- **Links:** [D02](#d02); design [library.md](../design/library.md#papers-from-a-projects-cache).

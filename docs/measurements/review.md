@@ -117,6 +117,26 @@ recorded; without network). Accepted 302, refused 15, unknown 4; all refusals we
 and logic 34 %, edge cases of code and engine logic 17 %, text or chart against code 16 %, agreement between files 8 %, format 8 %, depth for a beginner
 6 %, sources 5 %, market conventions 5 %. A lost condition or a too general statement is the most frequent error, 65 of 321.
 
+## The check of general phrases, one text by two models
+
+**Material:** the first text of backtesting 05.02, before any check, 2026-12-28. **Counted against:** the 10 major general phrases the later reviews by `gpt-6.2-sol` found
+(8 in the full review, 2 in the first change review). **Bias:** these 10 are what stayed after the check by haiku, so its zero follows from the choice of the list; only the count of the other model
+says something. The instructions differed too: the second asks to write down the case that was tried. One run each, matched by the session of azvedi. Harness: Claude Code,
+version and effort not recorded.
+
+| Model | Rows | With a counterexample | Of the 10 | New input | From the cache | Output | Time |
+|---|---|---|---|---|---|---|---|
+| `claude-haiku-5-5` | 59 | 18, and 3 not verified; 19 rows accepted | 0, by the choice of the list | 114k | 1.14M | 38k | 438 s |
+| `claude-opus-5-6` | 82 | 42, not triaged | 4, and 2 partly | 123k | 0.67M | 36k | 347 s |
+
+`claude-opus-5-6` missed four: a definition without the risk-free rate, equal weights of a mixture, a threshold taken from a non-positive maximum, a definition of PBO. It named places no review
+had: averaging over fewer cells pulls the choice to the edge of the grid, and a commission margin counted on the history the configuration was chosen on. Both were counted again on other
+random paths: the edge is chosen in 64 % of histories by the maximum and in 87 % and 93 % by the averages of radius 1 and 2; the margin is 0.135 (error 0.008) against the 0.259 of the
+text. The article had its stamp by then.
+
+On the next article, backtesting 05.01, the check by `claude-opus-5-6` (62 rows with a remark, 59 accepted) was followed by a full review with 6 major findings, one of them a general phrase and
+one a borderline case.
+
 ## What it says so far
 
 1. A strong model of the author's family in a clean context is useful and does not replace another family: it noticed 9 of
