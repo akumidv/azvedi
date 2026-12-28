@@ -157,3 +157,14 @@ def test_a_topic_is_read_and_its_absent_fields_are_empty():
 def test_a_malformed_topic_is_refused(topic, expected):
     with pytest.raises(schema.RecordError, match=expected):
         skeleton.parse(f"{PLAN_TEXT}\n[[plan.topic]]\n{topic}\n", "p")
+
+
+def test_ladder_and_learner_state():
+    head = {"schema": 1, "goal": {"kind": "learn"}, "language": {"texts": "en"}}
+    plain = study.parse(head)
+    assert (plain.ladder, plain.learner_state) == ((3, 7, 14, 30, 60, 120), "")
+    chosen = study.parse({**head, "plan": {"ladder": [1, 5], "learner_state": "reader/state.json"}})
+    assert (chosen.ladder, chosen.learner_state) == ((1, 5), "reader/state.json")
+    for plan in ({"ladder": [3, 3]}, {"ladder": [7, 3]}, {"ladder": [0]}, {"ladder": []}, {"learner_state": "/x.json"}):
+        with pytest.raises(schema.RecordError, match=r"plan\."):
+            study.parse({**head, "plan": plan})

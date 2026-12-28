@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import tomllib
 from collections.abc import Mapping, Sequence
 from importlib import resources
@@ -147,6 +148,8 @@ class Contract:
     attach_rules: AttachRules = AttachRules()
     default_track: str = ""
     tracks: Mapping[str, Track] = dataclasses.field(default_factory=dict)
+    learner_state: str = ""
+    ladder: tuple[int, ...] = ()
 
     def digest_exclude(self, kind: str) -> tuple[str, ...]:
         """Return the patterns that every group of this kind leaves out of a digest."""
@@ -229,7 +232,21 @@ def parse(raw: Mapping[str, object], source: str = FILE_NAME) -> Contract:
         attach_rules=_attach_rules(record["attach"]["rules"], source),
         default_track=record["plan"].get("default_track", ""),
         tracks=_tracks(record["plan"], record["goal"]["kind"], source),
+        learner_state=_learner_state(record["plan"].get("learner_state", ""), source),
+        ladder=_ladder(record["plan"]["ladder"], source),
     )
+
+
+def _learner_state(path: str, source: str) -> str:
+    if PurePosixPath(path).is_absolute():
+        raise schema.RecordError(f"{source}: plan.learner_state = {path!r} must be a path from the project root")
+    return path
+
+
+def _ladder(days: Sequence[int], source: str) -> tuple[int, ...]:
+    if any(later <= earlier for earlier, later in itertools.pairwise(days)):
+        raise schema.RecordError(f"{source}: plan.ladder = {list(days)} must be strictly increasing")
+    return tuple(days)
 
 
 def _tracks(plan: Mapping[str, object], goal: str, source: str) -> dict[str, Track]:

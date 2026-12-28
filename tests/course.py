@@ -37,6 +37,10 @@ class Course:
         plan = f'[plan]\nschema = 1\noutcome = "o"\nexample = "e"\nself_check = "s"\nprerequisites = {listed}\n'
         self.write(f"units/{name}/README.toml", plan + entries)
 
+    def found(self) -> list[units.Unit]:
+        """The discovered units of the course."""
+        return units.discover(self.root, study.load(self.root / "study.toml"))
+
     def material(self) -> declarations.Material:
         """Read the graph as the commands do."""
         contract = study.load(self.root / "study.toml")

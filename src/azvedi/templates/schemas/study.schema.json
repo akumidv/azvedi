@@ -218,9 +218,11 @@
       "type": "object",
       "additionalProperties": false,
       "default": {},
-      "description": "The tracks `azvedi plan` computes plans for.",
+      "description": "The tracks `azvedi plan` computes plans for, and where the learner's progress stands.",
       "properties": {
         "default_track": { "type": "string", "minLength": 1, "description": "The track of a plan with neither --track nor --outcome; without it such a plan covers every unit." },
+        "learner_state": { "type": "string", "minLength": 1, "description": "Path, from the project root, of the state file the reader writes; `azvedi plan` only reads it." },
+        "ladder": { "type": "array", "default": [3, 7, 14, 30, 60, 120], "minItems": 1, "items": { "type": "integer", "minimum": 1 }, "description": "Days until the next revision, by box; strictly increasing." },
         "tracks": {
           "type": "object",
           "default": {},

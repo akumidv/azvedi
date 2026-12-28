@@ -32,29 +32,36 @@ class Index:
 
 @dataclasses.dataclass(frozen=True)
 class Material:
-    """The graph of a project and the title of each of its units."""
+    """The graph of a project, the title of each of its units and the data files whose plan is not filled in yet."""
 
     graph: model.Graph
     titles: Mapping[str, str]
+    unfinished: tuple[str, ...] = ()
 
 
 def read(root: Path, contract: study.Contract, found: Sequence[units.Unit]) -> Material:
-    """Read every unit's declaration and build the graph; a broken file is an error that names it."""
+    """Read every unit's declaration and build the graph; a broken file is an error that names it.
+
+    A plan still being filled in is no error: until it names prerequisites, the links of the article count.
+    """
     index = indexed(root, found)
     declared = []
     titles = {}
+    unfinished = []
     for unit in (unit for unit in found if unit.kind == model.UNIT):
         text = _article(unit, root)
         titles[unit.id] = markers.title(text) or ""
-        plan = _plan(unit, root)
-        if plan is None:
+        plan, empty = _plan(unit, root)
+        if empty:
+            unfinished.append(unit.data.relative_to(root).as_posix())
+        if plan is None or (empty and not plan.prerequisites and not plan.entries):
             declared.append(from_text(unit.id, text, contract, index))
             continue
         if twice := named_twice(plan, contract.aliases):
             data = unit.data.relative_to(root).as_posix()
             raise schema.RecordError(f"{data}: prerequisite {twice[0]!r} of unit {unit.id!r} is named twice in [plan]")
         declared.append(from_plan(unit.id, plan, contract.aliases))
-    return Material(model.build(declared, index.pages), titles)
+    return Material(model.build(declared, index.pages), titles, tuple(sorted(unfinished)))
 
 
 def indexed(root: Path, found: Sequence[units.Unit]) -> Index:
@@ -144,8 +151,8 @@ def _article(unit: units.Unit, root: Path) -> str:
         raise ValueError(f"{unit.article.relative_to(root).as_posix()}: cannot be read: {error}") from error
 
 
-def _plan(unit: units.Unit, root: Path) -> skeleton.Skeleton | None:
+def _plan(unit: units.Unit, root: Path) -> tuple[skeleton.Skeleton | None, tuple[str, ...]]:
     try:
-        return skeleton.load(unit.data)
+        return skeleton.load_unfinished(unit.data)
     except (OSError, schema.RecordError) as error:
         raise schema.RecordError(f"{unit.data.relative_to(root).as_posix()}: {error}") from error

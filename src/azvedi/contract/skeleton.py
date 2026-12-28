@@ -23,6 +23,8 @@ ALLOWED: Mapping[str, tuple[str, ...]] = {
     "inference": (*SOURCED, "E4"),
 }
 
+_TEXTS = ("outcome", "example", "self_check")  # the texts the schema wants filled
+
 
 @dataclasses.dataclass(frozen=True)
 class Claim:
@@ -95,15 +97,31 @@ class Skeleton:
 
 def load(path: Path) -> Skeleton | None:
     """Read the `[plan]` table of a unit's data file; None when the file holds no plan."""
+    record = _record(path)
+    return None if record is None else _build(record, path.name)
+
+
+def load_unfinished(path: Path) -> tuple[Skeleton | None, tuple[str, ...]]:
+    """Read a plan its author may still be filling in, and name the texts that are empty.
+
+    `azvedi new` writes these texts empty. Everything else has to be valid, as in `load`.
+    """
+    record = _record(path)
+    if record is None:
+        return None, ()
+    empty = tuple(name for name in _TEXTS if record.get(name) == "")
+    return _build({**record, **dict.fromkeys(empty, "-")}, path.name), empty
+
+
+def _record(path: Path) -> Mapping[str, object] | None:
+    """The `[plan]` table as written; None when there is no file or no table."""
     if not path.is_file():
         return None
     try:
         raw = tomllib.loads(path.read_text(encoding="utf-8"))
     except ValueError as error:  # broken TOML or not UTF-8
         raise schema.RecordError(f"{path} is not valid TOML: {error}") from error
-    if "plan" not in raw:
-        return None
-    return _build(raw["plan"], path.name)
+    return raw.get("plan")
 
 
 def parse(text: str, name: str) -> Skeleton:

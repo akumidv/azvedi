@@ -10,6 +10,7 @@ from azvedi.graph import model, order
 from azvedi.status import derived
 
 UNREVIEWED, UNKNOWN = "unreviewed-ordering", "unknown-prerequisites"  # the flags of a step
+STUDIED = "studied"  # a flag the learner state adds; it moves nothing
 GAP, CIRCLE, UNVERIFIED = "gap", "cycle", "unverified"  # the kinds of blocker
 
 
@@ -204,6 +205,15 @@ def plan(
             )
         )
     return dataclasses.replace(computed, proposals=tuple(proposals))
+
+
+def with_studied(computed: Plan, ready: Set[str]) -> Plan:
+    """Flag the steps the learner has marked ready; the order and the membership stay."""
+    steps = tuple(
+        dataclasses.replace(step, flags=(*step.flags, STUDIED)) if step.unit in ready else step
+        for step in computed.steps
+    )
+    return dataclasses.replace(computed, steps=steps)
 
 
 def _computed(

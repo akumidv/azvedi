@@ -37,6 +37,22 @@ def test_graph_of_nothing(course: Course, capsys) -> None:
     assert capsys.readouterr().out == ""
 
 
+def test_a_plan_being_filled_in_stops_nothing(course: Course, capsys) -> None:
+    course.unit("b", [])
+    course.unit("c", [])
+    empty = '[plan]\nschema = 1\noutcome = "{}"\nexample = ""\nself_check = ""\nprerequisites = {}\n'
+    for text, need in ((empty.format("", "[]"), "text"), (empty.format("o", '["units/b"]'), "required")):
+        course.unit("a", part="[b](../b/)")
+        course.write("units/a/README.toml", text)
+        for command in (["graph"], ["plan", "study"], ["plan", "author"]):
+            assert cli.main([*command, "--root", str(course.root)]) == 0
+            assert capsys.readouterr().err.startswith("note  units/a/README.toml: [plan] is not filled in")
+        assert [(edge.needs, edge.need) for edge in course.material().graph.edges] == [("units/b", need)]
+    course.unit("a")  # neither a filled plan nor links: unknown, not "needs nothing"
+    course.write("units/a/README.toml", empty.format("", "[]"))
+    assert course.material().graph.nodes[0].state == "unknown"
+
+
 def test_broken_files_are_refused(course: Course, capsys) -> None:
     for text in ("[plan", "[plan]\nschema = 1\n"):
         course.unit("a")

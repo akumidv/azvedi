@@ -7,7 +7,7 @@ import json
 from collections.abc import Mapping, Sequence
 
 from azvedi.contract import study
-from azvedi.plan import author
+from azvedi.plan import author, revision
 from azvedi.plan import study as study_plan
 
 SHOWN = 3  # names listed before a count
@@ -20,7 +20,11 @@ def words(language: str) -> dict[str, str]:
 
 
 def study_text(
-    plan: study_plan.Plan, states: Mapping[str, str], titles: Mapping[str, str], said: Mapping[str, str]
+    plan: study_plan.Plan,
+    states: Mapping[str, str],
+    titles: Mapping[str, str],
+    said: Mapping[str, str],
+    unknown_ids: Sequence[str] = (),
 ) -> str:
     """Return the study plan as lines: steps, then everything the learner should know about them."""
     lines = [_heading("study", plan.track, said)]
@@ -31,6 +35,8 @@ def study_text(
         if others:
             is_shared = len(others) > 1 and len(set(plan.targets) - set(step.targets) - {step.unit}) == 0
             why.append(said["needed_by_all"] if is_shared else said["needed_by"].format(names=_first(others, said)))
+        if study_plan.STUDIED in step.flags:
+            why.append(said["studied"])
         head = _unit_line(number, step.unit, states, titles, said)
         lines.append(f"{head}  [{'; '.join(why)}]")
     lines += _blocked_lines(plan, said)
@@ -50,6 +56,7 @@ def study_text(
     lines += ["", said["unknown"].format(count=unknown), said["unreviewed"].format(count=unreviewed)]
     if plan.notes:
         lines.append(said["notes"].format(count=len(plan.notes)))
+    lines += _unknown_id_lines(unknown_ids, said)
     return "\n".join(lines)
 
 
@@ -68,7 +75,12 @@ def author_text(plan: author.Plan, titles: Mapping[str, str], said: Mapping[str,
     return "\n".join(lines)
 
 
-def study_json(plan: study_plan.Plan, states: Mapping[str, str], titles: Mapping[str, str]) -> str:
+def study_json(
+    plan: study_plan.Plan,
+    states: Mapping[str, str],
+    titles: Mapping[str, str],
+    unknown_ids: Sequence[str] = (),
+) -> str:
     """Return the study plan as one JSON document."""
     document = {
         "schema": 1,
@@ -105,6 +117,61 @@ def study_json(plan: study_plan.Plan, states: Mapping[str, str], titles: Mapping
         "unknown_prerequisites": [step.unit for step in plan.steps if study_plan.UNKNOWN in step.flags],
         "unreviewed_ordering": [step.unit for step in plan.steps if study_plan.UNREVIEWED in step.flags],
         "notes": [dataclasses.asdict(note) for note in plan.notes],
+        **({"unknown_state_ids": unknown_ids} if unknown_ids else {}),
+    }
+    return json.dumps(document, ensure_ascii=False, indent=2)
+
+
+def revision_text(
+    plan: revision.Plan, states: Mapping[str, str], titles: Mapping[str, str], said: Mapping[str, str]
+) -> str:
+    """Return the revision plan as lines; when nothing is due, one line that gives the nearest date."""
+    if not plan.due:
+        nearest = said["nearest"].format(date=plan.nearest) if plan.nearest else said["no_later_date"]
+        lines = [f"{said['nothing_due'].format(date=plan.date)} {nearest}"]
+        return "\n".join(lines + _revision_notes(plan, said))
+    lines = [f"{_heading('revision', plan.track, said)}, {plan.date}"]
+    lines.append(said["due_count"].format(count=len(plan.due)))
+    for number, row in enumerate(plan.due[:LISTED], 1):
+        facts = [said["box"].format(box=row.entry.box), said["due"].format(date=row.due, days=row.overdue)]
+        if row.demonstrated:
+            facts.append(said["demonstrated"])
+        lines.append(f"{_unit_line(number, row.unit, states, titles, said)}  [{'; '.join(facts)}]")
+    lines += _rest(len(plan.due), said)
+    later = said["later"].format(count=plan.later)
+    if plan.nearest:
+        later += f" {said['nearest'].format(date=plan.nearest)}"
+    lines += ["", later, said["undated"].format(count=plan.undated)]
+    lines.append(said["not_studied"].format(count=plan.not_studied))
+    return "\n".join(lines + _revision_notes(plan, said))
+
+
+def revision_json(plan: revision.Plan, states: Mapping[str, str], titles: Mapping[str, str]) -> str:
+    """Return the revision plan as one JSON document."""
+    document = {
+        "schema": 1,
+        "plan": "revision",
+        "date": plan.date.isoformat(),
+        "track": dataclasses.asdict(plan.track),
+        "due": [
+            {
+                "number": number,
+                "unit": row.unit,
+                "title": titles.get(row.unit, ""),
+                "state": states[row.unit],
+                "learner_status": row.entry.status,
+                "box": row.entry.box,
+                "due": row.due.isoformat(),
+                "days_overdue": row.overdue,
+                "demonstrated": row.demonstrated,
+            }
+            for number, row in enumerate(plan.due, 1)
+        ],
+        "later": {"count": plan.later, "nearest": plan.nearest.isoformat() if plan.nearest else None},
+        "studied_without_date": plan.undated,
+        "not_studied": plan.not_studied,
+        "targets_without_units": plan.targets_without_units,
+        "unknown_state_ids": plan.unknown,
     }
     return json.dumps(document, ensure_ascii=False, indent=2)
 
@@ -160,6 +227,17 @@ def _names(names: Sequence[str], said: Mapping[str, str]) -> str:
     listed = ", ".join(names[:SHOWN])
     rest = len(names) - SHOWN
     return f"{listed} {said['more'].format(count=rest)}" if rest > 0 else listed
+
+
+def _unknown_id_lines(names: Sequence[str], said: Mapping[str, str]) -> list[str]:
+    return [said["unknown_ids"].format(names=_names(names, said))] if names else []
+
+
+def _revision_notes(plan: revision.Plan, said: Mapping[str, str]) -> list[str]:
+    lines = []
+    if plan.targets_without_units:
+        lines.append(said["empty_targets"].format(names=_names(plan.targets_without_units, said)))
+    return lines + _unknown_id_lines(plan.unknown, said)
 
 
 def _rest(total: int, said: Mapping[str, str]) -> list[str]:

@@ -190,3 +190,19 @@ Decision-ID: DEC-0003/D09 · Code: D-TRACK-FORM
 - **Consequences:** a new unit in a named folder joins the plan by itself; a section that is not written shows as missing.
 - **Reconsider if:** units join plans where nobody wanted them.
 - **Links:** design §11; spec [R15](../specs/azvedi.spec.md).
+
+<a id="d10"></a>
+### D10 — azvedi reads the learner's progress and does not write it
+
+Decision-ID: DEC-0003/D10 · Code: D-LEARNER-STATE
+
+- **Scope:** where the plans take the learner's progress from, and who writes it.
+- **Premises:** the reader of the reference already keeps `state.json` (version 2: per unit `status`, `box`, `at`, `due`), and the learner's real progress is
+  in the reader's copy. Two writers of one file would lose each other's changes.
+- **Choice:** (a) azvedi only reads the file. Its path stands in the contract, `[plan].learner_state`; `--state` names another copy for one call. The reader records what
+  the learner did. The ladder step is a pure function of the package, for the reader to use when it moves here.
+- **Alternatives rejected:** (b) azvedi writes the file too — two writers; (c) a file of azvedi's own — the same progress kept twice.
+- **Consequences:** where the reader runs on another machine, its file has to be copied or named with `--state`. A project without the key gets plans without progress.
+  Attempts (`{task, result, at, digest}`) are read when present; until a reader writes them no outcome counts as demonstrated.
+- **Reconsider if:** the reader moves into the package, or a learner works without a reader.
+- **Links:** design §11; spec [R16](../specs/azvedi.spec.md).

@@ -579,6 +579,9 @@ edges sorted by id, one canonical line each, fields in a fixed order.
   `unit tests/graph/test_declarations.py::test_entries`.
 - **R14.14 — Named twice.** GIVEN a unit named in the list and in an entry, or in two entries with the same `when` · WHEN `check` or a plan runs · THEN it is an
   error naming the unit and the file. Test: `unit tests/graph/test_declarations.py::test_named_twice`.
+- **R14.15 — A plan being filled in.** GIVEN a `[plan]` whose outcome, example or self-check is still empty, as `azvedi new` writes it · WHEN the graph or a plan is
+  built · THEN stderr names the file and the exit code does not change; until it names prerequisites the links of the article count, and without any the unit is `unknown`. `check` still
+  refuses it. Test: `unit tests/graph/test_dump.py::test_a_plan_being_filled_in_stops_nothing`.
 
 ### R15 — Study and author plans are deterministic · ADDED (D-TRACKS, azvedi §11) · A17.8
 
@@ -645,20 +648,49 @@ available, and SHALL still schedule the unaffected targets.
   planned · THEN the outside unit comes first, then the units of the circle one after another, then the target. Test:
   `unit tests/graph/test_build.py::test_a_circle_stands_whole_before_what_needs_it`.
 
-Built: R14 and R15 (`azvedi graph`, `azvedi plan study`, `azvedi plan author`). Not built: outcome priorities, outline items as targets, revision (R16),
-by-date (R17).
+Built: R14, R15 and R16 (`azvedi graph`, `azvedi plan study`, `azvedi plan revision`, `azvedi plan author`) and the readiness rules R17.4–R17.6 and R17.11. Not
+built: outcome priorities, outline items as targets, by-date (the rest of R17). No data file records an editorial restamp yet (A17.18), so `plan revision`
+counts an attempt only at the unit's current digest; R17.5 holds in the readiness function.
 
 ### R16 — Revision follows the ladder and learner outcomes · ADDED (azvedi §11) · A17.8
 
 `plan revision` SHALL compute due units from the contract's ladder and the learner state, and the learner state SHALL
 record attempts `{task, result, at, digest}` with result `completed | needs-repeat | not-attempted`.
 
-- **R16.1 — Ladder step.** GIVEN box 2 and a `completed` attempt · WHEN recorded · THEN box 3 and due = today +
+- **R16.1 — Ladder step.** GIVEN box 2 and a `completed` attempt · WHEN the step function gets it · THEN box 3 and due = today +
   ladder[2]. Test: `unit tests/plan/test_revision.py::test_ladder_step`.
-- **R16.2 — Needs repeat.** GIVEN box 4 and `needs-repeat` · WHEN recorded · THEN box 0, due today. Test:
+- **R16.2 — Needs repeat.** GIVEN box 4 and `needs-repeat` · WHEN the step function gets it · THEN box 0, due today. Test:
   `unit tests/plan/test_revision.py::test_needs_repeat_resets`.
 - **R16.3 — Reference state.** GIVEN a reference `state.json` v2 fixture · WHEN read · THEN every entry is preserved.
   Test: `unit tests/plan/test_learner_state.py::test_reference_state_v2_read`.
+- **R16.4 — Completed before the date.** GIVEN a `ready` unit not yet due · WHEN it is completed again · THEN its box and date stay; a unit without a date, in
+  `review` or due today moves up. Test: `unit tests/plan/test_revision.py::test_completed_before_the_date_keeps_box_and_date`.
+- **R16.5 — Not attempted.** GIVEN `not-attempted` · WHEN the step function gets it · THEN nothing changes. Test:
+  `unit tests/plan/test_revision.py::test_not_attempted_changes_nothing`.
+- **R16.6 — Never read as empty.** GIVEN a state file that is missing, is not JSON, has another version or holds a malformed entry · WHEN read · THEN the error
+  names the file, and for an entry the unit and the value. Test: `unit tests/plan/test_learner_state.py::test_unreadable_file_is_never_empty`,
+  `unit tests/plan/test_learner_state.py::test_malformed_entry_is_named`.
+- **R16.7 — Which file.** GIVEN no `[plan].learner_state` and no `--state` · WHEN `plan revision` runs · THEN it exits 2 and says how to set the key; `--state`
+  names another copy for one call. Test: `unit tests/plan/test_revision.py::test_state_option_and_missing_key`.
+- **R16.8 — Ladder of the contract.** GIVEN `[plan].ladder` · WHEN read · THEN it is positive whole days, strictly increasing, else a contract error; without it
+  `[3, 7, 14, 30, 60, 120]`. Test: `unit tests/contract/test_contract.py::test_ladder_and_learner_state`.
+- **R16.9 — What is due.** GIVEN units due, due later, studied without a date and not studied · WHEN `plan revision` runs for a date · THEN the due ones are
+  listed, the earliest date first, then the lower box, then the id, and the others are counted. Test: `unit tests/plan/test_revision.py::test_due_units_in_order`.
+- **R16.10 — Scope.** GIVEN `--track`, `--outcome` or neither · WHEN planned · THEN only the targets and all they need are listed, without a track every unit, and
+  a target with no unit is named. Test: `unit tests/plan/test_revision.py::test_track_limits_to_targets_and_what_they_need`.
+- **R16.11 — Nothing due.** GIVEN no due unit · WHEN printed as text · THEN exit 0 and one line with the nearest date. Test:
+  `unit tests/plan/test_revision.py::test_nothing_due_is_one_line`.
+- **R16.12 — Moved and unknown ids.** GIVEN entries under a moved id and an id with no unit · WHEN planned · THEN the first goes through `[aliases]` and the second
+  is noted; two entries for one unit are an error. Test: `unit tests/plan/test_revision.py::test_moved_and_unknown_ids`.
+- **R16.13 — Status and readiness apart.** GIVEN two draft units with a completed attempt at one unit's current digest · WHEN planned · THEN each line keeps its
+  material status and only that unit is `demonstrated`; `changed-after-review` is shown and changes nothing else. Test:
+  `unit tests/plan/test_revision.py::test_demonstrated_is_apart_from_status`, `unit tests/plan/test_revision.py::test_changed_after_review_is_only_shown`.
+- **R16.14 — Long lists and language.** GIVEN more than 20 due units in a Russian course · WHEN printed · THEN the text is Russian, lists 20 and counts the rest,
+  and `--json` holds all. Test: `unit tests/plan/test_revision.py::test_long_lists_and_words`.
+- **R16.15 — Read only.** GIVEN a project with a state file · WHEN `plan revision` runs · THEN no file changes. Test:
+  `unit tests/plan/test_revision.py::test_nothing_written`.
+- **R16.16 — Studied in the study plan.** GIVEN a state file · WHEN `plan study` runs · THEN a step whose unit is `ready` is flagged `studied`, order and membership
+  stay; without the key or `--state` the output has nothing of it. Test: `unit tests/plan/test_revision.py::test_study_flags_studied_units_only_with_a_state`.
 
 ### R17 — By-date plans fit one budget or explain the shortfall · ADDED (D-TRACKS, azvedi §11) · A17.9
 
