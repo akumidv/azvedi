@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": ".azvedi.toml",
+  "description": "The attachment record, written by the tool only (ADR 0005 D04): what `azvedi init` and `sync` keep in the project.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "mount"],
+  "properties": {
+    "schema": { "const": 1, "description": "Record schema version." },
+    "version": { "type": "string", "minLength": 1, "description": "Version of the package that wrote the record." },
+    "mount": { "enum": ["package", "path"], "description": "`package`: an installed wheel; `path`: a checkout." },
+    "file": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1, "description": "Path from the project root." },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Of the text written; for AGENTS.md of the block alone, with `\\n` line endings." }
+        }
+      }
+    }
+  }
+}

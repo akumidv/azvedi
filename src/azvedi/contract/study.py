@@ -6,11 +6,13 @@ import dataclasses
 import tomllib
 from collections.abc import Mapping, Sequence
 from importlib import resources
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from azvedi.contract import schema
 
 FILE_NAME = "study.toml"
+BLOCK_MARKS = ("<!-- azvedi:begin -->", "<!-- azvedi:end -->")  # the managed block of AGENTS.md
+_BREAKING = ("\n", "\r", "|", "`", *BLOCK_MARKS)  # what would break the block's table or its marks
 
 
 @dataclasses.dataclass(frozen=True)
@@ -50,6 +52,16 @@ class Delegation:
     author: str = ""
     remind_kb: int = 60
     ask_kb: int = 160
+
+
+@dataclasses.dataclass(frozen=True)
+class AttachRules:
+    """The project's files each row of the block of `AGENTS.md` names, by path from the project root."""
+
+    every: tuple[str, ...] = ()
+    author: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()
+    session: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -118,6 +130,8 @@ class Contract:
     labels: Labels = Labels()
     work: Work = Work()
     max_words: int | None = None
+    attach_run: str = "azvedi"
+    attach_rules: AttachRules = AttachRules()
 
     def digest_exclude(self, kind: str) -> tuple[str, ...]:
         """Return the patterns that every group of this kind leaves out of a digest."""
@@ -196,7 +210,27 @@ def parse(raw: Mapping[str, object], source: str = FILE_NAME) -> Contract:
         ),
         work=_work(record["work"], record["own"]),
         max_words=record["check"].get("max_words"),
+        attach_run=_attach_run(record["attach"]["run"], source),
+        attach_rules=_attach_rules(record["attach"]["rules"], source),
     )
+
+
+def _attach_run(run: str, source: str) -> str:
+    if any(breaking in run for breaking in _BREAKING):
+        raise schema.RecordError(f"{source}: attach.run = {run!r} holds a newline, `|`, a backtick or a block mark")
+    return run
+
+
+def _attach_rules(record: Mapping[str, Sequence[str]], source: str) -> AttachRules:
+    for row, listed in record.items():
+        for name in listed:
+            path = PurePosixPath(name)
+            if path.is_absolute() or ".." in path.parts or any(breaking in name for breaking in _BREAKING):
+                raise schema.RecordError(
+                    f"{source}: attach.rules.{row} = {name!r} must be a path inside the project, "
+                    "without a newline, `|`, a backtick or a block mark"
+                )
+    return AttachRules(**{row: tuple(listed) for row, listed in record.items()})
 
 
 def levels_by_harness(own: Mapping[str, Mapping[str, str]]) -> dict[str, Levels]:

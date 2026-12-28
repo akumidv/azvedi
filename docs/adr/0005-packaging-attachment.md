@@ -250,6 +250,7 @@ Decision-ID: DEC-0005/D12 · Code: D-AGENTS-BLOCK (owner: the delivery follows a
   never learns of the rules.
 - **Consequences:** an update of the package changes the method without a `sync`; the table changes with `sync`. An agent must open the files
   itself and needs to read the package's folder. An old `AGENTS.md` that repeats the method is not split by the tool: the owner decides on each difference (D09).
-  The record of [D04](#d04) lists the block and the stubs, not copies of the method.
+  The record of [D04](#d04) lists the block and the stubs, not copies of the method. `[attach].run` says how agents of the project call azvedi in a shell, and the
+  block uses it. `sync` does not add a missing block, it names `init`; `sync --check` counts it as a difference. `update` is built with the first release.
 - **Reconsider if:** agents work without opening the files of their row, or a harness cannot read outside the project.
 - **Links:** design §14; spec [R19](../specs/azvedi.spec.md).

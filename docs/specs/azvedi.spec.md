@@ -745,6 +745,8 @@ and `update` never `study.toml`, printing pending contract migrations instead.
 - **R19.10 — First attach.** GIVEN no `AGENTS.md`, or one without the block · WHEN `init` runs · THEN the file is created with the block, or the block is appended and every other byte kept; an existing
   `CLAUDE.md` is left alone, and `verify` reports one that does not lead to `AGENTS.md`. Test: `unit tests/attach/test_sync.py::test_first_attach`.
 
+Built except `update` (R19.5), which needs a release to move to and comes with the first one.
+
 ## Measurements and the reference
 
 ### R20 — Measurements are harness-neutral records · ADDED (azvedi §13) · A17.12
@@ -1307,9 +1309,9 @@ the machine's configuration and cache, and SHALL never move, rename, change or d
 
 `init` and `sync` SHALL write, for each provider of `[attach].providers`, one marked stub per skill of the package: the
 source's frontmatter and a pointer to the source; SHALL refuse to replace a file without the mark; and `sync --check` SHALL
-write nothing and exit 1 on drift. `init` SHALL create `study.toml` only when it is absent. The rest of R19 is not built yet.
+write nothing and exit 1 on drift. `init` SHALL create `study.toml` only when it is absent. R19 adds the block, the record and `verify`.
 
-- **R36.1 — Written and checked.** GIVEN a contract without `[attach]` · WHEN `sync`, then `sync --check` run · THEN every skill
+- **R36.1 — Written and checked.** GIVEN an attached project whose contract has no `[attach]` · WHEN `sync`, then `sync --check` run · THEN every skill
   has a stub for `claude` and `agents` and the check is clean. Test:
   `unit tests/attach/test_skills.py::test_sync_then_check_clean`.
 - **R36.2 — Drift.** GIVEN a stub edited by hand · WHEN `sync --check` runs · THEN it exits 1 naming the file and changes nothing.

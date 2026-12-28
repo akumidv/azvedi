@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from azvedi.attach import agents
+from azvedi.contract import study
 from azvedi.library import catalogue, places
 from azvedi.review import records
 
@@ -142,6 +144,10 @@ class Project:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
         return target
+
+    def add_block(self) -> None:
+        """Write an `AGENTS.md` holding the block of the contract as it stands, as an earlier `init` left it."""
+        self.write("AGENTS.md", f"{agents.render(study.load(self.root / 'study.toml'))}\n")
 
     def edit(self, path: str, old: str, new: str) -> None:
         text = (self.root / path).read_text(encoding="utf-8")

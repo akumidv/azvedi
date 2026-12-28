@@ -184,7 +184,20 @@
       "default": {},
       "properties": {
         "providers": { "type": "array", "default": ["claude", "agents"], "items": { "enum": ["claude", "agents", "qwen"] }, "description": "Agents that get a stub of each skill: claude in .claude/skills, agents in .agents/skills, qwen in .qwen/skills." },
-        "command": { "type": "string", "minLength": 1, "default": "\"$CLAUDE_PROJECT_DIR/.venv/bin/azvedi\"", "description": "How the harness calls azvedi; the settings entry of the delegation hook ends with ` hook delegation`." }
+        "command": { "type": "string", "minLength": 1, "default": "\"$CLAUDE_PROJECT_DIR/.venv/bin/azvedi\"", "description": "How the harness calls azvedi; the settings entry of the delegation hook ends with ` hook delegation`." },
+        "run": { "type": "string", "minLength": 1, "default": "azvedi", "description": "How an agent of this project calls azvedi in a shell; only the text of the block of AGENTS.md uses it." },
+        "rules": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {},
+          "description": "The project's files each row of the block of AGENTS.md names, by path from the project root.",
+          "properties": {
+            "every": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "Files of any work on the material." },
+            "author": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "Files for planning or writing a unit, its code or charts." },
+            "sources": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "Files for finding, opening or checking a source." },
+            "session": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "Files for the session that talks to the learner." }
+          }
+        }
       }
     },
     "delegation": {

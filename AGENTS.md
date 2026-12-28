@@ -8,8 +8,8 @@ functional results: [docs/specs/azvedi.spec.md](docs/specs/azvedi.spec.md). The 
 the method lives in the owner's private exam-preparation repository and is **not** part of this repository; the
 migration is staged (design §15). Status: the authoring slice 0.1 (`azvedi new`, `check`, `status`) and a
 **minimal review** (`review` in full mode only, `stamp`, `restamp --basis`) are built; the code behind an article is
-rerun in the project itself, not in a sandbox, and source freshness and E6 are not built. Attachment is partly built:
-`init` and `sync` write the first contract and the skill stubs only (with `path`), not the record or materialised files.
+rerun in the project itself, not in a sandbox, and source freshness and E6 are not built. Attachment is built except `update`:
+`init`, `sync` and `verify` keep the block in `AGENTS.md`, the skill stubs, the hook and the record `.azvedi.toml` (with `path`).
 
 ## What is and is not in the package (boundary)
 

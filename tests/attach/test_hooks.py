@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from azvedi import cli
-from azvedi.attach import delegation, hooks
+from azvedi.attach import agents, delegation, hooks
+from azvedi.contract import study
 
 ENFORCE = """schema = 1
 goal = { kind = "learn" }
@@ -41,6 +42,8 @@ def tempdir(tmp_path, monkeypatch):
 
 def test_settings_round_trip(tmp_path, capsys):
     (tmp_path / "study.toml").write_text(ENFORCE, encoding="utf-8")
+    block = agents.render(study.load(tmp_path / "study.toml"))
+    (tmp_path / "AGENTS.md").write_text(f"{block}\n", encoding="utf-8")  # as an earlier `init` left it
     settings = tmp_path / ".claude/settings.json"
     settings.parent.mkdir()
     ours = {"type": "command", "command": '"$CLAUDE_PROJECT_DIR/.venv/bin/azvedi" hook delegation'}

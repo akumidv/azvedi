@@ -10,6 +10,11 @@ STUB = ".agents/skills/azvedi-library/SKILL.md"
 CONTRACT = 'schema = 1\ngoal = { kind = "learn" }\nlanguage = { texts = "en" }\n'
 
 
+@pytest.fixture(autouse=True)
+def _attached_before(project):
+    project.add_block()  # `sync --check` reports a missing block; the stubs are what these tests are about
+
+
 def configure(project, *providers):
     listed = ", ".join(f'"{provider}"' for provider in providers)
     project.write("study.toml", f"{CONTRACT}\n[attach]\nproviders = [{listed}]\n")
@@ -38,8 +43,9 @@ def test_sync_then_check_clean(project, capsys):
             assert f"`skills/{name}/SKILL.md`" in stub
             assert str(paths.source_folder()) not in stub
     # The default providers claude and agents, one stub of each skill.
-    assert sync(project, capsys, "--check") == (0, f"summary: checked {2 * len(NAMES)}, differing 0\n")
-    assert sync(project, capsys) == (0, f"summary: written 0, removed 0, unchanged {2 * len(NAMES)}\n")
+    kept = 2 * len(NAMES) + 2  # the stubs, the block of AGENTS.md and the record
+    assert sync(project, capsys, "--check") == (0, f"summary: checked {kept}, differing 0\n")
+    assert sync(project, capsys) == (0, f"summary: written 0, removed 0, unchanged {kept}\n")
 
 
 def test_drift_is_reported(project, capsys):
@@ -104,7 +110,7 @@ def test_linked_provider_folders_keep_the_declared_stub(project, capsys):
     (project.root / ".agents").mkdir()
     (project.root / ".agents/skills").symlink_to(project.root / ".claude/skills")
     assert sync(project, capsys)[0] == 0
-    assert sync(project, capsys, "--check") == (0, f"summary: checked {len(NAMES)}, differing 0\n")
+    assert sync(project, capsys, "--check") == (0, f"summary: checked {len(NAMES) + 2}, differing 0\n")
 
 
 def test_file_in_place_of_a_folder_is_foreign(project, capsys):

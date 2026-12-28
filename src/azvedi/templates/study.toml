@@ -8,6 +8,15 @@ language = { texts = $language }        # language of the study material
 [attach]
 providers = ["claude", "agents"]   # claude | agents | qwen: the agents that get the skill stubs
 command = '"$$CLAUDE_PROJECT_DIR/.venv/bin/azvedi"'   # how the harness calls azvedi; the doubled dollar is the template escape
+# run = "uv run --no-sync azvedi"  # how an agent calls azvedi in a shell; named in the block of AGENTS.md
+
+# The project's files the block of AGENTS.md names for each kind of work, by path from the project root; the
+# reviewer's files stay in [review].rules.
+# [attach.rules]
+# every = ["_rules/README.md"]         # any work
+# author = ["_rules/authoring.md"]     # planning or writing a unit, its code or charts
+# sources = ["_rules/sources.md"]      # finding, opening or checking a source
+# session = ["_rules/session.md"]      # the session that talks to the learner
 
 [delegation]
 mode = "remind"            # off | remind | enforce: the hook holds the main session to its role

@@ -19,7 +19,7 @@ from azvedi.contract import schema, study, units
 from azvedi.review import records, stamp
 
 if TYPE_CHECKING:
-    from azvedi.attach import skills
+    from azvedi.attach import attachment
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -116,7 +116,14 @@ def _parser() -> argparse.ArgumentParser:
     new.add_argument("--plan", action="store_true", help="add only the data file with an empty plan beside an article")
     new.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
     new.set_defaults(run=_new)
-    text = "create study.toml if it is absent, then do what `sync` does"
+    _add_attach(commands)
+    library.add_parser(commands)
+    sources.add_parser(commands)
+    return parser
+
+
+def _add_attach(commands: argparse._SubParsersAction) -> None:
+    text = "create study.toml if it is absent, add the block to AGENTS.md, then do what `sync` does"
     starting = commands.add_parser("init", help=text, description=text)
     starting.add_argument("--language", default="en", help="language of the material in a new study.toml (default: en)")
     starting.add_argument("--goal", default="learn", help="learn, exam, interview or field-entry (default: learn)")
@@ -124,14 +131,15 @@ def _parser() -> argparse.ArgumentParser:
     text = "print the folder that holds the package's skills/, or with `method` its method texts"
     locating = commands.add_parser("path", help=text, description=text)
     locating.add_argument("what", nargs="?", choices=("method",))
-    text = "write the skill stubs of the providers of [attach].providers"
+    text = "write the skill stubs, the block of AGENTS.md and the record .azvedi.toml"
     syncing = commands.add_parser("sync", help=text, description=text)
     syncing.add_argument("--check", action="store_true", help="write nothing; exit 1 when a file differs")
     syncing.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
     syncing.set_defaults(run=_sync)
-    library.add_parser(commands)
-    sources.add_parser(commands)
-    return parser
+    text = "write nothing; report what of the attachment differs or is not there, exit 1 when something does"
+    verifying = commands.add_parser("verify", help=text, description=text)
+    verifying.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
+    verifying.set_defaults(run=_verify)
 
 
 def _add_work(commands: argparse._SubParsersAction) -> None:
@@ -247,37 +255,69 @@ def _announce(text: str) -> None:
 
 
 def _sync(root: Path, contract: study.Contract, args: argparse.Namespace) -> int:
-    from azvedi.attach import hooks, skills
+    from azvedi.attach import agents, attachment, skills
 
     try:
-        settings = hooks.plan(root, contract)  # a foreign or broken settings file stops everything before it
-        targets = skills.plan(root, contract.providers)
+        found = attachment.plan(root, contract)  # a foreign or broken settings file stops everything before it
         if not args.check:
-            hooks.write(settings, root)
-            _write_stubs(targets, root)
+            skills.refuse_foreign(found.stubs)  # everything that can refuse, before the first write
+            agents.refuse(found.block, attaching=False)
+            _attach(found, root, attaching=False)
             return 0
     except OSError as error:
         raise ValueError(f"{error.filename}: {error.strerror}") from error
-    drifted = [target for target in targets if target.state != skills.CLEAN]
-    lines = hooks.check(settings)
-    for line in [*lines, *(f"{target.state:<7} {target.name}" for target in drifted)]:
+    lines, checked, differing = attachment.drift(found)
+    for line in lines:
         print(line)
-    print(f"summary: checked {len(targets)}, differing {len(drifted)}")
-    return 1 if drifted or lines else 0
+    print(f"summary: checked {checked}, differing {differing}")
+    return 1 if lines else 0
 
 
-def _write_stubs(targets: Sequence[skills.Target], root: Path) -> None:
-    from azvedi.attach import skills
+def _verify(root: Path, contract: study.Contract, _: argparse.Namespace) -> int:
+    from azvedi.attach import attachment
 
-    changed = skills.write(targets, root)
+    try:
+        lines = attachment.problems(root, contract)
+    except OSError as error:
+        raise ValueError(f"{error.filename}: {error.strerror}") from error
+    for line in lines or ["summary: attached, no problems"]:
+        print(line)
+    return 1 if lines else 0
+
+
+def _attach(found: attachment.Attachment, root: Path, *, attaching: bool) -> None:
+    """Write what differs, the record last; `attaching`: `init`, which also appends the block."""
+    from azvedi.attach import agents, hooks, record, skills
+
+    hooks.write(found.settings, root)
+    changed = skills.write(found.stubs, root)
     for target in changed:
         print(f"{'removed' if target.state == skills.STALE else 'written'} {target.name}")
     removed = sum(target.state == skills.STALE for target in changed)
-    print(f"summary: written {len(changed) - removed}, removed {removed}, unchanged {len(targets) - len(changed)}")
+    written, unchanged = len(changed) - removed, len(found.stubs) - len(changed)
+    if found.block.state == agents.CHANGED or (attaching and found.block.state == agents.MISSING):
+        agents.write(found.block, root)
+        print(f"written {agents.NAME}")
+        written += 1
+    elif found.block.state == agents.CLEAN:
+        unchanged += 1
+    else:
+        print(f"note  {agents.NAME} has no azvedi block: run azvedi init")
+    if found.entry:
+        agents.write_entry(root)
+        print(f"written {agents.ENTRY}")
+        written += 1
+    if found.record.state == record.CLEAN:
+        unchanged += 1
+    else:
+        record.write(found.record, root)
+        print(f"written {record.FILE_NAME}")
+        written += 1
+    print(f"summary: written {written}, removed {removed}, unchanged {unchanged}")
 
 
 def _init(root: Path, args: argparse.Namespace) -> int:
-    from azvedi.attach import hooks, project, skills
+    from azvedi.attach import agents, attachment, project, skills
 
     if not root.is_dir():
         raise ValueError(f"{root} is not a folder")
@@ -285,21 +325,20 @@ def _init(root: Path, args: argparse.Namespace) -> int:
     text = "" if path.exists() else project.new_contract(args.goal, args.language)
     contract = study.parse(tomllib.loads(text)) if text else study.load(path)
     try:
-        settings = hooks.plan(root, contract)  # a foreign or broken settings file stops everything before it
-        targets = skills.plan(root, contract.providers)
-        skills.refuse_foreign(targets)  # before the contract is written, too
+        found = attachment.plan(root, contract, attaching=True)
+        skills.refuse_foreign(found.stubs)  # before the contract is written, too
+        agents.refuse(found.block, attaching=True)
         if text:
             with path.open("x", encoding="utf-8") as file:
                 file.write(text)
         print(f"{'created' if text else 'kept'} {study.FILE_NAME}")
-        hooks.write(settings, root)
-        _write_stubs(targets, root)
+        _attach(found, root, attaching=True)
     except OSError as error:
         raise ValueError(f"{error.filename}: {error.strerror}") from error
     if not contract.markers:
         print(f"first: declare [markers] in {study.FILE_NAME}: azvedi ships none for language `{contract.language}`")
     print(f'next: `azvedi new <unit path> --title "..."` starts a unit where [[units]] of {study.FILE_NAME} looks')
-    names = dict.fromkeys(Path(target.name).parent.name for target in targets if target.state != skills.STALE)
+    names = dict.fromkeys(Path(target.name).parent.name for target in found.stubs if target.state != skills.STALE)
     print(f"skills for your agent: {', '.join(names) or 'none, [attach].providers is empty'}")
     return 0
 
