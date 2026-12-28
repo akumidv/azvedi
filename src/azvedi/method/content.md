@@ -23,7 +23,9 @@ the text must give its reader. A project may add stricter rules; where they diff
 
 - **Conditions stay with the statement** when it is shortened for a summary, a table or an answer.
 - **Everything agrees.** A sign, a unit, a parameter or a conclusion is the same in the formula, the code, the table, the chart and the text.
-- **A check has a limit, and the text names it.** "No violation on this grid" is not "never".
+- **A check has a limit, and the text names it.** "No violation on this grid" is not "never". For a check the reader is told to make, say which error it catches and
+  which it lets through, with one example of a missed one; for a statistical check also how often it misses a fault and how often it rejects what is right.
+- **A recipe is tried with what the reader has.** When the reader will have estimates, the article's own test of the recipe uses estimates and not the true values of the model.
 - **A number has an origin.** Computed: printed by the unit's code, or shown with its arithmetic. Observed: with its source, date and
   object. Assumed: labelled as an assumption or a scenario; one label may serve a table.
 - **Code names its source.** A function that carries out a formula says beside it where the formula comes from: the key and the equation or section.
@@ -47,3 +49,4 @@ the text must give its reader. A project may add stricter rules; where they diff
 - An interactive page treats one idea and can be understood without the article: what it is, how to read it, the conclusion.
 - The article stays useful without images: a short text sketch, or a line with the conclusion and a small table of the key numbers.
 - A chart is drawn by code kept beside the unit, from the same functions that print the numbers. Look at the finished picture: labels, axes, overlaps.
+  Do it in every position of its sliders: all that the caption counts must be in view.

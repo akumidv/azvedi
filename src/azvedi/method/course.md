@@ -14,7 +14,11 @@ One page, the article of the new theme, with nothing beside it: no empty folders
 - **the shortest way** to the first useful result, about ten units: they are written first;
 - **the running example,** when there is one, with its data, their licence, and what it does not show;
 - **the basis:** for each section where its topics come from, a table of contents that was opened or memory;
-- **left out,** with reasons, and the questions still open.
+- **left out,** with reasons, and the questions still open;
+- **notes for the authors:** conditions, common errors and small points that belong to a unit and have no place in its line of the table, by unit number.
+
+This page is the one place of the plan's text. Where the project keeps a common plan of all themes, that plan names the course and links here; a line written in both is
+corrected in one of them.
 
 ## Steps
 
@@ -26,14 +30,18 @@ One page, the article of the new theme, with nothing beside it: no empty folders
    not get your own idea of the course nor each other's list: a brief that already holds the sections gets those sections back. Prefer two vendors.
 4. **Compare with tables of contents.** An economical model opens those of two or three standard texts, in the local library first (`azvedi library find`), and names every entry no list has.
    A table of contents shows what belongs to a subject, not that a statement is true.
-5. **Join the lists.** Take a topic when a result of the course cannot be reached without it. A useful one is marked "later" or left out with the reason. What only one list has
+5. **Join the lists** before the owner sees a plan: a gap found after the yes costs a second round of questions.
+   Take a topic when a result of the course cannot be reached without it. A useful one is marked "later" or left out with the reason. What only one list has
    is looked at by you, one by one. When the results need more than the learner has time for, cut results, not explanations.
 6. **Cut into sections and units.** One unit, one result that fits one reading with its own example and self-check. The prerequisites point to units that exist, here or in other themes, or stand
    earlier in the plan. Another strong model looks at the cut as [section.md](section.md) says.
+   **Then go through the results one by one:** each is promised, in words, by the result of at least one core unit. Topics that only touch it do not count: "choose between
+   two methods" is not promised by one unit about the first method and another about the second.
 7. **The owner accepts** the results, the boundary, the sections and the way to begin. Show counts, the differences between the lists and what was left out, not only the finished table.
 8. **Register the course** after the yes, in every place the project keeps its themes: its list of themes, its plan, the map of rules, the routes, `[plan.tracks]` of `study.toml`. A project
    whose units live elsewhere than the patterns of `[[units]]` needs a new pattern: `azvedi status` must list the new page.
-9. **Write the first units** of the shortest way as [author.md](author.md) says. After them look at the plan again, before the rest is written: the volume of a unit was a guess.
+9. **Open the data of the running example** before the first article: load a part and see that it holds what the units will show. A description of a data set is not the data set.
+10. **Write the first units** of the shortest way as [author.md](author.md) says. After them look at the plan again, before the rest is written: the volume of a unit was a guess.
 
 ## Mistakes to expect
 

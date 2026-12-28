@@ -11,6 +11,7 @@ stays in its context and is paid for again on every later step. So it directs, a
 | What a unit covers and states: outcome, topics, claims in words, examples ([author.md](author.md), step 2) | verifier | a strong model in a clean context, one unit or several neighbouring ones at once |
 | Looking for gaps in a plan before the text is written | verifier | another strong model, or another clean context, not the planner |
 | Looking for counterexamples to the general phrases of an article ([author.md](author.md), step 6) | verifier | a strong model that did not write the text, not an economical one |
+| Looking for counterexamples to the phrases a fix changed ([revise.md](revise.md), step 3) | verifier | a strong model that wrote neither the text nor the fixes |
 | Listing what a new course has to cover ([course.md](course.md)) | verifier | two strong models in clean contexts, neither sees the other's list nor your sections |
 | Looking at how a section is cut into units ([section.md](section.md)) | verifier | a strong model that did not write the plans; the owner decides |
 | The brief, accepting a plan and other work, deciding on findings, questions to the learner | verifier | the main session |
