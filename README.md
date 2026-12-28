@@ -73,6 +73,7 @@ azvedi migrate [--apply]   # contract migration: prints the diff; --apply writes
 azvedi status [--json]     # draft / verified and the derived states, from digests; --json prints one document; writes nothing
 azvedi review · stamp · restamp · pack · cards               # the independent-review toolchain
 azvedi check · sources [refresh] · coverage · graph · metrics  # checks, source keys, scope coverage, graph, measurements
+azvedi similar UNIT        # like units, sections for a draft, candidate prerequisites: proposals only, writes nothing
 azvedi charts · reader                                       # the extras
 azvedi plan study|revision|by-date|author                    # the plans (§ "What you get")
 ```
@@ -229,7 +230,8 @@ dev = ["azvedi @ git+https://github.com/akumidv/azvedi@vX.Y.Z"]
 `sync --check`, `verify`, не трогая `study.toml` и ничего не коммитя; `migrate [--apply]` — миграция контракта: показать
 diff, с `--apply` записать `study.toml`; `status` — статусы и производные состояния по дайджестам, ничего не
 писать; `review`, `stamp`, `restamp`, `pack`, `cards` — инструмент независимого ревью; `check`, `sources [refresh]`,
-`coverage`, `graph`, `metrics` — проверки, ключи источников, покрытие темы, граф, измерения; `charts`, `reader` —
+`coverage`, `graph`, `metrics` — проверки, ключи источников, покрытие темы, граф, измерения; `similar` — похожие статьи, раздел для
+черновика, возможные пререквизиты (только предложения); `charts`, `reader` —
 extras; `plan study|revision|by-date|author` — планы.
 
 Ядро импортирует только стандартную библиотеку (Python ≥ 3.12), поэтому `check`, `status`, `verify` и `sync` работают
