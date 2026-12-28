@@ -45,19 +45,15 @@ Runtime check: privilege.no-escalation — whole; detail in [hooks/README.md](..
   `_aitna/<id>-<name>.<n>`. Inside that worktree the agent commits its own work on that branch
   without asking. It never pushes or tags — but an `autonomous` run (no developer) pushes its own
   branch and opens a pull request into the default branch, never committing to it or to `develop`.
-  Carrying the branch's work into the branch the owner is on is
-  started by the owner only. When the job is ready the agent commits it there and prints the squash
-  — `git merge --squash <branch>` in the owner's checkout, then a commit with its proposed message —
-  which the owner runs or asks the agent to run. The agent confirms a carry by code (`park worktrees
-  <branch>` reads it by content) when the owner says it is done, never from the owner's words or the log.
-  After the carry the agent prints the worktree's removal (`git worktree remove <path>`, which
-  git refuses while anything is uncommitted); the branch stays as a backup and the agent deletes it
-  later — at a periodic check, on request, or when the task closes — only after `park worktrees
-  <branch>` reads it as carried and no lease is live. A commit once made stays as made: the agent
-  does not rewrite it (amend, rebase, reset to an earlier commit) to ease the carry unless the owner
-  says so, and brings the owner's branch in by merge. The carve-out covers
-  no other branch — the agent moves, renames or deletes no ref but its own `_aitna/` job branches —
-  no other commit and no other push.
+  Only the owner starts the carry into the task's work branch. The agent commits the ready job and
+  prints the squash — `git merge --squash <branch>` in the owner's checkout, and the commit with its
+  message — which the owner runs or asks the agent to run. Several jobs gather first on
+  `_aitna/<id>-wave.<n>`, one commit each, taken by `git merge --ff-only`. The branch stays as a backup, deleted only
+  after `park worktrees <branch>` reads it as carried, never on words or the log, and no lease is live
+  ([code-flow](../pipelines/code-flow.md), Carry). A commit once made stays as made: the agent does not
+  rewrite it (amend, rebase, reset) to ease the carry unless the owner says so, and
+  brings the owner's branch in by merge. The carve-out covers no other branch — the agent moves, renames
+  or deletes no ref but its own `_aitna/` job branches — no other commit and no other push.
 
 Runtime check: commits.owner-owned — subset, by actor; detail in [hooks/README.md](../hooks/README.md) and
 [access_matrix.json](../common/access_matrix.json). "Tests pass before a commit is offered" and "branch for
@@ -109,6 +105,9 @@ raises a reminder; whether the turn is analysis-only is not decidable by a hook)
 ## Scope discipline
 
 - Change only what the task needs; no stray edits, no unrelated refactors riding along.
+- **Work stays inside the project, and a tree has one writer.** Edits go to the tree you were given,
+  scratch to its `.tmp/<task>/`, never to a home or system folder. Several writers at once, or another's
+  uncommitted changes in the tree, take a worktree each.
 - A material design gap goes back to the [architect](../roles/architect.md) role — do not
   improvise load-bearing architecture inside a code task.
 
@@ -118,8 +117,6 @@ raises a reminder; whether the turn is analysis-only is not decidable by a hook)
   be met;** refinements come after it, each a branch that returns to that trunk with the condition
   still met ([MODEL.md](../MODEL.md) § Mission and priorities). A plan that finishes every part in
   detail before any part works has no result until its last step.
-
-Not machine-checked; how to carry it beyond prose is open task A52.
 
 ## Route by task kind — the tier floor
 

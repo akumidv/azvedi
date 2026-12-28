@@ -100,14 +100,17 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
 5. **Check:** `azvedi check <unit path>` — add `--run` when the plan declares `[[plan.execution]]`; it runs them and
    compares the numbers. Fix every `ERROR`; read every `note`.
 6. **Have the general phrases checked** before the first review, by a strong model that did not write the text: to think of the case
-   in which a phrase fails is judgement, and in the first measurement an economical model missed many. It goes through the article,
-   the answer in `solution.md` and the captions and labels made by the code, and lists:
+   in which a phrase fails is judgement, and in the first measurement an economical model missed many. The main session starts it: an author
+   who may not start other agents says in the report that the check is still to be done. The checker goes through the article, the answer in
+   `solution.md`, the `statement` of each claim in the plan and the captions and labels made by the code, and lists:
    - every statement that sounds general: "always", "never", "needs", "means", "shows", "the more … the more", a definition, a summary;
    - every piece of advice: what the learner is told to do, and what happens when they follow it to the end.
 
    For each it looks for a counterexample, an ordinary case first, then the ends of the range, and computes it when it has numbers. It
-   returns a table: the place, the phrase, the counterexample or "none found", the missing condition. It changes nothing. The main
-   session decides on each row; the fix adds the condition or narrows the phrase. The review stays independent and is not replaced by this.
+   returns a table: the place, the phrase, the counterexample or "none found" with the case that was tried, the missing condition. It changes
+   nothing. The main session decides on each row; the fix adds the condition or narrows the phrase. "None found" without a tried case
+   goes back to the checker, and a row that says a statement was not checked against its source is closed only after the place is
+   opened. The review stays independent and is not replaced by this.
 7. **Leave the status as draft.** Only a review followed by the stamp tool changes it.
 8. **After a review**, follow [revise.md](revise.md): who decides on a finding, and when to stop.
 

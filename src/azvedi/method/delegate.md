@@ -34,6 +34,8 @@ The project's own rules say which model or agent takes each level; when they are
    Write the brief to a file in one step and start the agent in the next.
 5. **Take back a short report:** what was done, the real output of the checks, open questions; details go to a file.
 6. **Accept cheaply:** run the checks yourself, look at the difference, test one or two numbers or quotes against the source.
+   When you accept fixes, take every new number: its label must name what the code computes. Take every new quantity from a source: the text
+   must say whose quantity it is, a rule's or an index's. Fixes bring errors of their own.
 7. **After a rejection** give a new worker the list of defects. After two rejections go one level up.
 8. **The one who wrote or fixed a unit does not review it.**
 9. **After the context was compacted or the session restarted, read this page again.** This is when a session most easily

@@ -4,6 +4,7 @@ The text is not written yet: a gap costs little now and much later. You did not 
 
 **First step.** You have the outcome and the brief, not the plan. Write your own list: what a reader must be told to reach this outcome, each point with one
 sentence stating it and its condition. Mark what is needed and what is only useful.
+When the outcome promises a decision or a procedure, list its steps, the condition under which it applies, and for every threshold how a learner gets it for their own data.
 
 **Second step.** The plan is in your folder now. Compare it with your list, and return these tables:
 
