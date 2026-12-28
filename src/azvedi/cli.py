@@ -96,6 +96,7 @@ def _parser() -> argparse.ArgumentParser:
                 help="run each declared execution and compare the numbers it prints",
             )
     _add_work(commands)
+    _add_metrics(commands)
     reviewing = commands.add_parser("review", help="have a unit reviewed by an engine of another family")
     reviewing.add_argument("unit", help="unit id")
     reviewing.add_argument("--engine", default="", help="engine of study.toml; default: the first of another family")
@@ -169,6 +170,12 @@ def _similar(root: Path, contract: study.Contract, args: argparse.Namespace) -> 
     from azvedi.similarity import command
 
     return command.run(root, contract, args)
+
+
+def _add_metrics(commands: argparse._SubParsersAction) -> None:
+    from azvedi.metrics import commands as metrics
+
+    metrics.add_parser(commands)
 
 
 def _add_work(commands: argparse._SubParsersAction) -> None:

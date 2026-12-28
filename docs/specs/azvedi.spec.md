@@ -800,6 +800,40 @@ harness log readers as adapters.
 - **R20.3 — Spend by level.** GIVEN driver runs at the `worker`, `author` and `verifier` levels, one escalation and one
   tool-rejected card · WHEN `metrics` collects · THEN records carry level, kind, input, cached input and output tokens,
   the escalation trigger and the rejection count. Test: `unit tests/metrics/test_cost.py::test_spend_by_level_and_kind`.
+- **R20.4 — One answer counted once.** GIVEN a session log that writes one answer on several lines with growing counts, a
+  copy of the session and a subagent log · WHEN `metrics cost` reads them · THEN each message id counts once with the
+  largest value of each field, `input` holds the cached and cache-written tokens, and no message content is printed.
+  Test: `unit tests/metrics/test_cost.py::test_claude_counts_each_answer_once`.
+- **R20.5 — Level from the contract.** GIVEN logged models and an `[own.<harness>]` table · WHEN collected · THEN a
+  model one level names gets that level (`strong` reads as `verifier`), any other gets none. Test:
+  `unit tests/metrics/test_cost.py::test_level_comes_from_the_own_table`.
+- **R20.6 — Two places of one Qwen call.** GIVEN a session whose answers and telemetry events name the same call, and an
+  event of a subagent with no answer · WHEN collected · THEN each call counts once. Test:
+  `unit tests/metrics/test_cost.py::test_qwen_events_and_answers_count_each_call_once`.
+- **R20.7 — A reviewing engine's log.** GIVEN a review run and the log of its engine's session · WHEN collected · THEN
+  the run record counts and the session is left out with a note. Test:
+  `unit tests/metrics/test_cost.py::test_review_runs_and_their_engine_logs_count_once`.
+- **R20.8 — A start date.** GIVEN `--since` · WHEN collected · THEN only records dated from that day count, and the note
+  says how many undated ones are left out. Test:
+  `unit tests/metrics/test_cost.py::test_since_leaves_out_what_is_older_or_undated`.
+- **R20.9 — What the reviews found.** GIVEN the runs of a unit with triaged, untriaged and late findings · WHEN
+  `metrics review` runs · THEN it gives per unit the runs, rounds, engines, findings by severity, their decisions, the
+  late and the open ones and the stamp date. Test:
+  `unit tests/metrics/test_review_yield.py::test_findings_and_what_became_of_them`.
+- **R20.10 — Open after a full review.** GIVEN an undecided finding of a run before a later full run · WHEN
+  `metrics review` runs · THEN it is not counted as open. Test:
+  `unit tests/metrics/test_review_yield.py::test_a_later_full_review_supersedes_what_waited`.
+- **R20.11 — What the articles rest on.** GIVEN articles with keys, a malformed key, addresses with and without a key and
+  an entry marked as not read · WHEN `metrics sources` runs · THEN it counts keys by scheme and evidence levels and lists
+  the malformed keys and the addresses no key stands for. Test:
+  `unit tests/metrics/test_coverage.py::test_what_the_articles_rest_on`.
+- **R20.12 — Refusal, not a traceback.** GIVEN a log path that holds no log, a file that is none, an unknown harness, a
+  bad date or an `--out` that exists · WHEN `metrics` runs · THEN it exits 2 with a message. Test:
+  `unit tests/metrics/test_cost.py::test_refusals`.
+
+Built: R20.1, R20.3 to R20.12 (`azvedi metrics cost|review|sources`). Not built: R20.2 (the live pilot), the learner
+records, authority tiers, the rungs R0 to R5, and the writing of an escalation trigger or a rejected card by any driver:
+`metrics` reads `escalation` and `rejected` of a call where the record of `azvedi work` holds them.
 
 ### R21 — The reference keeps working at every step · ADDED (azvedi §15, D-M0-SLICE) · A17.1, A17.7, A17.8
 

@@ -96,6 +96,9 @@ class Run:
     impact_sections: tuple[str, ...] = ()
     impact_claims: frozenset[str] = frozenset()
     previous: tuple[PreviousRow, ...] = ()
+    reviewer_session: str = ""
+    calls: tuple[Mapping[str, Any], ...] = ()  # spend, one row per model call, as the record holds it
+    replaced: tuple[Mapping[str, str], ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -264,6 +267,9 @@ def load_run(folder: Path) -> Run:
         reviewer_level=record["reviewer"].get("level", ""),
         reviewer_model=record["reviewer"].get("model", ""),
         reviewer_effort=record["reviewer"].get("effort", ""),
+        reviewer_session=record["reviewer"].get("session", ""),
+        calls=tuple(record["call"]),
+        replaced=tuple(record["replaced"]),
         spans=frozenset((span["key"], span["locator"]) for span in record["span"]),
         has_attempt_before_reveal=record.get("self_check", {}).get("revealed_after_attempt", False),
         solved_again=record.get("self_check", {}).get("solved_again", True),

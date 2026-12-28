@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cost record",
+  "description": "What one run spent on one model, as `azvedi metrics cost --out` writes it; a field nothing records is left out.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["origin", "harness", "run", "kind", "input", "output", "source"],
+  "properties": {
+    "origin": { "enum": ["review", "work", "log"], "description": "A review run, a command of `azvedi work` or a harness log." },
+    "harness": { "type": "string", "description": "The harness of a log; for azvedi's own records the engine's name." },
+    "run": { "type": "string", "description": "A run folder, a line of the work record, a session or a subagent." },
+    "session": { "type": "string" },
+    "at": { "type": "string", "description": "When it started (a log) or was recorded (`work`); review runs record none." },
+    "model": { "type": "string" },
+    "level": { "enum": ["worker", "author", "verifier"] },
+    "kind": { "type": "string", "description": "A kind of work, `review`, or for a log `session` or `subagent`." },
+    "unit": { "type": "string" },
+    "agent": { "type": "string" },
+    "description": { "type": "string", "description": "Of a subagent, at most 80 characters." },
+    "input": { "type": "integer", "minimum": 0, "description": "All input tokens, cached and cache-written ones included." },
+    "cached": { "type": "integer", "minimum": 0 },
+    "cache_write": { "type": "integer", "minimum": 0 },
+    "output": { "type": "integer", "minimum": 0 },
+    "source": { "enum": ["reported", "estimated"] },
+    "seconds": { "type": "number", "minimum": 0 },
+    "escalation": { "type": "string" },
+    "rejected": { "type": "integer", "minimum": 0 }
+  }
+}
