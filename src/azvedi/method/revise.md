@@ -11,6 +11,10 @@ stopping.
    **Look for the corrected statement everywhere before the next review:** the rest of the article, `solution.md`, the data file, the
    captions, labels and comments in the code. Search by its key words, not by the exact phrase: the same thought is often worded
    anew. A copy left behind costs another round.
+   **For a phrase that is too general, first remove the general part.** Add a condition only when the text already proves it or an opened
+   source states it: an invented condition is a new general phrase, and the next review finds it.
+   **A brief for a fix says what is wrong and what shows it,** the counterexample or the place in the source, and leaves the wording to the
+   author. When the main session does propose a phrase, the brief marks it "check for a counterexample", and the author looks for one before using it.
 3. **Have the changes checked again.** One round is one repeated check with the fixes that follow it; a full review starts the
    count anew:
    `azvedi review <unit> --mode change` reviews only what changed since the base run or the stamp; when the reviewer

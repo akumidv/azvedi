@@ -107,8 +107,9 @@ The main session does not write the unit itself: [delegate.md](delegate.md) says
    - every piece of advice: what the learner is told to do, and what happens when they follow it to the end.
 
    For each it looks for a counterexample, an ordinary case first, then the ends of the range, and computes it when it has numbers. It
-   returns a table: the place, the phrase, the counterexample or "none found" with the case that was tried, the missing condition. It changes
-   nothing. The main session decides on each row; the fix adds the condition or narrows the phrase. "None found" without a tried case
+   returns a table with one number per thought, however many places repeat it: the places, the phrase, the counterexample or "none found" with
+   the case that was tried, a possible condition. It changes nothing. The main session decides on each thought; the condition is a hint and
+   not a ready text, and the fix follows step 2 of [revise.md](revise.md): remove the general part first. "None found" without a tried case
    goes back to the checker, and a row that says a statement was not checked against its source is closed only after the place is
    opened. The review stays independent and is not replaced by this.
 7. **Leave the status as draft.** Only a review followed by the stamp tool changes it.

@@ -992,6 +992,8 @@ and accepted the disposition of the four external reviews of v1.
 | D-TRACK-FORM | targets and routes may name folders; no track means every unit | [0003 D09](../adr/0003-graph-similarity-plans.md#d09) |
 | D-GENERAL-PHRASES | before the first review an agent that did not write the text looks for a counterexample to every general phrase | [0001 D16](../adr/0001-trust-loop.md#d16) |
 | D-PHRASE-LEVEL | that check needs a strong model that is not the author; compared on the next article, dropped if it gains nothing | [0001 D17](../adr/0001-trust-loop.md#d17) |
+| D-FIX-WORDING | a brief for a fix names the fault and what shows it; the general part goes first, a condition needs a proof; thoughts are numbered, not places | [0001 D18](../adr/0001-trust-loop.md#d18) |
+| D-FIX-CHECK | one trial: the changed phrases are checked for counterexamples before the review of changes | [0001 D19](../adr/0001-trust-loop.md#d19) |
 | D-CLAIM-STATEMENT | a claim of the plan carries its sentence in `statement`, optional; `value` of a run may wait for the code | [0002 D11](../adr/0002-evidence.md#d11) |
 | D-SRC-GIT | `sources add` takes one file of a `git:` source at its commit | [0002 D12](../adr/0002-evidence.md#d12) |
 | D-PLAN-TOPICS | the plan holds `[[plan.topic]]`: each topic, how it is treated and the claims that carry it; `check` refuses a required topic without a claim | [0002 D13](../adr/0002-evidence.md#d13) |

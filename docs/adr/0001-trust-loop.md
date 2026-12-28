@@ -429,3 +429,32 @@ Decision-ID: DEC-0001/D17 · Code: D-PHRASE-LEVEL
   check becomes dearer, by how much is measured on 05.01. One article measured so far; the comparison will be two different articles, not one text checked twice.
 - **Reconsider if:** on 05.01 the full review still finds as many major general phrases: then the step is dropped (option c).
 - **Links:** [D16](#d16); [method/author.md](../../src/azvedi/method/author.md), step 6; spec [R54.8](../specs/azvedi.spec.md).
+
+<a id="d18"></a>
+### D18 — A brief for a fix names the fault, not the new phrase
+
+Decision-ID: DEC-0001/D18 · Code: D-FIX-WORDING
+
+- **Scope:** how a finding or a row of the check of general phrases ([D16](#d16)) becomes a changed text.
+- **Premises:** in three articles of the reference at least 7 of 23 major findings were about wordings the main session itself had put into a brief or an acceptance.
+  A condition invented to save a general phrase is a new general phrase. One thought repeated in five places was counted, and fixed, as five.
+- **Choice:** (a) three rules. A brief says what is wrong and what shows it; a phrase it proposes is marked "check for a counterexample". The general part is removed
+  first, and a condition is added only when the text proves it or an opened source states it. The table of the check numbers thoughts, not places, and its condition is a hint.
+- **Alternatives rejected:** (b) a ready phrase in the brief, checked by the main session — the session that worded it does not see its fault; (c) no change.
+- **Consequences:** the main session still puts in a corrected number or name by itself. Articles state less, and more exactly.
+- **Reconsider if:** the next reviews find as many faults in fixed phrases. The evidence is three articles of one main session, with no article to compare with.
+- **Links:** [D16](#d16), [D17](#d17), [D19](#d19); method `revise.md`, `author.md`, `delegate.md`, `briefs/phrase-check.md`.
+
+<a id="d19"></a>
+### D19 — Changed phrases are checked before the review of changes: one trial
+
+Decision-ID: DEC-0001/D19 · Code: D-FIX-CHECK
+
+- **Scope:** whether the phrases changed by fixes are looked at before `azvedi review --mode change`.
+- **Premises:** fixes bring faults of their own: the first reviews of changes of two articles gave 2 and 4 major findings.
+- **Choice:** (a) one trial on one article: a strong model that wrote neither the text nor the fixes looks for counterexamples in the changed phrases only, before the
+  review of changes. No major finding about a changed phrase in that review: repeat on the next article. Two or more: drop the step. One: repeat once before deciding.
+- **Alternatives rejected:** (b) a rule of the method at once — nothing shows yet that it pays; (c) the review of changes alone — it is the dear step and counts as a round.
+- **Consequences:** the method does not ask for this step yet. The trial records the tokens of the check and what the review then finds.
+- **Reconsider if:** the trial ends; its result replaces this block's choice.
+- **Links:** [D16](#d16), [D18](#d18); spec R54.
