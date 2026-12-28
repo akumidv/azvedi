@@ -32,29 +32,35 @@ def linked_folders(path: Path, root: Path) -> set[str]:
     """Return the ids of the folders a page links to, directly or through a file in them."""
     folders = set()
     for _, target in _relative_targets(path):
-        destination = (path.parent / _location(target)).resolve()
+        destination = (path.parent / location(target)).resolve()
         folder = destination if destination.is_dir() else destination.parent
         if folder.is_relative_to(root):
             folders.add(units.unit_id(folder.relative_to(root).as_posix()))
     return folders
 
 
-def _relative_targets(path: Path) -> Iterator[tuple[int, str]]:
-    for number, line in markers.prose_lines(path.read_text(encoding="utf-8")):
+def relative_targets(text: str) -> Iterator[tuple[int, str]]:
+    """Yield the line and target of every relative link of a Markdown text, outside code."""
+    for number, line in markers.prose_lines(text):
         for match in _LINK.finditer(_CODE.sub("", line)):
             target = match[1].strip("<>")
             if target and not _SCHEME.match(target):
                 yield number, target
 
 
-def _location(target: str) -> str:
+def _relative_targets(path: Path) -> Iterator[tuple[int, str]]:
+    return relative_targets(path.read_text(encoding="utf-8"))
+
+
+def location(target: str) -> str:
+    """The path a link target names, without its anchor and query and with `%` escapes read."""
     return urllib.parse.unquote(target.partition("#")[0].partition("?")[0])
 
 
 def _problem(path: Path, target: str) -> str:
     """Return what is wrong with the link, or an empty string."""
-    location, anchor = _location(target), target.partition("#")[2]
-    destination = path.parent / location if location else path
+    named, anchor = location(target), target.partition("#")[2]
+    destination = path.parent / named if named else path
     if not destination.exists():
         return "missing link target"
     if anchor and destination.suffix == ".md" and urllib.parse.unquote(anchor) not in anchors(destination.resolve()):

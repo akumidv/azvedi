@@ -67,9 +67,9 @@ def test_browser_defaults_to_empty_and_carries_a_name():
 
 
 def test_labels_default_from_the_language_catalogue():
-    assert study.parse(MINIMAL).labels == study.Labels("not verified", "indirect")
+    assert study.parse(MINIMAL).labels == study.Labels("not verified", "indirect", "none")
     assert study.parse({**MINIMAL, "labels": {"unverified": "не читано"}}).labels == study.Labels(
-        "не читано", "indirect"
+        "не читано", "indirect", "none"
     )
 
 

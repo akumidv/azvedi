@@ -37,10 +37,23 @@ class Sources:
 
 @dataclasses.dataclass(frozen=True)
 class Labels:
-    """The words an article writes for a source nobody read; empty: the project keeps no labels."""
+    """The words an article writes for a source nobody read and for "needs nothing"; empty: the word is not kept."""
 
     unverified: str = ""
     indirect: str = ""
+    none: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class Track:
+    """What a plan is computed for; `targets` and `route` hold unit ids or folders, `id` is empty for an ad-hoc one."""
+
+    id: str
+    goal: str
+    role: str = ""
+    branch: str = ""
+    targets: tuple[str, ...] = ()
+    route: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -132,6 +145,8 @@ class Contract:
     max_words: int | None = None
     attach_run: str = "azvedi"
     attach_rules: AttachRules = AttachRules()
+    default_track: str = ""
+    tracks: Mapping[str, Track] = dataclasses.field(default_factory=dict)
 
     def digest_exclude(self, kind: str) -> tuple[str, ...]:
         """Return the patterns that every group of this kind leaves out of a digest."""
@@ -156,9 +171,9 @@ def load(path: Path) -> Contract:
 def parse(raw: Mapping[str, object], source: str = FILE_NAME) -> Contract:
     """Validate a contract record and fill in the package defaults."""
     record = schema.validated(raw, "study", source)
-    catalogue = _catalogue(record["language"]["texts"])
-    markers = {**catalogue.get("markers", {}), **record["markers"]}
-    labels = Labels(**{**catalogue.get("labels", {}), **record.get("labels", {})})
+    shipped = catalogue(record["language"]["texts"])
+    markers = {**shipped.get("markers", {}), **record["markers"]}
+    labels = Labels(**{**shipped.get("labels", {}), **record.get("labels", {})})
     delegation = Delegation(
         mode=record["delegation"]["mode"],
         worker=record["delegation"].get("worker", ""),
@@ -212,7 +227,27 @@ def parse(raw: Mapping[str, object], source: str = FILE_NAME) -> Contract:
         max_words=record["check"].get("max_words"),
         attach_run=_attach_run(record["attach"]["run"], source),
         attach_rules=_attach_rules(record["attach"]["rules"], source),
+        default_track=record["plan"].get("default_track", ""),
+        tracks=_tracks(record["plan"], record["goal"]["kind"], source),
     )
+
+
+def _tracks(plan: Mapping[str, object], goal: str, source: str) -> dict[str, Track]:
+    tracks = {
+        name: Track(
+            name,
+            table.get("goal", goal),
+            table.get("role", ""),
+            table.get("branch", ""),
+            tuple(table["targets"]),
+            tuple(table["route"]),
+        )
+        for name, table in plan["tracks"].items()
+    }
+    default = plan.get("default_track", "")
+    if default and default not in tracks:
+        raise schema.RecordError(f"{source}: plan.default_track = {default!r} names no track of [plan.tracks]")
+    return tracks
 
 
 def _attach_run(run: str, source: str) -> str:
@@ -256,7 +291,7 @@ def adapter_command(words: Sequence[str]) -> tuple[str, ...]:
     return tuple(word.replace("{adapters}", adapters) for word in words)
 
 
-def _catalogue(language: str) -> dict[str, object]:
+def catalogue(language: str) -> dict[str, object]:
     """Return the record shipped for the language; empty when the package ships none for it."""
     path = resources.files("azvedi") / "i18n" / f"{language}.toml"
     if not path.is_file():

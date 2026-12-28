@@ -68,6 +68,14 @@ mode = "remind"            # off | remind | enforce: the hook holds the main ses
 # [labels]
 # unverified = "not verified"
 # indirect = "indirect"
+# none = "none"            # the word a prerequisites part starts with when the unit needs nothing
+
+# [plan]                   # what `azvedi plan` plans; without a track it covers every unit
+# default_track = "developer"
+# [plan.tracks.developer]
+# role = "developer"
+# targets = ["units/algebra/systems"]           # unit ids or folders
+# route = ["units/algebra", "units/calculus"]   # preferred order; breaks ties only
 
 # Reviewing engines for `azvedi review`; the owner sets each one's level, azvedi never guesses it:
 # a stamp needs a verifier-level engine of another family; a worker-level engine runs only when

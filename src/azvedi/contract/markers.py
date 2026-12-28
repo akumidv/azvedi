@@ -23,11 +23,12 @@ _QUOTE = re.compile(r"^\s*>\s?", re.MULTILINE)
 
 @dataclasses.dataclass(frozen=True)
 class Part:
-    """One occurrence of a marked part; `line` is 1-based."""
+    """One occurrence of a marked part; `line` and `end`, its first and last line, are 1-based."""
 
     marker: str
     line: int
     text: str
+    end: int
 
     @property
     def is_empty(self) -> bool:
@@ -66,14 +67,24 @@ def parts(text: str, markers: Mapping[str, Sequence[str]]) -> list[Part]:
             stops = [n for n in marked if n > number]
             stops += [n for n, depth in headings.items() if n > number and depth <= level]
             body = lines[number : min(stops, default=len(lines) + 1) - 1]
+            end = number + len(body)
         else:
             body = [_rest(lines[number - 1], alias)]
             for line_number in range(number + 1, len(lines) + 1):
                 if not lines[line_number - 1].strip(" >\t") or line_number in marked or line_number in headings:
                     break
                 body.append(lines[line_number - 1])
-        found.append(Part(name, number, "\n".join(body)))
+            end = number + len(body) - 1
+        found.append(Part(name, number, "\n".join(body), end))
     return found
+
+
+def title(text: str) -> str | None:
+    """Return the first H1 outside code fences; None when the article has none."""
+    for _, line in prose_lines(text):
+        if (match := HEADING.match(line)) and len(match[1]) == 1:  # an H1 only
+            return match[2].strip()
+    return None
 
 
 def collisions(markers: Mapping[str, Sequence[str]]) -> list[str]:

@@ -112,7 +112,8 @@
       "description": "The words an article writes for a source that was not read or is known at second hand; the language's catalogue holds the defaults. A language without a catalogue and without this table keeps no labels.",
       "properties": {
         "unverified": { "type": "string", "description": "The word for a source that was not read; empty: that label is off." },
-        "indirect": { "type": "string", "description": "The word for a source known at second hand; empty: that label is off." }
+        "indirect": { "type": "string", "description": "The word for a source known at second hand; empty: that label is off." },
+        "none": { "type": "string", "description": "The word a prerequisites part starts with when the unit needs nothing; empty: that reading is off." }
       }
     },
     "work": {
@@ -211,6 +212,31 @@
         "author": { "type": "string", "default": "", "description": "The agent or model for writing units (the author level); empty: the project's rules choose." },
         "remind_kb": { "type": "integer", "minimum": 1, "default": 60, "description": "Reading since the last delegation, in KB, after which one reminder comes." },
         "ask_kb": { "type": "integer", "minimum": 2, "default": 160, "description": "Reading since the last delegation, in KB, after which one request to confirm comes, then one per further ask_kb; must be larger than remind_kb." }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "description": "The tracks `azvedi plan` computes plans for.",
+      "properties": {
+        "default_track": { "type": "string", "minLength": 1, "description": "The track of a plan with neither --track nor --outcome; without it such a plan covers every unit." },
+        "tracks": {
+          "type": "object",
+          "default": {},
+          "description": "Tracks by id.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "goal": { "enum": ["learn", "exam", "interview", "field-entry"], "description": "Default: the contract's goal." },
+              "role": { "type": "string", "minLength": 1 },
+              "branch": { "type": "string", "minLength": 1 },
+              "targets": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "Unit ids or folders that stand for every unit under them; without them the track covers every unit." },
+              "route": { "type": "array", "default": [], "items": { "type": "string", "minLength": 1 }, "description": "Unit ids or folders in the preferred order; breaks ties only." }
+            }
+          }
+        }
       }
     },
     "render": {

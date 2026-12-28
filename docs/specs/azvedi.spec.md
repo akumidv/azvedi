@@ -569,6 +569,17 @@ edges sorted by id, one canonical line each, fields in a fixed order.
   in reverse order · WHEN `azvedi graph` dumps both · THEN the dumps are byte-identical, and changing one edge changes
   exactly that edge's line. Test: `unit tests/graph/test_dump.py::test_dump_byte_stable`.
 
+- **R14.11 — Links of the text.** GIVEN a unit without `[plan]` whose prerequisites part links a unit, a section page and an outside address · WHEN built · THEN the
+  first is a `text` edge, the second is reported as a link to a section and draws no edge, the third is nothing; with `[plan]` the part is not read. Test:
+  `unit tests/graph/test_declarations.py::test_text_links`.
+- **R14.12 — A circle of text links.** GIVEN A links B, B links A, and C requires A · WHEN a plan for C is built · THEN it succeeds, holds A and B before C and
+  names the circle; when both edges are `required` it is R14.2. Test: `unit tests/graph/test_build.py::test_text_circle_named_not_refused`.
+- **R14.13 — Helpful and conditional entries.** GIVEN `[[plan.prerequisite]]` entries with `need = "helpful"` and with `when` · WHEN planned · THEN a helpful unit is
+  added by nothing and only breaks ties, and an entry holds only when every named condition equals the track's. Test:
+  `unit tests/graph/test_declarations.py::test_entries`.
+- **R14.14 — Named twice.** GIVEN a unit named in the list and in an entry, or in two entries with the same `when` · WHEN `check` or a plan runs · THEN it is an
+  error naming the unit and the file. Test: `unit tests/graph/test_declarations.py::test_named_twice`.
+
 ### R15 — Study and author plans are deterministic · ADDED (D-TRACKS, azvedi §11) · A17.8
 
 `plan study` SHALL be computed for one track: the track `--track` names from `[plan.tracks.<id>]`, an ad-hoc track
@@ -613,6 +624,29 @@ available, and SHALL still schedule the unaffected targets.
   `plan study --verified-only` runs · THEN both targets are reported unreachable with the foundation, excluded by
   `--verified-only`, as their blocker, and verifying it is reported as making both available. Test:
   `unit tests/plan/test_explain.py::test_verified_only_blocker_reported`.
+
+- **R15.12 — A folder as target.** GIVEN a target that is a folder, one that is a unit and one that holds no unit · WHEN planned · THEN the units under the folder
+  and the unit are targets and the third is reported as a gap. Test: `unit tests/plan/test_study.py::test_folder_target`.
+- **R15.13 — Every unit.** GIVEN no track in the contract, or a track without targets · WHEN planned · THEN every unit is a target. Test:
+  `unit tests/plan/test_study.py::test_no_track_covers_every_unit`.
+- **R15.14 — The route is not held back.** GIVEN a route naming R1 then R2, and R1 requires P that the route does not name · WHEN planned · THEN the order is P,
+  R1, R2. Test: `unit tests/plan/test_study.py::test_route_place_is_inherited`.
+- **R15.15 — Exit codes.** GIVEN a target that needs a circle of `required` edges and another stopped only by a gap · WHEN `plan study` runs · THEN it exits 1
+  for the circle and 0 for the gap alone; a broken data file or article exits 2 with its path and no traceback. Test:
+  `unit tests/graph/test_build.py::test_hard_cycle_scoped_error`, `unit tests/plan/test_explain.py::test_blocked_target_path_reported`,
+  `unit tests/graph/test_dump.py::test_broken_files_are_refused`.
+- **R15.16 — The material language.** GIVEN a language with a catalogue of plan strings and one without · WHEN a plan is printed · THEN the first is in that
+  language and the second in English. Test: `unit tests/plan/test_study.py::test_words_of_the_material_language`.
+- **R15.17 — Long lists.** GIVEN more than 20 unreachable targets · WHEN printed as text · THEN 20 are listed with a count of the rest, and `--json` holds all.
+  Test: `unit tests/plan/test_explain.py::test_long_lists_are_cut_in_text_only`.
+- **R15.18 — A proposal's effect.** GIVEN a proposal that would reorder steps and one that would block a target · WHEN planned · THEN each names what it adds,
+  drops and moves. Test: `unit tests/plan/test_study.py::test_a_proposal_reports_what_moves_and_what_it_blocks`.
+- **R15.19 — A circle stands whole.** GIVEN a circle of text links, a unit outside that one of its units needs and a target that needs another of them · WHEN
+  planned · THEN the outside unit comes first, then the units of the circle one after another, then the target. Test:
+  `unit tests/graph/test_build.py::test_a_circle_stands_whole_before_what_needs_it`.
+
+Built: R14 and R15 (`azvedi graph`, `azvedi plan study`, `azvedi plan author`). Not built: outcome priorities, outline items as targets, revision (R16),
+by-date (R17).
 
 ### R16 — Revision follows the ladder and learner outcomes · ADDED (azvedi §11) · A17.8
 

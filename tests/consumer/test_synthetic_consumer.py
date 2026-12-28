@@ -69,6 +69,28 @@ def test_clean_checkout_sync_sequence(consumer, tmp_path, capsys):
     assert tree(checkout) == before
 
 
+def test_no_tracked_writes(consumer, capsys):
+    git = shutil.which("git")
+    if not git:
+        pytest.skip("no `git`")
+
+    def git_status():
+        command = [git, "-C", str(consumer), "status", "--porcelain", "--untracked-files=all"]
+        return subprocess.run(command, capture_output=True, text=True, check=True).stdout
+
+    subprocess.run([git, "init", "--quiet", str(consumer)], check=True, capture_output=True)
+    before = (git_status(), tree(consumer))
+    for words, code in (
+        (("check",), 1),
+        (("graph",), 0),
+        (("plan", "study"), 0),
+        (("plan", "study", "--verified-only", "--json"), 0),
+        (("plan", "author"), 0),
+    ):
+        assert run(consumer, capsys, *words)[0] == code, words
+    assert (git_status(), tree(consumer)) == before
+
+
 def test_verb_writes_declared_only(consumer, tmp_path, capsys):
     new = tmp_path / "new"
     new.mkdir()

@@ -9,6 +9,8 @@ import baseline
 import pytest
 
 from azvedi.contract import study, units
+from azvedi.graph import declarations
+from azvedi.plan import study as study_plan
 
 FIXTURE = Path(__file__).parent / "fixture"
 SYNTHETIC = FIXTURE / "baseline"
@@ -61,6 +63,30 @@ def baseline_units(folder: Path) -> set[tuple[str, str]]:
 
 def discovered(root: Path, contract: Path) -> set[tuple[str, str]]:
     return {(unit.id, unit.kind) for unit in units.discover(root, study.load(contract))}
+
+
+def test_route_conflicts_reported(consumer: Path) -> None:
+    # The routes page of the tree has a branch "brewing, then basics", though brewing needs the water unit.
+    route = 'route = ["tea/questions/01_brewing", "tea/questions/00_basics"]'
+    with (consumer / study.FILE_NAME).open("a", encoding="utf-8") as contract_file:
+        contract_file.write(f'\n[plan]\ndefault_track = "reverse"\n[plan.tracks.reverse]\n{route}\n')
+    contract = study.load(consumer / study.FILE_NAME)
+    graph = declarations.read(consumer, contract, units.discover(consumer, contract)).graph
+    plan = study_plan.plan(graph, study_plan.select_track(contract, "", ()), dict.fromkeys(graph.units, "draft"), {})
+    assert [step.unit for step in plan.steps][:3] == [
+        "tea/questions/00_basics/01_leaf",
+        "tea/questions/00_basics/02_вода",
+        "tea/questions/01_brewing/01_time",
+    ]
+    assert len(plan.steps) == len(graph.units)  # nothing was dropped to keep the route
+    assert [(conflict.first, conflict.second, conflict.unit, conflict.later) for conflict in plan.route_conflicts] == [
+        (
+            "tea/questions/01_brewing",
+            "tea/questions/00_basics",
+            "tea/questions/01_brewing/01_time",
+            "tea/questions/00_basics/01_leaf",
+        )
+    ]
 
 
 def test_unit_discovery_matches_baseline() -> None:

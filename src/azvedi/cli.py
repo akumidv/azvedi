@@ -125,6 +125,7 @@ def _parser() -> argparse.ArgumentParser:
     new.set_defaults(run=_new)
     _add_attach(commands)
     _add_similar(commands)
+    _add_plans(commands)
     library.add_parser(commands)
     sources.add_parser(commands)
     return parser
@@ -170,6 +171,12 @@ def _similar(root: Path, contract: study.Contract, args: argparse.Namespace) -> 
     from azvedi.similarity import command
 
     return command.run(root, contract, args)
+
+
+def _add_plans(commands: argparse._SubParsersAction) -> None:
+    from azvedi.plan import command as plans
+
+    plans.add_parser(commands)
 
 
 def _add_metrics(commands: argparse._SubParsersAction) -> None:

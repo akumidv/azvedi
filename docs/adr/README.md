@@ -14,7 +14,8 @@ questions stay in the design, [azvedi.md](../design/azvedi.md) (§ Decisions tak
   D08 D-SRC-WINDOW, D-SRC-LABEL, D-SRC-INDIRECT · D09 D-LINK-WEB, D-LINK-LOCAL ·
   D10 D-SRC-WATCH, D-SRC-DOWNLOAD · D11 D-CLAIM-STATEMENT · D12 D-SRC-GIT · D13 D-PLAN-TOPICS
 - [0003 — Graph, similarity and plans](0003-graph-similarity-plans.md): D01 D-GRAPH-STATE · D02 D-GRAPH-V1 ·
-  D03 D-DECISION · D04 D-PROPOSALS · D05 D-TRACKS
+  D03 D-DECISION · D04 D-PROPOSALS · D05 D-TRACKS · D06 D-GRAPH-ENGINE · D07 D-PLAN-LINKS · D08 D-PREREQ-FORM ·
+  D09 D-TRACK-FORM
 - [0004 — Migration](0004-migration.md): D01 D-PILOT · D02 D-RUBRIC-MAP · D03 D-PY-FLOOR · D04 D-EXTRAS-ORDER ·
   D05 D-M0-SLICE · D06 D-A17-FAST
 - [0005 — Packaging and attachment](0005-packaging-attachment.md): D01 D-CORE-STDLIB · D02 D-EXTRAS · D03 D-MODES ·

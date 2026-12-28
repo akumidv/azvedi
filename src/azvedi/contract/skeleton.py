@@ -59,6 +59,25 @@ class Expectation:
     tolerance: float
 
 
+@dataclasses.dataclass(frozen=True, order=True)
+class Condition:
+    """For which tracks an entry holds; an empty string names no condition."""
+
+    goal: str = ""
+    role: str = ""
+    branch: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class Prerequisite:
+    """One `[[plan.prerequisite]]` entry: a prerequisite that is helpful, conditional or only proposed."""
+
+    unit: str
+    need: str
+    when: Condition = Condition()
+    asserted_by: str = "human"
+
+
 @dataclasses.dataclass(frozen=True)
 class Skeleton:
     """The parsed skeleton, as far as the checks read it."""
@@ -71,6 +90,7 @@ class Skeleton:
     commands: Mapping[str, str]
     theses: tuple[str, ...] = ()
     topics: tuple[Topic, ...] = ()
+    entries: tuple[Prerequisite, ...] = ()
 
 
 def load(path: Path) -> Skeleton | None:
@@ -135,5 +155,14 @@ def _build(record: Mapping[str, object], name: str) -> Skeleton:
                 why=topic.get("why", ""),
             )
             for topic in record["topic"]
+        ),
+        entries=tuple(
+            Prerequisite(
+                entry["unit"],
+                entry["need"],
+                Condition(**entry.get("when", {})),
+                entry.get("asserted_by", "human"),
+            )
+            for entry in record["prerequisite"]
         ),
     )

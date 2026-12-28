@@ -3,9 +3,9 @@
 > **Status: accepted.** Design: [azvedi.md](../design/azvedi.md) §9–§11. Blocks are accepted commitments; open questions stay in the design.
 
 Plans are produced by code only, as pure functions of the graph, statuses, learner state, the contract and an explicit
-planning date (§11). Five choices bound the graph those plans read — where it lives and how rich it is in v1 — the
+planning date (§11). Further choices bound the graph those plans read — where it lives and how rich it is in v1 — the
 place of similarity, where a model may propose but never decide, what a plan does with prerequisites a model proposed
-and nobody acknowledged, and what a plan is computed for and how it explains itself.
+and nobody acknowledged, what a plan is computed for and how it explains itself, and (D06–D09) the engine, the strength of a link and the forms people write.
 
 <a id="d01"></a>
 ### D01 — The graph lives in memory only
@@ -128,3 +128,65 @@ Decision-ID: DEC-0003/D05 · Code: D-TRACKS
   declaration (design §15).
 - **Reconsider if:** consumers find per-track declarations heavier than the plans they save.
 - **Links:** design §9, §11, §15; spec [R14, R15, R17](../specs/azvedi.spec.md).
+
+<a id="d06"></a>
+### D06 — A small graph of azvedi's own
+
+Decision-ID: DEC-0003/D06 · Code: D-GRAPH-ENGINE
+
+- **Scope:** what stands under the v1 graph of D02.
+- **Premises:** design §9 left the choice to the start of work on plans; `alatyr` has its graph core built (order, conditions, cycles, a canonical dump) at
+  version 0.0.0 with no release; the core of azvedi is stdlib-only (ADR [0005 D01](0005-packaging-attachment.md#d01)).
+- **Choice:** `graph/` holds azvedi's own small graph on the standard library: closure, order, cycles, paths and the dump, no more than D02 needs.
+- **Alternatives rejected:** (b) `alatyr` — the first release of azvedi would wait for another package and need an exception to the stdlib-only core.
+- **Consequences:** some logic exists in both packages; declarations in the units and the contract do not depend on the engine, so a later move to `alatyr`
+  changes no material.
+- **Reconsider if:** `alatyr` has a release and azvedi needs more than D02 (claims, terms, impact of a change).
+- **Links:** design §9; spec [R14](../specs/azvedi.spec.md).
+
+<a id="d07"></a>
+### D07 — Links of the prerequisites line order a plan, and their circles are no error
+
+Decision-ID: DEC-0003/D07 · Code: D-PLAN-LINKS
+
+- **Scope:** how strong a prerequisite is that stands only as a link in the prerequisites part of an article.
+- **Premises:** on the reference 102 of 270 units have such a line, with 435 links to units, while 14 units declare prerequisites in `[plan]`; some links are
+  references ("details are in …"), and the links form four circles over 15 units.
+- **Choice:** a link of that part to a unit is a prerequisite of strength `text`: it adds the unit to the plan and puts it earlier. A circle that holds a `text`
+  edge is not an error: inside it the `text` edges become preferences, and the plan names the circle. `[plan].prerequisites` is exact, strength `required`,
+  and where `[plan]` exists the line of the text is not read.
+- **Alternatives rejected:** (a) every link is required — no plan with one of the 15 units until the circles are gone; (b) every link is only a preference — a plan
+  for an outcome would leave out what must be read before it.
+- **Consequences:** plans work on the whole material at once; order inside a named circle is conditional; a reference link may add a unit that is not needed
+  until the unit gets a plan. Only a circle of `required` edges is the hard cycle of D02.
+- **Reconsider if:** most units have a plan.
+- **Links:** design §5, §9; spec [R14, R15](../specs/azvedi.spec.md).
+
+<a id="d08"></a>
+### D08 — A list for the plain case, a table for the special one
+
+Decision-ID: DEC-0003/D08 · Code: D-PREREQ-FORM
+
+- **Scope:** how a unit's plan writes a prerequisite that is helpful but not necessary, or holds only for a role, goal or branch.
+- **Premises:** `[plan].prerequisites` is a list of unit ids and cannot say either; 14 units use it.
+- **Choice:** the list stays and means `required` for everybody. A special case is an entry `[[plan.prerequisite]]` with `unit`, `need` (`required` or `helpful`),
+  an optional `when` (`goal`, `role`, `branch`; all named ones must hold for the track) and `asserted_by = "model-proposed"` until a human accepts it by deleting
+  that key.
+- **Alternatives rejected:** (b) entries only — fourteen files rewritten and the plain case longer; (c) nothing — routes by role cannot be expressed.
+- **Consequences:** prerequisites may stand in two places of one table; a unit named in both is an error of `check`. Files written before stay valid.
+- **Reconsider if:** entries become the usual form.
+- **Links:** design §5, §9; spec [R14](../specs/azvedi.spec.md).
+
+<a id="d09"></a>
+### D09 — A track may name folders
+
+Decision-ID: DEC-0003/D09 · Code: D-TRACK-FORM
+
+- **Scope:** what the targets and the route of a track (D05) may name, and what is planned without a track.
+- **Premises:** the reference's routes by role name whole sections, some of them not written yet; D05 allowed unit ids and outline items.
+- **Choice:** an entry of `targets` and `route` is a unit id or a folder; a folder stands for every unit under it. An entry with no unit is a gap. Without
+  `targets`, or without any track in the contract, the plan covers every unit.
+- **Alternatives rejected:** (b) unit ids only — long lists to edit at every new unit.
+- **Consequences:** a new unit in a named folder joins the plan by itself; a section that is not written shows as missing.
+- **Reconsider if:** units join plans where nobody wanted them.
+- **Links:** design §11; spec [R15](../specs/azvedi.spec.md).

@@ -467,6 +467,24 @@ nothing is committed (D-GRAPH-STATE). v1 node and edge kinds:
 - `requires` (hard or soft; optionally conditional on a goal, role or branch). A hard cycle is an error for the
   plans that touch it; soft edges break ties only.
 
+**Three strengths of a prerequisite** (D-PLAN-LINKS, D-PREREQ-FORM):
+
+| Strength | Written as | Adds the unit | Orders | In a circle |
+|---|---|---|---|---|
+| `required` | `[plan].prerequisites`, or an entry `[[plan.prerequisite]]` | yes | yes | an error of the plans that touch it |
+| `text` | a link of the prerequisites part, where the unit has no `[plan]` | yes | yes | becomes a preference; the plan names the circle and places its units together, before what needs one of them |
+| `helpful` | an entry with `need = "helpful"` | no | breaks ties | ignored |
+
+```toml
+[plan]
+prerequisites = ["algebra/02_matrices"]   # required for everybody
+
+[[plan.prerequisite]]
+unit = "algebra/05_numbers"
+need = "helpful"                          # or "required"
+when = { role = "developer" }             # optional: goal, role, branch
+```
+
 **Three declaration states** stay distinct: an explicit empty declaration (the prerequisites marker with the
 contract's `label.none` — the unit is known to need nothing), no declaration (*unknown*, reported as uncertainty), and
 a declared prerequisite that resolves to no unit (`gap`).
@@ -507,13 +525,8 @@ arrive on write or re-review and never in a bulk pass (a human acknowledgement m
 §17), and the graph computes a blast radius but never decides editorial vs
 substantive.
 
-**The engine under the graph is chosen before plans are built.** `alatyr`, the owner's separate standard-library-only
-package for graphs of declared links, is designed for this use: its design names azvedi as a consumer, with `requires`
-and a study gap in azvedi's own ontology (its kind `gap` is reserved, so a study gap is `study_gap` there). It has no
-implementation yet, so nothing waits for it. When work on `plan/` starts, the owner decides between its core, if that
-works by then, and a graph of azvedi's own of the v1 size above; taking it means one exception to the rule that the
-core imports nothing outside the standard library (ADR [0005 D01](../adr/0005-packaging-attachment.md#d01)). Either way
-the kinds, the three declaration states and the rules of this section stay azvedi's.
+**The engine is azvedi's own** (D-GRAPH-ENGINE): a small graph on the standard library. `alatyr`, the owner's separate package for graphs of declared links,
+may replace it later without a change of any declaration.
 
 ## 10. Similarity and the decision module
 
@@ -559,6 +572,21 @@ outcome priorities, and an optional route — an ordered list of unit or outline
 command line selects `--track`, or `--outcome` for an ad-hoc track with the default goal; the contract names a
 default track. Without a route the route step of the tie-break is skipped. Only accepted outline items (§17) become
 `gap` nodes; unaccepted items appear in the author plan as proposals.
+
+An entry of `targets` and `route` is a unit id or a folder that stands for every unit under it; one that holds no unit is a gap; without targets or tracks
+the plan covers every unit (D-TRACK-FORM):
+
+```toml
+[plan]
+default_track = "developer"
+
+[plan.tracks.developer]
+role = "developer"
+targets = ["algebra/03_systems"]
+route = ["algebra/01_numbers", "calculus/02_limits"]
+```
+
+A unit that a routed unit needs takes the place of the earliest unit that needs it, so the route is not held back by what it did not name.
 
 **Every plan explains itself.** For each step it lists the targets that require it. A target that cannot be reached is
 reported with its blocking dependency path — a `gap`, a hard cycle, or a prerequisite excluded by `--verified-only`
@@ -958,6 +986,10 @@ and accepted the disposition of the four external reviews of v1.
 | D-PLAN-IN-TOML | the plan is `[plan]` of `README.toml`, `[review]` stays the tool's; replaces `brief.md` | [0001 D11](../adr/0001-trust-loop.md#d11) |
 | D-REVIEW-OUTCOME | an outcome that promises more than a right text gives is a major finding, not a blocking one | [0001 D12](../adr/0001-trust-loop.md#d12) |
 | D-CHANGE-MAJOR | a serious finding of a change review quotes the false statement; a full review starts the rounds anew; a minor finding that needs new text is deferred | [0001 D13](../adr/0001-trust-loop.md#d13) |
+| D-GRAPH-ENGINE | a small graph of azvedi's own; `alatyr` may replace it later | [0003 D06](../adr/0003-graph-similarity-plans.md#d06) |
+| D-PLAN-LINKS | links of the prerequisites line add and order units; their circles are named, not refused | [0003 D07](../adr/0003-graph-similarity-plans.md#d07) |
+| D-PREREQ-FORM | the list stays; `[[plan.prerequisite]]` for helpful and conditional ones | [0003 D08](../adr/0003-graph-similarity-plans.md#d08) |
+| D-TRACK-FORM | targets and routes may name folders; no track means every unit | [0003 D09](../adr/0003-graph-similarity-plans.md#d09) |
 | D-GENERAL-PHRASES | before the first review an agent that did not write the text looks for a counterexample to every general phrase | [0001 D16](../adr/0001-trust-loop.md#d16) |
 | D-PHRASE-LEVEL | that check needs a strong model that is not the author; compared on the next article, dropped if it gains nothing | [0001 D17](../adr/0001-trust-loop.md#d17) |
 | D-CLAIM-STATEMENT | a claim of the plan carries its sentence in `statement`, optional; `value` of a run may wait for the code | [0002 D11](../adr/0002-evidence.md#d11) |

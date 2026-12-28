@@ -50,7 +50,7 @@ def _unit(
     return {
         "id": unit.id,
         "kind": unit.kind,
-        "title": _title(text),
+        "title": markers.title(text),
         "article": article,
         "plan": plan_path,
         "files": sorted(path for path in covered if path != article),
@@ -62,14 +62,6 @@ def _unit(
         "children": children,
         "stamp": _stamp(root, contract, unit, state.stamp),
     }
-
-
-def _title(text: str) -> str | None:
-    """Return the first H1 outside code fences; None when the article has none."""
-    for _, line in markers.prose_lines(text):
-        if (match := markers.HEADING.match(line)) and len(match[1]) == 1:  # an H1 only
-            return match[2].strip()
-    return None
 
 
 def _stamp(

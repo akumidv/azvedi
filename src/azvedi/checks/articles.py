@@ -11,6 +11,7 @@ from pathlib import Path
 from azvedi.checks import citations, links
 from azvedi.checks.finding import Finding
 from azvedi.contract import markers, schema, skeleton, study, units
+from azvedi.graph import declarations
 from azvedi.library import keys as book_keys
 from azvedi.sources import grammar, library
 from azvedi.status import declared
@@ -77,6 +78,8 @@ def plan(unit: units.Unit, plan: skeleton.Skeleton, text: str, scope: Scope) -> 
             yield Finding(plan_file, 0, f"prerequisite {declared_id!r} is not an existing unit (a gap)", is_note=True)
         elif current not in linked:
             yield Finding(file, 0, f"no link to the prerequisite {current!r} that {plan_file} declares")
+    for current in declarations.named_twice(plan, scope.aliases):
+        yield Finding(plan_file, 0, f"prerequisite {current!r} is named twice in [plan]")
     yield from _executions(plan, plan_file)
     yield from _claims(plan, text, file, plan_file)
     yield from _sources(plan, text, plan_file)

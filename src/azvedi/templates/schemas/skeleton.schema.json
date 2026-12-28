@@ -9,6 +9,31 @@
     "schema": { "const": 1 },
     "outcome": { "type": "string", "minLength": 1, "description": "What the learner will explain, calculate, diagnose or decide." },
     "prerequisites": { "type": "array", "items": { "type": "string" }, "description": "Unit ids; empty when none." },
+    "prerequisite": {
+      "type": "array",
+      "default": [],
+      "description": "Prerequisites that are not required of everybody, or are only proposed; a unit stands here or in `prerequisites`, not in both.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["unit", "need"],
+        "properties": {
+          "unit": { "type": "string", "minLength": 1, "description": "Unit id." },
+          "need": { "enum": ["required", "helpful"], "description": "`helpful` adds nothing to a plan and only breaks ties." },
+          "when": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "The entry holds only for a track whose every named value equals this one.",
+            "properties": {
+              "goal": { "enum": ["learn", "exam", "interview", "field-entry"] },
+              "role": { "type": "string", "minLength": 1 },
+              "branch": { "type": "string", "minLength": 1 }
+            }
+          },
+          "asserted_by": { "enum": ["human", "model-proposed"], "description": "`model-proposed` orders nothing until a person deletes the key." }
+        }
+      }
+    },
     "example": { "type": "string", "minLength": 1, "description": "The representative example to build." },
     "self_check": { "type": "string", "minLength": 1, "description": "The self-check task, in the form the goal needs." },
     "practice": { "type": "array", "default": [], "items": { "type": "string" } },

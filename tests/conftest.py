@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from course import Course
 
 from azvedi.attach import agents
 from azvedi.contract import study
@@ -166,3 +167,8 @@ def consumer(tmp_path: Path) -> Path:
     root = shutil.copytree(PARITY / "tree", tmp_path / "consumer")
     shutil.copyfile(PARITY / "study.toml", root / "study.toml")
     return root
+
+
+@pytest.fixture
+def course(tmp_path: Path) -> Course:
+    return Course(tmp_path)
