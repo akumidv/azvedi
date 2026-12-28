@@ -91,3 +91,11 @@ def test_verb_writes_declared_only(consumer, tmp_path, capsys):
         assert tree(consumer) == before, words
     assert run(consumer, capsys, "sync")[0] == 0
     assert outside_wrappers(changed(before, tree(consumer))) == {"AGENTS.md", ".azvedi.toml"}
+
+    # `update` writes what `init` writes; a folder pin needs no release to realign to.
+    pyproject = '[dependency-groups]\ndev = ["azvedi"]\n[tool.uv.sources]\nazvedi = { path = "../azvedi" }\n'
+    (consumer / "pyproject.toml").write_text(pyproject, encoding="utf-8")
+    (consumer / ".azvedi.toml").unlink()
+    before = tree(consumer)
+    assert run(consumer, capsys, "update")[0] == 0
+    assert outside_wrappers(changed(before, tree(consumer))) <= {"AGENTS.md", "CLAUDE.md", ".azvedi.toml"}

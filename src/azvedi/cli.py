@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import azvedi
 from azvedi.attach import paths
 from azvedi.checks import run
 from azvedi.contract import schema, study, units
@@ -49,6 +50,10 @@ def _command(argv: list[str]) -> int:
         print(paths.method_folder() if args.what == "method" else paths.source_folder())
         return 0
     root = args.root.resolve()
+    if args.command == "update":
+        from azvedi.attach import update
+
+        return update.update(root, args.ref, args.repo or update.DEFAULT_URL)
     if args.command == "init":
         return _init(root, args)
     contract = study.load(root / study.FILE_NAME)
@@ -71,6 +76,7 @@ def _parser() -> argparse.ArgumentParser:
     from azvedi.sources import commands as sources
 
     parser = argparse.ArgumentParser(prog="azvedi", description="Tools for study material described by study.toml.")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {azvedi.__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     for name, function, text in (
         ("status", _status, "show the status of each unit: what its stamp says about its text now"),
@@ -140,6 +146,11 @@ def _add_attach(commands: argparse._SubParsersAction) -> None:
     verifying = commands.add_parser("verify", help=text, description=text)
     verifying.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
     verifying.set_defaults(run=_verify)
+    text = "move the pin to another release, then run `init`, `sync --check` and `verify`; never commits"
+    updating = commands.add_parser("update", help=text, description=text)
+    updating.add_argument("--ref", help="tag, branch or commit to move to; default: the newest release tag")
+    updating.add_argument("--repo", help="repository of azvedi (default: its public one)")
+    updating.add_argument("--root", type=Path, default=Path(), help="project root (default: current folder)")
 
 
 def _add_work(commands: argparse._SubParsersAction) -> None:

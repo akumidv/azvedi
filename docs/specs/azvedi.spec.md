@@ -745,7 +745,30 @@ and `update` never `study.toml`, printing pending contract migrations instead.
 - **R19.10 — First attach.** GIVEN no `AGENTS.md`, or one without the block · WHEN `init` runs · THEN the file is created with the block, or the block is appended and every other byte kept; an existing
   `CLAUDE.md` is left alone, and `verify` reports one that does not lead to `AGENTS.md`. Test: `unit tests/attach/test_sync.py::test_first_attach`.
 
-Built except `update` (R19.5), which needs a release to move to and comes with the first one.
+- **R19.11 — The newest release.** GIVEN release tags and pre-release tags at the repository · WHEN `update` runs without `--ref` · THEN the pin moves
+  to the newest final `vX.Y.Z`, compared as numbers, with `uv add` for the one table that declares azvedi, its extras and marker kept. Test:
+  `unit tests/attach/test_update.py::test_newest_final_tag_by_number`, `::test_the_table_that_declares_it_is_moved`.
+- **R19.12 — Direction.** GIVEN a project at or past the newest release · WHEN `update` runs without `--ref` · THEN the pin stays and only the realign runs;
+  with `--ref` an older release is taken and called a rollback. Test: `unit tests/attach/test_update.py::test_never_back_without_ref`, `::test_rollback_with_ref`.
+- **R19.13 — A local folder stays.** GIVEN azvedi taken from a folder · WHEN `update` runs without `--ref` · THEN the pin is not moved, the output says how to
+  move to a release, and the realign runs. Test: `unit tests/attach/test_update.py::test_folder_is_left_without_ref`.
+- **R19.14 — Refusals change nothing.** GIVEN no release, no `git`, no network or more than 60 s, a `--ref` or `--repo` beginning with `-`, no `study.toml`,
+  no `uv`, another manager, or azvedi declared not exactly once · WHEN `update` runs · THEN it exits 2 naming the reason and no file changes; when the pin
+  cannot be moved by the tool, it prints the line to pin and the commands to run. Test:
+  `unit tests/attach/test_update.py::test_no_target_or_no_tool_changes_nothing`, `::test_slow_network_is_an_error`, `::test_refusal_leaves_every_file`,
+  `::test_without_a_contract_nothing_runs`.
+- **R19.15 — A failed move is undone.** GIVEN `uv add` fails · THEN `pyproject.toml` and `uv.lock` are as before, byte for byte, the exit is 2 and the end of
+  uv's output is shown. Test: `unit tests/attach/test_update.py::test_failed_uv_add_restores_both_files`.
+- **R19.16 — Realign by the new program.** GIVEN the pin moved or stayed · THEN the project's own azvedi runs `init`, `sync --check`, `verify`, the first
+  failure ends the run with its exit code, and nothing is staged or committed. Test:
+  `unit tests/attach/test_update.py::test_realign_stops_at_the_first_failure`.
+- **R19.17 — Both starting forms with the real uv.** GIVEN azvedi taken from a folder, or pinned `azvedi @ git+URL@vX` · WHEN `update` runs against a local
+  repository · THEN one declaration remains and points at the release. Test: `conf tests/attach/test_update.py::test_real_uv_moves_the_pin`.
+- **R19.18 — One version.** WHEN `azvedi --version` runs · THEN it prints `azvedi.__version__`, which the build reads too. Test:
+  `unit tests/attach/test_update.py::test_version`.
+
+Built. No contract migration exists yet: where R19.5 and the statement above say that the pending migration is printed, `update` prints the schema of
+`study.toml` and the schema the release reads, exits 1 and leaves the change to the owner; `migrate` is not built.
 
 ## Measurements and the reference
 

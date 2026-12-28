@@ -3,7 +3,7 @@
 # plus the akmon dev-layer pin. The other mechanics follow by plan (docs/design/azvedi.md §15).
 [project]
 name = "azvedi"
-version = "0.0.0"
+dynamic = ["version"] # read from src/azvedi/__init__.py, the one place it is written
 description = "Pluggable study-material engine: authoring method, verification, statuses, sources, plans and a reader (early: authoring tools only)"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -32,12 +32,18 @@ akmon = { path = "../../akmon", editable = true }
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.version]
+path = "src/azvedi/__init__.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/azvedi"]
 
 # The skills have one source, `skills/` in the root; the wheel carries it for `azvedi path` (ADR 0005 D08).
 [tool.hatch.build.targets.wheel.force-include]
 "skills" = "azvedi/_tree/skills"
+
+[tool.pytest.ini_options]
+markers = ["slow: builds and installs releases with the real uv"]
 
 [tool.ruff]
 extend = "_aitna/.akmon/profiles/ruff.toml"

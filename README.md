@@ -68,7 +68,7 @@ azvedi sync                # materialises the method texts, the import block and
 azvedi sync --check        # reports drift, writes nothing (CI: azvedi sync && azvedi sync --check)
 azvedi path [method]       # prints the folder that holds skills/, or the method texts
 azvedi verify              # contract valid, record consistent, no drift; writes nothing
-azvedi update [--ref]      # moves to another package version; never writes study.toml, prints pending contract migrations
+azvedi update [--ref]      # moves the uv pin to a release, then init, sync --check, verify; never writes study.toml or commits
 azvedi migrate [--apply]   # contract migration: prints the diff; --apply writes study.toml
 azvedi status [--json]     # draft / verified and the derived states, from digests; --json prints one document; writes nothing
 azvedi review · stamp · restamp · pack · cards               # the independent-review toolchain
@@ -225,8 +225,8 @@ dev = ["azvedi @ git+https://github.com/akumidv/azvedi@vX.Y.Z"]
 подключении; `sync` — материализовать тексты метода, блок-импорт и обёртки харнесса, не трогая рукописное;
 `sync --check` — сообщить о расхождениях, ничего не писать (CI: `azvedi sync && azvedi sync --check`); `path [method]` — папка с
 `skills/` или с текстами метода; `verify` —
-сообщить о согласованности, ничего не писать; `update [--ref]` — перейти на другую версию пакета, никогда не
-трогая `study.toml`, и вывести ожидающие миграции контракта; `migrate [--apply]` — миграция контракта: показать
+сообщить о согласованности, ничего не писать; `update [--ref]` — перевести закрепление uv на выпуск и выполнить `init`,
+`sync --check`, `verify`, не трогая `study.toml` и ничего не коммитя; `migrate [--apply]` — миграция контракта: показать
 diff, с `--apply` записать `study.toml`; `status` — статусы и производные состояния по дайджестам, ничего не
 писать; `review`, `stamp`, `restamp`, `pack`, `cards` — инструмент независимого ревью; `check`, `sources [refresh]`,
 `coverage`, `graph`, `metrics` — проверки, ключи источников, покрытие темы, граф, измерения; `charts`, `reader` —
