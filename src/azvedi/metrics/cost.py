@@ -40,7 +40,7 @@ def collect(
         undated = sum(not record.at for record in kept)
         kept = [record for record in kept if record.at[:10] >= since]
         if undated:
-            notes.append(f"{undated} records of review runs left out: a run record holds no date for --since")
+            notes.append(f"{undated} records of review runs left out: their run records hold no date for --since")
     # A review by an engine whose log is read too is in the run record already.
     reviewed = {run.reviewer_session for _, run in found if run.reviewer_session}
     for harness, path in given:
@@ -101,6 +101,7 @@ def most_expensive(spent: Sequence[records.CostRecord]) -> list[dict[str, object
                 "run": run,
                 "kind": head.kind,
                 "about": head.unit or head.description or head.agent,
+                "failed": head.outcome == "failed",
                 "models": sorted({record.model for record in group if record.model}),
                 **_summed(group),
             }
@@ -128,6 +129,7 @@ def document(spend: Spend, since: str) -> dict[str, object]:
         "since": since or None,
         "records": len(spend.records),
         "total": _summed(spend.records),
+        "failed_runs": len({record.run for record in spend.records if record.outcome == "failed"}),
         "by_level_kind": totals(spend.records, "level", "kind"),
         "by_model": totals(spend.records, "model"),
         "top_runs": most_expensive(spend.records),
@@ -141,12 +143,15 @@ def text(report: Mapping[str, object]) -> list[str]:
     lines += ["", "by level and kind", _head("level", "kind")]
     lines += [_line(row, row["level"] or "-", row["kind"]) for row in report["by_level_kind"]]
     lines += [_line(report["total"], "total", "")]
+    if report["failed_runs"]:
+        lines.append(f"failed runs, counted above: {report['failed_runs']}")
     lines += ["", "by model", _head("model", "")]
     lines += [_line(row, row["model"] or "-", "") for row in report["by_model"]]
     lines += ["", f"most expensive runs, by input + output tokens (at most {_TOP})"]
     for row in report["top_runs"]:
         lines.append(_line(row, row["harness"] or "-", row["kind"]))
         about = f"  {row['about']}" if row["about"] else ""
+        about += "  failed" if row["failed"] else ""
         lines.append(f"    {row['run']}  {', '.join(row['models']) or '-'}{about}")
     lines += ["", "input includes cached and cache-write tokens; ~ marks an estimate"] if report["records"] else []
     return lines + [f"note  {note}" for note in report["notes"]]

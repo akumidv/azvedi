@@ -865,7 +865,28 @@ harness log readers as adapters.
   bad date or an `--out` that exists · WHEN `metrics` runs · THEN it exits 2 with a message. Test:
   `unit tests/metrics/test_cost.py::test_refusals`.
 
-Built: R20.1, R20.3 to R20.12 (`azvedi metrics cost|review|sources`). Not built: R20.2 (the live pilot), the learner
+- **R20.13 — A date in every run.** GIVEN a review started at a moment the caller passes · WHEN the driver writes
+  `run.toml` · THEN `at` holds it in UTC, to the second; a run without it, as older versions wrote, loads and is stamped
+  the same, and no digest, pack or stamp decision reads it. Test:
+  `unit tests/review/test_driver.py::test_a_run_record_holds_when_the_review_started`.
+- **R20.14 — A start date keeps dated runs.** GIVEN dated and undated review runs and `--since` · WHEN `metrics cost`
+  reads them · THEN the dated ones count from that day and only the undated are left out with the note. Test:
+  `unit tests/metrics/test_cost.py::test_since_keeps_the_dated_review_runs`.
+- **R20.15 — Days to the stamp.** GIVEN a stamped unit whose runs all hold a date and whose stamped runs are there ·
+  WHEN `metrics review` runs · THEN it gives the days from the first run to the stamp, and otherwise none. Test:
+  `unit tests/metrics/test_review_yield.py::test_days_from_the_first_run_to_the_stamp`.
+- **R20.16 — A failed review keeps its spend.** GIVEN a review that calls an engine and ends without a run record · WHEN
+  it ends · THEN the record of `azvedi work` gets one line of kind `review` with the unit, the engines, the calls and
+  the outcome, and `metrics cost` counts it as a failed run. Test:
+  `unit tests/review/test_driver.py::test_a_refused_answer_leaves_its_spend`.
+- **R20.17 — No spend twice, none without a call.** GIVEN a replaced engine whose calls a run record holds, and a review
+  refused before any engine is called · WHEN they end · THEN neither writes a line. Test:
+  `unit tests/review/test_driver.py::test_a_replaced_engine_of_a_standing_review_is_written_once`.
+- **R20.18 — The line never hides the error.** GIVEN a record that cannot be written · WHEN a review fails · THEN its own
+  error is reported, with a note that the line was not written. Test:
+  `unit tests/review/test_driver.py::test_a_line_that_cannot_be_written_does_not_hide_the_error`.
+
+Built: R20.1, R20.3 to R20.18 (`azvedi metrics cost|review|sources`, `azvedi review`). Not built: R20.2 (the live pilot), the learner
 records, authority tiers, the rungs R0 to R5, and the writing of an escalation trigger or a rejected card by any driver:
 `metrics` reads `escalation` and `rejected` of a call where the record of `azvedi work` holds them.
 

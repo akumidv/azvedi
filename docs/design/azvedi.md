@@ -1093,7 +1093,8 @@ for the rerun, the assumed author family, locator-level spans, source freshness 
 
 The authoring trial is over; its report is input for the next step. The local library ([library.md](library.md),
 ADR 0009, A17.20) is built: catalogue, `update`, `duplicates`, `hints`, `find` over full text, `read`, and
-`lib:` keys in `check` and `review`. `azvedi sync` writes the skill stubs only; the rest of attachment (A17.10) is not built. Runs have no time in `run.toml`, so the round count of R35 orders them by folder number.
+`lib:` keys in `check` and `review`. Attachment (A17.10) is built. A run holds the moment it
+started (`at` in `run.toml`); older runs hold none, so the round count of R35 orders runs by folder number.
 
 `azvedi sources todo|mark|add` (A17.21, spec R38), `azvedi status --json` (A17.13, first step, spec R39) and the
 delegation hook (A17.22, spec R40) are built and accepted; the hook is on in the reference (`enforce`). Work in progress and its order are in

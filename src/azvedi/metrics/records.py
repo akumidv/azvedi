@@ -11,7 +11,7 @@ class CostRecord:
 
     `origin` is `review` or `work` for azvedi's own records and `log` for a harness log. `input` counts every
     input token, those read from the cache (`cached`) and written to it (`cache_write`) included. `at` is the
-    time the record names, `seconds` the wall time.
+    time the record names, `seconds` the wall time; `outcome` is `failed` for a review that left no run record.
     """
 
     origin: str
@@ -33,6 +33,7 @@ class CostRecord:
     seconds: float | None = None
     escalation: str = ""
     rejected: int | None = None
+    outcome: str = ""
 
     def row(self) -> dict[str, object]:
         """The record as written: the fields that hold a value."""

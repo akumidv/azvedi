@@ -4,30 +4,33 @@ A finding is one place and text of a unit; the newest run that reports it speaks
 first reported in the last round of `review.max_rounds` or later, rounds counted from the latest full run. `open`
 is a finding of the runs from the latest full run on and after the stamped one (a full review reads the whole unit
 again, a stamp passed its gate) that no later run answered as resolved or obsolete and no decision closed: none
-taken, or a major one marked fixed that waits for its confirmation. Run records hold no date and findings no kind.
+taken, or a major one marked fixed that waits for its confirmation. Findings record no kind. `days` run from the
+first run to the stamp and are given only when every run of the unit holds its date and the runs the stamp names are
+there.
 """
 
 from __future__ import annotations
 
 import collections
 import dataclasses
+import datetime
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from azvedi.contract import study, units
+from azvedi.contract import schema, study, units
 from azvedi.metrics import own
 from azvedi.review import chain, records
 
 DECISIONS = ("fixed", "rejected", "deferred", "undecided")
 _NOTE = (
-    "not recorded: the date of a run (so no time from the first review to the stamp) and a kind of a finding "
-    "(only severity and blocking)"
+    "not recorded: a kind of a finding (only severity and blocking); days from the first run to the stamp are given "
+    "only where every run of the unit holds its date"
 )
 
 
 @dataclasses.dataclass(frozen=True)
 class UnitYield:
-    """The reviews of one unit; `stamped` is the date of the stamp, empty without one."""
+    """The reviews of one unit; `stamped` is the date of the stamp, empty without one; `days`: see the module."""
 
     unit: str
     runs: int
@@ -44,6 +47,7 @@ class UnitYield:
     late: int
     open: int
     stamped: str
+    days: int | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -78,7 +82,7 @@ def document(rows: Sequence[UnitYield]) -> dict[str, object]:
     return {
         "schema": 1,
         "report": "review",
-        "units": [dataclasses.asdict(row) for row in rows],
+        "units": [{n: v for n, v in dataclasses.asdict(row).items() if v is not None} for row in rows],
         "total": {"units": len(rows), "stamped": sum(bool(row.stamped) for row in rows), **total},
         "notes": [_NOTE],
     }
@@ -89,6 +93,7 @@ def text(report: Mapping[str, object]) -> list[str]:
     lines = []
     for row in report["units"]:
         stamp = f"stamped {row['stamped']}" if row["stamped"] else "not stamped"
+        stamp += f", {row['days']} days from the first run" if "days" in row else ""
         engines = ", ".join(row["engines"]) or "-"
         lines.append(row["unit"])
         lines.append(f"  runs {row['runs']} (full {row['full_runs']}), rounds {row['rounds']}, {engines}; {stamp}")
@@ -127,8 +132,26 @@ def _unit(unit: str, runs: Sequence[chain.ChainRun], stamp: records.ReviewFile |
         late=sum(finding.is_late for finding in findings),
         open=sum(finding.is_open for finding in findings),
         stamped=stamp.date if stamp else "",
+        days=_days(runs, stamp),
         **{name: decisions[name] for name in DECISIONS},
     )
+
+
+def _days(runs: Sequence[chain.ChainRun], stamp: records.ReviewFile | None) -> int | None:
+    """The days from the first run to the stamp; None when a date or a run the stamp names is missing.
+
+    A run records UTC and the stamp the local date, so the run's time is read as a local date too.
+    """
+    if not stamp or not runs or not all(entry.run.at for entry in runs):
+        return None
+    if not {stamp.run, *(note.id for note in stamp.runs)} <= {entry.run.id for entry in runs}:
+        return None
+    try:
+        first = min(datetime.datetime.fromisoformat(entry.run.at) for entry in runs)
+        days = (datetime.date.fromisoformat(stamp.date) - first.astimezone().date()).days
+    except ValueError as error:
+        raise schema.RecordError(f"the runs or the stamp {stamp.run} hold a date that is none: {error}") from error
+    return days if days >= 0 else None
 
 
 def _round_numbers(runs: Sequence[chain.ChainRun]) -> list[int]:

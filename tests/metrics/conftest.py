@@ -71,13 +71,17 @@ class Project:
     def article(self, text: str) -> None:
         (self.unit / "README.md").write_text(text, encoding="utf-8")
 
-    def run(self, number: int, *, mode: str = "full", session: str = "", calls=(), result: str = "") -> Path:
+    def run(  # noqa: PLR0913 — one keyword per part of a run
+        self, number: int, *, mode: str = "full", session: str = "", calls=(), result: str = "", at: str = ""
+    ) -> Path:
         name = f"knots_bowline-{number}"
         folder = self.root / ".azvedi" / "reviews" / name
         folder.mkdir(parents=True)
         record = RUN.format(run=name, mode=mode, session=session or f"engine-{number}", hex="0" * 64)
         record += BASE.format(hex="0" * 64) if mode == "change" else ""
         record += "".join(CALL.format(input=i, cached=c, output=o) for i, c, o in calls)
+        if at:
+            record = record.replace("schema = 1\n", f'schema = 1\nat = "{at}"\n', 1)
         (folder / "run.toml").write_text(record, encoding="utf-8")
         head = "schema = 1\ninventory_complete = true\ncoverage_confirmed = true\n"
         (folder / "result.toml").write_text(head + result, encoding="utf-8")

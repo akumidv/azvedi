@@ -42,6 +42,7 @@ class Session:
     work: Path
     id: str = ""
     calls: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+    is_asked: bool = False  # the engine was called, whether or not it answered
 
     def ask(self, prompt: str) -> str:
         """Run one step through the adapter and return the engine's last message."""
@@ -55,6 +56,7 @@ class Session:
             "model": self.engine.model,
             "effort": self.engine.effort,
         }
+        self.is_asked = True
         reply, text = self._step(request, answer)
         self.id = reply["session"]
         usage = reply.get("usage")

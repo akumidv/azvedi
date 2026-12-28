@@ -99,6 +99,7 @@ class Run:
     reviewer_session: str = ""
     calls: tuple[Mapping[str, Any], ...] = ()  # spend, one row per model call, as the record holds it
     replaced: tuple[Mapping[str, str], ...] = ()
+    at: str = ""  # the moment the review started, UTC; runs of older versions hold none
 
 
 @dataclasses.dataclass(frozen=True)
@@ -268,6 +269,7 @@ def load_run(folder: Path) -> Run:
         reviewer_model=record["reviewer"].get("model", ""),
         reviewer_effort=record["reviewer"].get("effort", ""),
         reviewer_session=record["reviewer"].get("session", ""),
+        at=record.get("at", ""),
         calls=tuple(record["call"]),
         replaced=tuple(record["replaced"]),
         spans=frozenset((span["key"], span["locator"]) for span in record["span"]),

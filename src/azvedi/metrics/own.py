@@ -30,7 +30,7 @@ def runs(root: Path, contract: study.Contract) -> list[tuple[Path, review_record
 def review_spend(
     found: Sequence[tuple[Path, review_records.Run]], contract: study.Contract
 ) -> list[records.CostRecord]:
-    """One record per run, engine and level; a run record holds no time, so none is given."""
+    """One record per run, engine and level; runs of older versions hold no time, so theirs have none."""
     spent = []
     for folder, run in found:
         models = {row["engine"]: row["model"] for row in run.replaced}
@@ -43,6 +43,7 @@ def review_spend(
                     harness=engine,
                     run=folder.name,
                     kind="review",
+                    at=run.at,
                     unit=units.resolve(run.unit, contract.aliases),
                     model=model,
                     level=level,
@@ -52,7 +53,7 @@ def review_spend(
 
 
 def work_spend(root: Path) -> list[records.CostRecord]:
-    """One record per command, engine and level of the record of `azvedi work`; empty when there is none."""
+    """One record per line, engine and level of the record of `azvedi work`; empty when there is none."""
     path = root / work_command.RECORD
     if not path.is_file():
         return []
@@ -73,8 +74,13 @@ def work_spend(root: Path) -> list[records.CostRecord]:
 def _command_spend(line: Mapping[str, Any], run: str) -> list[records.CostRecord]:
     models = {row["engine"]: row["model"] for row in line["replaced"]}
     models[line["engine"]] = line["model"]
+    # Only a failed review writes a line of this kind; it counts as a run even when no engine answered.
+    is_failed_review = line["kind"] == "review"
+    groups = _grouped(line["calls"], models)
+    if is_failed_review and not groups:
+        groups = [((line["engine"], line["model"], ""), [])]
     spent = []
-    for (engine, model, level), calls in _grouped(line["calls"], models):
+    for (engine, model, level), calls in groups:
         spent.append(
             _record(
                 calls,
@@ -83,6 +89,8 @@ def _command_spend(line: Mapping[str, Any], run: str) -> list[records.CostRecord
                 run=run,
                 kind=line["kind"],
                 at=line["time"],
+                unit=line.get("unit", ""),
+                outcome="failed" if is_failed_review else "",
                 model=model,
                 level=level,
                 # the wall time is the whole command's: it stands once, with the engine that ended it
@@ -110,7 +118,8 @@ def _record(calls: Sequence[Mapping[str, Any]], **fields: object) -> records.Cos
         input=sum(call["input"] for call in calls),
         output=sum(call["output"] for call in calls),
         cached=sum(cached) if cached else None,
-        source="estimated" if any(call["source"] == "estimated" for call in calls) else "reported",
+        # without one call the spend is unknown: the zero is an estimate
+        source="estimated" if not calls or any(call["source"] == "estimated" for call in calls) else "reported",
         escalation=", ".join(dict.fromkeys(call["escalation"] for call in calls if call.get("escalation"))),
         rejected=sum(rejected) if rejected else None,
         **fields,

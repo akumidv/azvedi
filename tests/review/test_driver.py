@@ -1,3 +1,4 @@
+import datetime
 import hashlib
 import json
 import shutil
@@ -250,6 +251,7 @@ def test_refused_before_any_call(desk, capsys, change, reason):
     assert code == 2
     assert reason in printed
     assert not (desk.tools / "state.json").exists()
+    assert not (desk.root / ".azvedi/work.jsonl").exists()
 
 
 def test_disposition_appended_to_result_parses(desk, capsys):
@@ -423,6 +425,7 @@ def test_a_failed_rerun_stops_the_review(desk, capsys, monkeypatch, case):
     assert not ran.exists()  # the second declared engine was not started either
     assert not (desk.root / f".azvedi/reviews/bowline-{'2' if mode == 'change' else '1'}").exists()  # no run folder
     assert not (desk.root / ".azvedi/down.toml").exists()  # a failed rerun is no reason to replace an engine
+    assert not (desk.root / ".azvedi/work.jsonl").exists()  # no engine, no spend
     assert not list((desk.root / "scratch").iterdir())  # no scratch folder left behind
 
 
@@ -680,3 +683,155 @@ def test_index_names_no_labelled_source_when_the_list_labels_none(desk, capsys):
     work = Path(printed.split("scratch folder ")[1].split(" ")[0])
     index = (work / "copy" / "sources" / "INDEX.md").read_text(encoding="utf-8")
     assert "Not verified" not in index
+
+
+def work_lines(desk):
+    text = (desk.root / ".azvedi/work.jsonl").read_text(encoding="utf-8")
+    return [json.loads(line) for line in text.splitlines()]
+
+
+def failed_cost(desk, capsys):
+    assert cli.main(["metrics", "cost", "--json", "--root", str(desk.root)]) == 0
+    return json.loads(capsys.readouterr().out)
+
+
+def test_a_run_record_holds_when_the_review_started(desk, capsys):
+    material = driver.prepare("units/bowline", desk.root, desk_contract(desk))
+    order = driver.order(material.contract, "x", "")
+    started = datetime.datetime(2026, 3, 2, 1, 30, 5, 999, tzinfo=datetime.timezone(datetime.timedelta(hours=3)))
+    folder, _, scratch = driver.review_chain(material, order, lambda _: None, started=started)
+    shutil.rmtree(scratch)
+    assert records.load_run(folder).at == "2026-03-01T22:30:05Z"
+    # no stamp decision depends on it: a run without one, as older versions wrote, is stamped the same
+    path = folder / records.RUN
+    path.write_text(path.read_text(encoding="utf-8").replace('at = "2026-03-01T22:30:05Z"\n', ""), encoding="utf-8")
+    assert records.load_run(folder).at == ""
+    code, printed = stamp(desk, capsys)
+    assert code == 0, printed
+
+
+def test_the_command_passes_the_clock(desk, capsys):
+    before = datetime.datetime.now(datetime.UTC).replace(microsecond=0)
+    assert review(desk, capsys)[0] == 0
+    at = records.load_run(desk.root / ".azvedi/reviews/bowline-1").at
+    assert at.endswith("Z")
+    assert before <= datetime.datetime.fromisoformat(at) <= datetime.datetime.now(datetime.UTC)
+    assert not (desk.root / ".azvedi/work.jsonl").exists()  # the run record holds the spend
+
+
+def test_a_refused_answer_leaves_its_spend(desk, capsys):
+    desk.answers("a", "no json", "no json")
+    assert review(desk, capsys)[0] == 2
+    (line,) = work_lines(desk)
+    assert (line["kind"], line["unit"], line["engine"], line["model"]) == ("review", "units/bowline", "lens", "m1")
+    assert [call["input"] for call in line["calls"]] == [10, 10, 10]
+    assert line["outcome"].startswith("failed: ")
+    assert datetime.datetime.fromisoformat(line["time"]).tzinfo
+    report = failed_cost(desk, capsys)
+    assert (report["failed_runs"], report["total"]["input"], report["total"]["runs"]) == (1, 30, 1)
+    assert [(row["kind"], row["about"], row["failed"]) for row in report["top_runs"]] == [
+        ("review", "units/bowline", True)
+    ]
+    assert cli.main(["metrics", "cost", "--root", str(desk.root)]) == 0
+    printed = capsys.readouterr().out
+    assert "failed runs, counted above: 1" in printed and "units/bowline  failed" in printed
+
+
+def test_an_engine_failing_at_once_is_a_failed_run(desk, capsys):
+    (desk.tools / "engine.py").write_text('import sys\nsys.exit("сломан")\n', encoding="utf-8")
+    for options in ([], ["--engine", "lens"]):
+        assert review(desk, capsys, *options)[0] == 2
+    first, second = work_lines(desk)
+    assert first["calls"] == second["calls"] == []
+    assert "сломан" in first["outcome"]
+    report = failed_cost(desk, capsys)
+    assert (report["failed_runs"], report["total"]["runs"], report["total"]["input"]) == (2, 2, 0)
+    assert report["total"]["estimated"]
+
+
+def test_every_engine_out_of_reach_leaves_one_line(desk, capsys):
+    down = desk.tools / "down.py"
+    down.write_text("import sys\nsys.exit(75)\n", encoding="utf-8")
+    half = desk.tools / "half.py"
+    half.write_text(
+        "import json, pathlib, sys\n"
+        "request = json.load(sys.stdin)\n"
+        'if request["session"]:\n    sys.exit(75)\n'
+        'pathlib.Path(request["answer"]).write_text("I loop it.")\n'
+        'print(json.dumps({"session": "s1", "usage": {"input": 7, "cached": 0, "output": 3}}))\n',
+        encoding="utf-8",
+    )
+    desk.edit("study.toml", json.dumps(str(desk.tools / "engine.py")), json.dumps(str(half)))
+    add_engine(
+        desk, "other", "z", f'level = "verifier"\nmodel = "o1"\ncommand = {json.dumps([sys.executable, str(down)])}\n'
+    )
+    code, printed = review(desk, capsys)
+    assert code == 2 and "no engine could run" in printed
+    (line,) = work_lines(desk)
+    assert [(call["engine"], call["input"]) for call in line["calls"]] == [("lens", 7)]
+    assert [row["engine"] for row in line["replaced"]] == ["lens", "other"]
+    assert line["engine"] == "other"
+    assert "no engine could run" in line["outcome"]
+    assert failed_cost(desk, capsys)["total"]["input"] == 7
+    (desk.root / ".azvedi/work.jsonl").unlink()
+    assert review(desk, capsys)[0] == 2  # both are remembered as down: nothing is called
+    assert not (desk.root / ".azvedi/work.jsonl").exists()
+
+
+def test_a_replaced_engine_of_a_standing_review_is_written_once(desk, capsys):
+    down = desk.tools / "down.py"
+    down.write_text("import sys\nsys.exit(75)\n", encoding="utf-8")
+    command = json.dumps([sys.executable, str(desk.tools / "engine.py")])
+    add_engine(desk, "other", "z", f'level = "verifier"\nmodel = "o1"\ncommand = {command}\n')
+    lens = json.dumps([sys.executable, str(desk.tools / "engine.py")])
+    text = (desk.root / "study.toml").read_text(encoding="utf-8")
+    desk.write("study.toml", text.replace(lens, json.dumps([sys.executable, str(down)]), 1))
+    code, printed = review(desk, capsys)
+    assert code == 0, printed
+    assert not (desk.root / ".azvedi/work.jsonl").exists()
+
+
+def test_a_failure_after_a_fallback_keeps_the_earlier_engine(desk, capsys):
+    """The code changes the unit before the second engine is asked: the first one was called."""
+    half = desk.tools / "half.py"
+    half.write_text("import sys\nsys.exit(75)\n", encoding="utf-8")
+    command = json.dumps([sys.executable, str(desk.tools / "engine.py")])
+    add_engine(desk, "other", "z", f'level = "verifier"\nmodel = "o1"\ncommand = {command}\n')
+    text = (desk.root / "study.toml").read_text(encoding="utf-8")
+    desk.write("study.toml", text.replace(command, json.dumps([sys.executable, str(half)]), 1))
+    marker = desk.tools / "ran-once"
+    desk.write(
+        "units/bowline/load.py",
+        "import pathlib\n"
+        f"marker = pathlib.Path({str(marker)!r})\n"
+        'if marker.exists():\n    open("units/bowline/new.txt", "w").write("x")\n'
+        "marker.write_text('x')\n"
+        'print("load = 2.5")\n',
+    )
+    code, printed = review(desk, capsys)
+    assert code == 2 and "changed the files" in printed
+    (line,) = work_lines(desk)
+    assert (line["engine"], line["calls"]) == ("lens", [])
+
+
+def test_an_interruption_keeps_the_answered_calls(desk, capsys, monkeypatch):
+    step = adapter.Session._step
+
+    def interrupted(session, request, answer):
+        if request["session"]:
+            raise KeyboardInterrupt
+        return step(session, request, answer)
+
+    monkeypatch.setattr(adapter.Session, "_step", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        review(desk, capsys)
+    (line,) = work_lines(desk)
+    assert ([call["input"] for call in line["calls"]], line["outcome"]) == ([10], "failed: KeyboardInterrupt")
+
+
+def test_a_line_that_cannot_be_written_does_not_hide_the_error(desk, capsys):
+    (desk.tools / "engine.py").write_text('import sys\nsys.exit("engine broke")\n', encoding="utf-8")
+    (desk.root / ".azvedi/work.jsonl").mkdir(parents=True)
+    code, printed = review(desk, capsys)
+    assert code == 2
+    assert "the record was not written" in printed and "engine broke" in printed

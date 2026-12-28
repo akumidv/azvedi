@@ -21,7 +21,9 @@ from azvedi import adapter, work, work_engine
 from azvedi.contract import schema, study
 from azvedi.sources import library
 
-RECORD = ".azvedi/work.jsonl"  # one line per command that called an engine, git-ignored like the runs folder
+# One line per command that called an engine and per review that ended without a run record; git-ignored like the
+# runs folder.
+RECORD = ".azvedi/work.jsonl"
 _PAGES: Mapping[str, str] = {"write": "author.md", "edit": "revise.md"}  # the other kinds have a page in briefs/
 _NO_EXECUTOR = 2
 _PACK_NAME = re.compile(r"sources/(?:INDEX\.md|\d+\.txt)")  # the files `--source` writes into the engine's folder
@@ -210,13 +212,18 @@ def _record(job: Job, trail: Trail, outcome: str) -> None:
         "replaced": trail.replaced,
         "outcome": outcome,
     }
-    path = job.root / RECORD
     try:
-        work.ignored_folder(path.parent)
-        with path.open("a", encoding="utf-8") as file:
-            file.write(json.dumps(line, ensure_ascii=False) + "\n")
+        append_record(line, job.root)
     except OSError as error:
         _tell(f"the record was not written: {error}")
+
+
+def append_record(line: Mapping[str, Any], root: Path) -> None:
+    """Append one line to the record of the project."""
+    path = root / RECORD
+    work.ignored_folder(path.parent)
+    with path.open("a", encoding="utf-8") as file:
+        file.write(json.dumps(line, ensure_ascii=False) + "\n")
 
 
 def _print_own(job: Job) -> None:

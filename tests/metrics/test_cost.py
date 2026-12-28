@@ -156,6 +156,21 @@ def test_since_leaves_out_what_is_older_or_undated(project, capsys):
     assert any("no date" in note for note in report["notes"])
 
 
+def test_since_keeps_the_dated_review_runs(project, capsys):
+    project.run(1, calls=[(100, 80, 5)])
+    project.run(2, calls=[(10, 0, 1)], at="2026-03-01T23:59:59Z")
+    project.run(3, calls=[(20, 0, 1)], at="2026-03-02T00:00:00Z")
+    report = report_of(project, capsys, "--since", "2026-03-02")
+    assert report["total"]["input"] == 20
+    assert report["failed_runs"] == 0
+    assert any(note.startswith("1 records") for note in report["notes"])
+    assert {record["run"]: record.get("at") for record in records_of(project, capsys)} == {
+        "knots_bowline-1": None,
+        "knots_bowline-2": "2026-03-01T23:59:59Z",
+        "knots_bowline-3": "2026-03-02T00:00:00Z",
+    }
+
+
 def test_top_runs_keep_a_stable_order(project, capsys):
     lines = [claude_line("m", "vendor-large-5", (1, 0, 0, 1))]
     for number in range(12):

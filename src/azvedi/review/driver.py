@@ -10,13 +10,14 @@ import json
 import os
 import shutil
 import tempfile
+import time
 from collections.abc import Callable, Mapping, Sequence
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
 import azvedi
-from azvedi import adapter, work
+from azvedi import adapter, work, work_command
 from azvedi.checks import citations, rules
 from azvedi.checks import run as checks
 from azvedi.contract import schema, skeleton, study, units
@@ -259,10 +260,14 @@ class Order:
 
 @dataclasses.dataclass
 class Left:
-    """What the engines that were out of reach leave for the run record of the review that stands (R46)."""
+    """What a review gathers for the run record of the run that stands (R46), else for the line of a failed one."""
 
     replaced: list[dict[str, str]] = dataclasses.field(default_factory=list)
-    spent: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+    spent: list[dict[str, Any]] = dataclasses.field(default_factory=list)  # the calls of the engines out of reach
+    last: study.Engine | None = None  # the last engine out of reach that was called
+    session: adapter.Session | None = None  # the conversation of the engine reviewing now
+    is_recorded: bool = False  # the run record is written and holds the spend
+    begun: float = dataclasses.field(default_factory=time.monotonic)
 
 
 def order(contract: study.Contract, author_family: str, name: str, environ: Mapping[str, str] | None = None) -> Order:
@@ -340,12 +345,13 @@ def _exhausted(
     return _stop_message(reasons)
 
 
-def review_chain(
+def review_chain(  # noqa: PLR0913 — a review's inputs, and the clock passed in
     material: Material,
     order: Order,
     tell: Callable[[str], None],
     plan: chain.Start | None = None,
     *,
+    started: datetime.datetime,
     named: bool = False,
 ) -> tuple[Path, study.Engine, Path]:
     """Run the engines of the order until one reviews; an engine out of reach is replaced by the next (R46).
@@ -353,12 +359,32 @@ def review_chain(
     Returns the run's folder, the engine that reviewed and the work folder. The next engine starts from the
     beginning in a new work folder, with nothing of the first one's answers; a failure that is not of access stops
     the review as it does today, and a failed rerun leaves no scratch folder behind (R47.1). An engine named with
-    --engine is always tried, never replaced, never remembered.
+    --engine is always tried, never replaced, never remembered. `started` is the moment the review started: the run
+    record holds it, and a review that ends without one after an engine was called leaves its spend in the record of
+    `azvedi work` (R20).
     """
+    left = Left()
+    try:
+        return _down_the_order(material, order, tell, left, plan, started=started, named=named)
+    except BaseException as error:  # an interruption too: the calls already answered were spent
+        _record_failure(material, left, started, error, tell)
+        raise
+
+
+def _down_the_order(  # noqa: PLR0913 — the inputs of review_chain and what it gathers
+    material: Material,
+    order: Order,
+    tell: Callable[[str], None],
+    left: Left,
+    plan: chain.Start | None,
+    *,
+    started: datetime.datetime,
+    named: bool,
+) -> tuple[Path, study.Engine, Path]:
+    """Try the engines one after another, as `review_chain` says."""
     now = datetime.datetime.now().astimezone()
     memory = material.root / work.MEMORY
     down = {(row.engine, row.model): row for row in work.load(memory)}
-    left = Left()
     reasons: list[tuple[str, str]] = []
     tried = remembered = False
     for candidate in order.engines:
@@ -381,7 +407,7 @@ def review_chain(
         folder = Path(tempfile.mkdtemp(prefix="azvedi-review-"))
         tell(f"scratch folder {folder} (kept if the review fails)")
         try:
-            run_folder = review(material, engine, folder, tell, plan=plan, left=left)
+            run_folder = review(material, engine, folder, tell, started=started, plan=plan, left=left)
         except RerunFailureError:  # R47.1: the failed review leaves nothing behind, not even the empty scratch folder
             shutil.rmtree(folder, ignore_errors=True)
             raise
@@ -393,6 +419,7 @@ def review_chain(
             reasons.append((engine.name, f"out of reach, the engine {engine.name} failed: {failure.reason}"))
             left.replaced.append({"engine": engine.name, "model": engine.model, "reason": failure.reason})
             left.spent.extend(failure.calls)
+            left.last, left.session = left.session.engine, None
             now = datetime.datetime.now().astimezone()  # the review may have run for long before it failed
             reached = work.Down(engine.name, engine.model, failure.reason, now, failure.retry_at)
             work.remember(memory, reached)
@@ -404,6 +431,41 @@ def review_chain(
             work.forget(memory, engine.name, engine.model)
             return run_folder, engine, folder
     raise _exhausted(material.contract, order.author_family, tried=tried, remembered=remembered, reasons=reasons)
+
+
+def _record_failure(
+    material: Material, left: Left, started: datetime.datetime, error: BaseException, tell: Callable[[str], None]
+) -> None:
+    """Keep the spend of a review that ends without a run record; one that called no engine leaves no line.
+
+    A line that cannot be written never hides the error that ended the review.
+    """
+    asked = left.session if left.session and left.session.is_asked else None
+    engine = asked.engine if asked else left.last
+    if left.is_recorded or engine is None:
+        return
+    line = {
+        "time": _utc(started),
+        "kind": "review",
+        "brief": "",
+        "unit": material.unit.id,
+        "engine": engine.name,
+        "model": engine.model,
+        "effort": engine.effort,
+        "seconds": round(time.monotonic() - left.begun, 1),
+        "calls": [*left.spent, *(asked.calls if asked else [])],
+        "replaced": left.replaced,
+        "outcome": f"failed: {str(error) or type(error).__name__}",
+    }
+    try:
+        work_command.append_record(line, material.root)
+    except (OSError, ValueError) as failure:
+        tell(f"the record was not written: {failure}")
+
+
+def _utc(moment: datetime.datetime) -> str:
+    """The moment as the records hold it: UTC, ISO 8601, to the second."""
+    return moment.astimezone(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _need(engine: study.Engine) -> None:
@@ -453,6 +515,7 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     work: Path,
     tell: Callable[[str], None],
     *,
+    started: datetime.datetime,
     plan: chain.Start | None = None,
     left: Left | None = None,
 ) -> Path:
@@ -461,7 +524,7 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     A `plan` carries what `chain.start` computed before any model call: the base, the hunks, the impact set and the
     earlier findings; its presence is the change mode. Every run stores its snapshot, so a later change run can
     continue from it. `left` carries the engines that were out of reach before this one (R46): their rows and their
-    spend join the record of the run that stands.
+    spend join the record of the run that stands. `started` is the moment the review started.
     """
     left = left or Left()
     root, contract = material.root, material.contract
@@ -485,6 +548,7 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     _write_sources(material, texts, work / "copy")
     tell(_size_line(engine, work / "copy"))
     session = adapter.Session(engine, work)
+    left.session = session
     pages = resources.files("azvedi") / "method"
     method = "\n\n".join((pages / page).read_text(encoding="utf-8") for page in ("review.md", "content.md"))
     changes_method = ""
@@ -524,6 +588,7 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     record = {
         "schema": 1,
         "id": folder.name,
+        "at": _utc(started),
         "mode": mode,
         "unit": material.unit.id,
         "digest": material.digest,
@@ -561,6 +626,7 @@ def review(  # noqa: PLR0913, PLR0915 — a review runs with its inputs and writ
     }
     schema.validated(record, "run", records.RUN)
     (folder / records.RUN).write_text(toml.dumps(record, "Written by azvedi; do not edit."), encoding="utf-8")
+    left.is_recorded = True
     (folder / records.RESULT).write_text(
         toml.dumps(result, "The reviewer's answer; triage adds [[disposition]] rows."), encoding="utf-8"
     )

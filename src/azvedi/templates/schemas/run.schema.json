@@ -8,6 +8,7 @@
   "properties": {
     "schema": { "const": 1 },
     "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$", "description": "Name of the run's folder." },
+    "at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$", "description": "When the review started, UTC; runs of older versions carry none. No digest, pack or stamp decision rests on it." },
     "mode": { "enum": ["full", "change", "evidence", "upgrade", "editorial", "pre-check"] },
     "unit": { "type": "string", "minLength": 1 },
     "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Digest of the reviewed text." },

@@ -254,7 +254,12 @@ def _review(root: Path, contract: study.Contract, args: argparse.Namespace) -> i
         if counted.number:
             print(driver.round_note(counted, contract.max_rounds), flush=True)
     folder, engine, work = driver.review_chain(
-        material, order, lambda text: print(text, flush=True), plan, named=bool(args.engine)
+        material,
+        order,
+        lambda text: print(text, flush=True),
+        plan,
+        started=datetime.datetime.now(datetime.UTC),
+        named=bool(args.engine),
     )
     shutil.rmtree(work)
     print(f"review {(folder / 'report.md').relative_to(root)}")
