@@ -609,7 +609,7 @@ Unacknowledged proposals are listed apart (§9).
 - **author** — missing or unverified units blocking the selected outcomes, ranked by the outcomes they unblock;
   learner time and authoring effort stay separate.
 
-**Learner state** (schema owned by the package, file owned and written by the consumer's reader, read only by azvedi, D-LEARNER-STATE; `[plan].learner_state` gives its path): per unit `status`, `box`, `at`, `due`,
+**Learner state** (schema owned by the package, one file owned by the consumer, written by its reader, only read by the commands of azvedi, D-LEARNER-STATE, D-PROGRESS-PLACE; `[plan].learner_state` gives its path): per unit `status`, `box`, `at`, `due`,
 and per attempt `{task, result: completed|needs-repeat|not-attempted, at, digest}`. An outcome counts as
 **demonstrated** when the learner records a completed attempt of the unit's self-check or of a task in its goal
 practice part (`marker.practice`, §5) whose `digest` is the unit's current digest or reaches it only through
@@ -994,14 +994,14 @@ and accepted the disposition of the four external reviews of v1.
 | D-PLAN-LINKS | links of the prerequisites line add and order units; their circles are named, not refused | [0003 D07](../adr/0003-graph-similarity-plans.md#d07) |
 | D-PREREQ-FORM | the list stays; `[[plan.prerequisite]]` for helpful and conditional ones | [0003 D08](../adr/0003-graph-similarity-plans.md#d08) |
 | D-TRACK-FORM | targets and routes may name folders; no track means every unit | [0003 D09](../adr/0003-graph-similarity-plans.md#d09) |
-| D-LEARNER-STATE | azvedi reads the reader's progress file, named in the contract, and does not write it | [0003 D10](../adr/0003-graph-similarity-plans.md#d10) |
+| D-LEARNER-STATE, D-PROGRESS-PLACE | one file of progress, named in the contract; the reader writes it, the commands only read it | [0003 D10](../adr/0003-graph-similarity-plans.md#d10) |
 | D-EFFORT | `[plan.effort]` gives the minutes of a study and of a revision for units that declare none | [0003 D11](../adr/0003-graph-similarity-plans.md#d11) |
 | D-BYDATE-REST | hours left over in a by-date plan go to the units of the next target that does not fit, marked as unfinished by the deadline | [0003 D12](../adr/0003-graph-similarity-plans.md#d12) |
 | D-READER-ROUTES, D-READER-SELFCHECK | the reader shows the declared tracks; a self-check with a hidden solution is recorded as an attempt | [0003 D13](../adr/0003-graph-similarity-plans.md#d13) |
 | D-GENERAL-PHRASES | before the first review an agent that did not write the text looks for a counterexample to every general phrase | [0001 D16](../adr/0001-trust-loop.md#d16) |
 | D-PHRASE-LEVEL | that check needs a strong model that is not the author; compared on the next article, dropped if it gains nothing | [0001 D17](../adr/0001-trust-loop.md#d17) |
 | D-FIX-WORDING | a brief for a fix names the fault and what shows it; the general part goes first, a condition needs a proof; thoughts are numbered, not places | [0001 D18](../adr/0001-trust-loop.md#d18) |
-| D-FIX-CHECK | one trial: the changed phrases are checked for counterexamples before the review of changes | [0001 D19](../adr/0001-trust-loop.md#d19) |
+| D-FIX-CHECK, D-FIX-CHECK-RULE | once per article, before the first review of changes, the changed phrases and code are checked for counterexamples | [0001 D19](../adr/0001-trust-loop.md#d19) |
 | D-CLAIM-STATEMENT | a claim of the plan carries its sentence in `statement`, optional; `value` of a run may wait for the code | [0002 D11](../adr/0002-evidence.md#d11) |
 | D-SRC-GIT | `sources add` takes one file of a `git:` source at its commit | [0002 D12](../adr/0002-evidence.md#d12) |
 | D-PLAN-TOPICS | the plan holds `[[plan.topic]]`: each topic, how it is treated and the claims that carry it; `check` refuses a required topic without a claim | [0002 D13](../adr/0002-evidence.md#d13) |

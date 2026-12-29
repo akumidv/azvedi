@@ -35,9 +35,9 @@ after the context was compacted.
    ```
 
    Their reasons stay in the unit's data file; the next reviewer gets them as `remarks.md`.
-4. **Fix by narrowing.** A run only stamps the text it saw, so after fixes run `azvedi review <unit id> --mode change`: it
-   reviews what changed; run `--mode full` when it says that the impact is not bounded. A `blocking` finding, or a `major`
-   one marked `fixed`, stops the stamp until a later run answers `resolved`. Decide again on an earlier one by its P-id.
+4. **Fix by narrowing.** After the fixes of the full review, once, a strong model that wrote neither the text nor the fixes looks for counterexamples in the changed
+   phrases and code (`revise.md`, step 3). A run only stamps the text it saw, so then run `azvedi review <unit id> --mode change`; run `--mode full` when it says that
+   the impact is not bounded. A `blocking` finding, or a `major` one marked `fixed`, stops the stamp until a later run answers `resolved`. Decide again on an earlier one by its P-id.
 5. **Rounds:** `review` says `round N of M`; at the last one stop as `revise.md` says.
 6. **Mark verified:** `azvedi stamp <run folder name>`: a stamp and the word `verified` are never written by hand. It
    writes the `[review]` table into `README.toml` beside the article — commit it with the unit; the run folders git ignores.

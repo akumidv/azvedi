@@ -192,19 +192,23 @@ Decision-ID: DEC-0003/D09 · Code: D-TRACK-FORM
 - **Links:** design §11; spec [R15](../specs/azvedi.spec.md).
 
 <a id="d10"></a>
-### D10 — azvedi reads the learner's progress and does not write it
+### D10 — One file for the learner's progress; the reader writes it, the commands read it
 
-Decision-ID: DEC-0003/D10 · Code: D-LEARNER-STATE
+Decision-ID: DEC-0003/D10 · Code: D-LEARNER-STATE, D-PROGRESS-PLACE
 
 - **Scope:** where the plans take the learner's progress from, and who writes it.
 - **Premises:** the reader of the reference already keeps `state.json` (version 2: per unit `status`, `box`, `at`, `due`), and the learner's real progress is
   in the reader's copy. Two writers of one file would lose each other's changes.
-- **Choice:** (a) azvedi only reads the file. Its path stands in the contract, `[plan].learner_state`; `--state` names another copy for one call. The reader records what
+- **Choice:** (a) the commands of azvedi only read the file; the one writer is the reader, the project's own or, once it is ported, `azvedi reader`
+  ([0004 D07](0004-migration.md#d07)). Its path stands in the contract, `[plan].learner_state`; `--state` names another copy for one call. The reader records what
   the learner did. The ladder step is a pure function of the package, for the reader to use when it moves here.
-- **Alternatives rejected:** (b) azvedi writes the file too — two writers; (c) a file of azvedi's own — the same progress kept twice.
+  One file holds the progress of all units, by unit id; stages and prerequisites stay with the articles, goals and routes in `study.toml`, and the reader joins them.
+- **Alternatives rejected:** (b) azvedi writes the file too — two writers; (c) a file of azvedi's own — the same progress kept twice;
+  (d) the `README.toml` of each unit — a click would change the file of an article in git and could collide with the session that writes it, while progress belongs to the learner and
+  not to the article; (e) `study.toml` — a program would rewrite the owner's settings and comments.
 - **Consequences:** where the reader runs on another machine, its file has to be copied or named with `--state`. A project without the key gets plans without progress.
   Attempts (`{task, result, at, digest}`) are read when present; until a reader writes them no outcome counts as demonstrated.
-- **Reconsider if:** the reader moves into the package, or a learner works without a reader.
+- **Reconsider if:** a learner works without a reader, or several learners share one project.
 - **Links:** design §11; spec [R16](../specs/azvedi.spec.md).
 
 <a id="d11"></a>

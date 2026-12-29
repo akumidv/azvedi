@@ -446,15 +446,17 @@ Decision-ID: DEC-0001/D18 · Code: D-FIX-WORDING
 - **Links:** [D16](#d16), [D17](#d17), [D19](#d19); method `revise.md`, `author.md`, `delegate.md`, `briefs/phrase-check.md`.
 
 <a id="d19"></a>
-### D19 — Changed phrases are checked before the review of changes: one trial
+### D19 — Changed phrases are checked before the first review of changes
 
-Decision-ID: DEC-0001/D19 · Code: D-FIX-CHECK
+Decision-ID: DEC-0001/D19 · Code: D-FIX-CHECK, D-FIX-CHECK-RULE
 
 - **Scope:** whether the phrases changed by fixes are looked at before `azvedi review --mode change`.
-- **Premises:** fixes bring faults of their own: the first reviews of changes of two articles gave 2 and 4 major findings.
-- **Choice:** (a) one trial on one article: a strong model that wrote neither the text nor the fixes looks for counterexamples in the changed phrases only, before the
-  review of changes. No major finding about a changed phrase in that review: repeat on the next article. Two or more: drop the step. One: repeat once before deciding.
-- **Alternatives rejected:** (b) a rule of the method at once — nothing shows yet that it pays; (c) the review of changes alone — it is the dear step and counts as a round.
-- **Consequences:** the method does not ask for this step yet. The trial records the tokens of the check and what the review then finds.
-- **Reconsider if:** the trial ends; its result replaces this block's choice.
-- **Links:** [D16](#d16), [D18](#d18); spec R54.
+- **Premises:** fixes bring faults of their own. In four articles without this check the first review of changes gave 2, 4, 1 and 2 major findings. Two trials with it
+  gave none about a changed phrase; one major finding was about code. In the second trial the check also found a fault in the code that the full review had missed.
+- **Choice:** (a) a rule: once per article, after the fixes of the full review and before the first review of changes, a strong model that wrote neither the text nor the fixes looks
+  for counterexamples in the changed statements and at the changed code.
+- **Alternatives rejected:** (b) two or three trials more — a firmer ground, but the reviews go on without the check meanwhile; (c) the review of changes alone — the dear
+  step then finds the faults of the fixes, and each time costs a round.
+- **Consequences:** some 160 thousand tokens per article in the second trial, the second fix included. Six articles of one project, not chosen at random, are a reason and no proof.
+- **Reconsider if:** first reviews of changes after the check give major findings about changed phrases again.
+- **Links:** [D16](#d16), [D18](#d18); method `revise.md`, `briefs/phrase-check.md`.
