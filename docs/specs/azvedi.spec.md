@@ -1889,6 +1889,62 @@ sandbox is built.
   said. Test: `unit tests/checks/test_length.py::test_an_article_over_the_limit_gets_one_note`,
   `unit tests/checks/test_length.py::test_there_is_no_limit_by_default_and_only_units_are_measured`.
 
+### R56 — A read-only reader for any project · ADDED (D-READER-PORT, ADR 0004 D07) · A17.13
+
+`azvedi reader` SHALL serve the project's units, their articles, code and charts to a browser, from the contract alone. It SHALL write nothing, SHALL need no network, and SHALL serve no file outside
+the project or below a hidden name.
+
+- **R56.1 — Any project.** GIVEN two projects with different `[[units]]` and folder names · WHEN the tree is asked for · THEN it holds exactly the units discovery finds, by parent, with the
+  article's heading as the title, in the order of discovery. Test:
+  `unit tests/reader/test_tree.py::test_the_tree_is_the_units_discovery_finds_by_parent`,
+  `unit tests/reader/test_tree.py::test_the_order_is_that_of_discovery`,
+  `unit tests/reader/test_app.py::test_the_tree`.
+- **R56.12 — A folder without a unit.** GIVEN units with no unit above them that lie in one top folder of the project · WHEN the tree is asked for · THEN they hang below one entry for that folder, in
+  the place of its first unit; the entry is titled by the heading of the folder's `README.md` and opens it, or by the folder's name, opening nothing. A unit directly in the root folder stays at the top. Test:
+  `unit tests/reader/test_tree.py::test_units_with_no_unit_above_them_hang_below_one_entry_of_their_top_folder`,
+  `unit tests/reader/test_tree.py::test_a_unit_in_a_top_folder_needs_no_folder_entry`,
+  `unit tests/reader/test_tree.py::test_a_folder_page_goes_through_the_guard`,
+  `unit tests/reader/test_app.py::test_the_crumbs_begin_with_the_folder_and_its_page_lists_its_units`.
+- **R56.2 — An article.** GIVEN an article with a table, code, a formula, a `mermaid` block and links to another unit, a heading, a picture and a chart · WHEN shown · THEN each is rendered and each
+  link leads to its place in the reader. Test:
+  `unit tests/reader/test_app.py::test_an_article_is_rendered_and_its_links_lead_into_the_reader`,
+  `unit tests/reader/test_app.py::test_anchors_follow_the_rule_of_check`,
+  `unit tests/reader/test_tree.py::test_links_lead_to_their_places_in_the_reader`.
+- **R56.3 — The solution is apart.** GIVEN a unit with files that match the contract's `answers` · WHEN the article is asked for · THEN they are named as answers, apart from the other companions, and
+  their text is not in the reply. Test:
+  `unit tests/reader/test_app.py::test_the_solution_is_named_apart_and_not_quoted`,
+  `unit tests/reader/test_tree.py::test_answers_are_apart_by_the_patterns_of_the_contract`.
+- **R56.4 — What may be read.** GIVEN `..`, an absolute path, a hidden folder or file, a symbolic link that leaves the project or leads to a hidden file, and a file type outside the
+  list · WHEN asked for · THEN each is refused with 404 and nothing of the file, its real path included, is in the reply. Test:
+  `unit tests/reader/test_files.py::test_refused`,
+  `unit tests/reader/test_files.py::test_a_loop_of_links_is_refused`,
+  `unit tests/reader/test_app.py::test_every_refusal_reads_the_same`,
+  `unit tests/reader/test_tree.py::test_a_unit_whose_article_leaves_the_project_is_not_read`.
+- **R56.5 — A chart is no part of the reader.** GIVEN an HTML chart · WHEN served, inside an article or on its own · THEN the reply isolates it from the reader's origin by a `sandbox` policy without
+  `allow-same-origin`, and its scripts still run. Test:
+  `unit tests/reader/test_app.py::test_a_chart_is_isolated_in_a_frame_and_on_its_own`.
+- **R56.6 — A page runs only the reader's scripts.** GIVEN an article with a `<script>` tag, an `onclick` attribute and a `javascript:` link · WHEN shown · THEN none of them runs: the page's policy
+  allows scripts from the reader's files alone. Test:
+  `unit tests/reader/test_app.py::test_a_page_runs_only_the_readers_scripts`,
+  `unit tests/reader/test_app.py::test_source_is_never_served_as_a_script_or_a_page`.
+- **R56.7 — Local by default.** GIVEN no options · WHEN started · THEN it listens on the loopback address only, and a request whose `Host` is neither a loopback name nor one given
+  with `--allow-host` is refused. Test:
+  `unit tests/reader/test_command.py::test_it_listens_on_the_loopback_address_by_default`,
+  `unit tests/reader/test_app.py::test_loopback_names_are_answered`,
+  `unit tests/reader/test_app.py::test_a_foreign_host_is_refused`,
+  `unit tests/reader/test_app.py::test_an_allowed_host_is_answered`.
+- **R56.8 — No network.** GIVEN a chart that loads Plotly from its public address in the shipped version · WHEN served · THEN the address is the reader's own file; another version keeps its address. Test:
+  `unit tests/reader/test_files.py::test_a_shipped_plotly_is_the_readers_own_file`,
+  `unit tests/reader/test_app.py::test_the_network_is_not_needed_for_a_shipped_plotly`.
+- **R56.9 — Without the extra.** GIVEN no `reader` extra · WHEN `azvedi reader` runs · THEN it exits 2 and names the install command; every other command works. Test:
+  `unit tests/reader/test_command.py::test_without_the_extra_the_command_exits_2_and_names_the_install_command`.
+- **R56.10 — Language.** GIVEN `[language].texts` `en` or `ru` · WHEN the page is shown · THEN its own words come from that catalogue; both catalogues have the same keys. Test:
+  `unit tests/reader/test_app.py::test_the_pages_own_words_come_from_the_catalogue`,
+  `unit tests/reader/test_command.py::test_both_catalogues_have_the_same_words`,
+  `unit tests/reader/test_app.py::test_the_page_holds_no_words_of_its_own_and_asks_for_those_it_shows`.
+- **R56.11 — Read only.** GIVEN a running reader · WHEN every address is used · THEN no file of the project changes, and a method other than GET and HEAD is refused. Test:
+  `unit tests/reader/test_app.py::test_every_address_leaves_the_project_as_it_was`.
+
 | Athlos | Requirements |
 |---|---|
 | A17.1 reference baseline and golden fixtures | R21.1 |
@@ -1903,7 +1959,7 @@ sandbox is built.
 | A17.10 attachment and wrappers | R19 |
 | A17.11 similarity port, decision adapter, similarity-assisted coverage mapping | R18, R27.11 |
 | A17.12 measurement adapters | R20 |
-| A17.13 reader extra | first step, data for a reader: R39; the extra itself: spec delta before start |
+| A17.13 reader extra | data for a reader: R39; the read-only reader: R56; states, progress, plans and offline use: a spec delta before each step |
 | A17.14 charts extra | spec delta before start |
 | A17.15 version pin with a synthetic consumer | R19.3 (rerun on the pinned wheel) |
 | A17.16 shim removal in the reference | R21.2 retired |

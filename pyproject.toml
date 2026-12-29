@@ -12,6 +12,15 @@ requires-python = ">=3.12" # the shared manifest's dev pin decides: akmon v0.4.0
 # they need: [charts] plotly/numpy/kaleido, [reader] fastapi/uvicorn/markdown/pymdown-extensions/pygments.
 dependencies = []
 
+[project.optional-dependencies]
+reader = [
+    "fastapi>=0.136",
+    "markdown>=3.11",
+    "pygments>=2.20",
+    "pymdown-extensions>=13.1",
+    "uvicorn>=0.49",
+]
+
 [project.scripts]
 azvedi = "azvedi.cli:main"
 

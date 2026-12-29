@@ -12,3 +12,5 @@ jobs:
       # which a CI checkout does not have. The tests need only the package itself.
       - run: uvx ruff@0.17.6 check .
       - run: uv run --no-project --python 3.12 --with-editable . --with pytest==9.2.0 pytest
+      # The reader needs its extra; the run above has none, so its tests for the web application are skipped there.
+      - run: uv run --no-project --python 3.12 --with-editable ".[reader]" --with httpx --with pytest==9.2.0 pytest tests/reader

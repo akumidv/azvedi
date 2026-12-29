@@ -126,6 +126,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_attach(commands)
     _add_similar(commands)
     _add_plans(commands)
+    _add_reader(commands)
     library.add_parser(commands)
     sources.add_parser(commands)
     return parser
@@ -177,6 +178,12 @@ def _add_plans(commands: argparse._SubParsersAction) -> None:
     from azvedi.plan import command as plans
 
     plans.add_parser(commands)
+
+
+def _add_reader(commands: argparse._SubParsersAction) -> None:
+    from azvedi.reader import command as reader
+
+    reader.add_parser(commands)
 
 
 def _add_metrics(commands: argparse._SubParsersAction) -> None:

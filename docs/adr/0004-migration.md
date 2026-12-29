@@ -144,3 +144,20 @@ Decision-ID: DEC-0004/D06 · Code: D-A17-FAST
   but no gate checks it yet; the scenarios 0.1 covers turn green early, the rest stay with their steps.
 - **Reconsider if:** drafts written with 0.1 need rework at their first stamp.
 - **Links:** design §4, §5, §15; spec [R1–R3, R13, R29](../specs/azvedi.spec.md).
+
+<a id="d07"></a>
+### D07 — The reader moves into the package before the first release
+
+Decision-ID: DEC-0004/D07 · Code: D-NEXT-RELEASE, D-READER-PORT
+
+- **Scope:** when the reference's reader moves, in which steps, and what is left behind. Ends the "stay in the reference" half of [D04](#d04) for the reader; charts keep D04.
+- **Premises:** plans, revisions and stamps are built, but the learner sees them only in a terminal. The reference's reader parses its own folders and routes, so no other project can use it. It
+  serves charts from the origin that also takes writes, and reads a damaged progress file as an empty one.
+- **Choice:** the reader is ported as the extra `reader` and enters the first release. Five steps, each leaving something that works: (1) a read-only `azvedi reader` for any project with a
+  `study.toml`; (2) article states, computed in the same process; (3) progress; (4) plans and the self-check; (5) offline use, the container and the replacement of the reference's reader. The old
+  reader works until step 5. Units, titles and the hidden solution come from the contract; no folder name of a project is in the code. Mermaid and Plotly ship inside the package, so that
+  the reader needs no network.
+- **Alternatives rejected:** a release without the reader, the port after it — quicker, but two releases and a consumer without a way to mark what was studied.
+- **Consequences:** about 8 MB of vendored JavaScript in the wheel. The reference's import of `[x]` marks as progress is not ported: there a mark means that the article is written.
+- **Reconsider if:** the vendored files make the package a burden for consumers that use only the core; then they become a package of their own.
+- **Links:** design §12; spec [R56](../specs/azvedi.spec.md).

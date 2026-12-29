@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/assets/pygments.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side">
+    <div class="side-top">
+      <div class="side-head">
+        <input id="q" class="q" type="search" autocomplete="off">
+        <button class="ghost close" id="sideClose">&#x2715;</button>
+      </div>
+    </div>
+    <nav class="tree" id="tree"></nav>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+  <main class="main">
+    <header class="bar">
+      <button class="ghost burger" id="burger">&#x2630;</button>
+      <button class="ghost" id="sideMode"></button>
+      <div class="crumbs" id="crumbs"></div>
+    </header>
+    <article class="doc" id="doc"></article>
+  </main>
+</div>
+<script src="/static/document.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+# Third-party bundles, shipped unchanged.
+src/azvedi/reader/static/vendor/** -whitespace linguist-vendored

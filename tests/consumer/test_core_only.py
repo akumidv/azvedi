@@ -27,8 +27,13 @@ def test_core_commands_without_extras(consumer):
     ]
 
 
+# The modules that need an extra; everything else is the core.
+EXTRA = {"azvedi.reader.app", "azvedi.reader.document", "azvedi.reader.render"}
+
+
 def test_core_imports_stdlib_only():
-    names = [m.name for m in pkgutil.walk_packages(azvedi.__path__, "azvedi.") if not m.name.endswith("__main__")]
+    found = (m.name for m in pkgutil.walk_packages(azvedi.__path__, "azvedi."))
+    names = [name for name in found if not name.endswith("__main__") and name not in EXTRA]
     assert "azvedi.checks.run" in names
     script = f"import sys; sys.path.insert(0, {str(SOURCE)!r}); import {', '.join(names)}"
     done = subprocess.run([*BARE, script], capture_output=True, text=True, check=False)

@@ -236,3 +236,20 @@ Decision-ID: DEC-0003/D12 · Code: D-BYDATE-REST
 - **Consequences:** some of what is studied reaches no target by the deadline. Covered targets and all revisions keep their place: the added units never push them out.
 - **Reconsider if:** learners take the added units for a promise.
 - **Links:** design §11; spec [R17](../specs/azvedi.spec.md).
+
+<a id="d13"></a>
+### D13 — The reader shows the declared tracks and asks for a self-check
+
+Decision-ID: DEC-0003/D13 · Code: D-READER-ROUTES, D-READER-SELFCHECK
+
+- **Scope:** where the reader's route tab takes the routes from, and how the learner records a result there.
+- **Premises:** the reference's reader parses a hand-written page of routes, while `[plan.tracks.*]` now holds the same routes as data ([D09](#d09)). An outcome counts as
+  demonstrated only by a completed attempt at the unit's current text (spec R17.4), and no reader records attempts yet.
+- **Choice:** (a) the route tab shows the tracks of `study.toml` in the order `azvedi plan study` computes; the page of routes stays an ordinary article. (a) A button opens the self-check: the
+  solution is hidden until the learner asks for it, then the learner says "done" or "to repeat". The answer is recorded as an attempt with the unit's digest and moves the date by the ladder. The plain
+  mark "ready" stays; it moves the date and is no attempt.
+- **Alternatives rejected:** porting the parser of the route page — two owners of one route; no route tab — the plan stays in the terminal; the plain mark alone — nothing would ever
+  count as demonstrated.
+- **Consequences:** the learner grades themselves; the record says so and claims no more.
+- **Reconsider if:** learners mark "done" without trying the task.
+- **Links:** design §11, §12; spec [R16, R17](../specs/azvedi.spec.md).

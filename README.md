@@ -80,7 +80,13 @@ azvedi plan study|revision|author|by-date                    # study order, due 
 
 The core imports only the standard library (Python ≥ 3.12), so `check`, `status`, `verify` and `sync` run in CI
 before any extras are installed. Extras: `azvedi[charts]` (plotly, numpy, kaleido), `azvedi[reader]` (a small web
-stack). All of this is design-only until the migration lands; state (review reports, claim register, source cache,
+stack).
+
+`azvedi reader` (built, needs `azvedi[reader]`) serves the units, their articles, code and HTML charts to a browser
+at `http://127.0.0.1:8000`; it writes nothing and needs no network. To reach it under another name or address, set
+`--host` and `--allow-host`; it has no password, so do that only on a network you trust.
+
+All of this is design-only until the migration lands; state (review reports, claim register, source cache,
 reader state) always stays in your project, never in the package.
 
 ### Minimal `study.toml`
@@ -236,6 +242,11 @@ extras; `plan study|revision|by-date|author` — планы.
 
 Ядро импортирует только стандартную библиотеку (Python ≥ 3.12), поэтому `check`, `status`, `verify` и `sync` работают
 в CI до установки extras. Extras: `azvedi[charts]` (plotly, numpy, kaleido), `azvedi[reader]` (небольшой веб-стек).
+
+`azvedi reader` (собран, нужен `azvedi[reader]`) показывает в браузере подтемы, их статьи, код и HTML-графики по адресу
+`http://127.0.0.1:8000`; ничего не пишет и не требует сети. Чтобы открыть его по другому имени или адресу, задайте
+`--host` и `--allow-host`; пароля нет, поэтому делайте это только в доверенной сети.
+
 Всё это — design-only до завершения миграции; состояние (отчёты ревью, реестр утверждений, кэш источников, состояние
 читателя) всегда остаётся в вашем проекте, не в пакете.
 

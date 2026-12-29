@@ -626,8 +626,8 @@ The reader shows the unit tree, articles with companions under one entry, status
 strings come from catalogues (§4). It uses `plan/` for the ladder and order. Porting requires rewriting reference
 syntax to the package floor (PEP 758 `except` forms), declaring `pydantic`, and an offline-capable asset policy for
 vendored JavaScript. Charts provide the page style, sliders, PNG export, gallery and screenshot as generic
-machinery; topic generators stay in the consumer. Both extras move **last** (after the core is in use), or stay in the
-reference until a second consumer needs them (D-EXTRAS-ORDER). The reader stays there for now (D-READER-ORDER). Until then a consumer's own reader takes the unit list, the
+machinery; topic generators stay in the consumer. Both extras move **last**, after the core is in use (D-EXTRAS-ORDER). The reader
+moves now, before the first release, in the five steps of D-READER-PORT; charts wait. Until the last step a consumer's own reader takes the unit list, the
 derived states, the stamps and the files of a unit from `azvedi status --json` (spec R39) and derives none of them itself.
 
 ## 13. Measurements
@@ -997,6 +997,7 @@ and accepted the disposition of the four external reviews of v1.
 | D-LEARNER-STATE | azvedi reads the reader's progress file, named in the contract, and does not write it | [0003 D10](../adr/0003-graph-similarity-plans.md#d10) |
 | D-EFFORT | `[plan.effort]` gives the minutes of a study and of a revision for units that declare none | [0003 D11](../adr/0003-graph-similarity-plans.md#d11) |
 | D-BYDATE-REST | hours left over in a by-date plan go to the units of the next target that does not fit, marked as unfinished by the deadline | [0003 D12](../adr/0003-graph-similarity-plans.md#d12) |
+| D-READER-ROUTES, D-READER-SELFCHECK | the reader shows the declared tracks; a self-check with a hidden solution is recorded as an attempt | [0003 D13](../adr/0003-graph-similarity-plans.md#d13) |
 | D-GENERAL-PHRASES | before the first review an agent that did not write the text looks for a counterexample to every general phrase | [0001 D16](../adr/0001-trust-loop.md#d16) |
 | D-PHRASE-LEVEL | that check needs a strong model that is not the author; compared on the next article, dropped if it gains nothing | [0001 D17](../adr/0001-trust-loop.md#d17) |
 | D-FIX-WORDING | a brief for a fix names the fault and what shows it; the general part goes first, a condition needs a proof; thoughts are numbered, not places | [0001 D18](../adr/0001-trust-loop.md#d18) |
@@ -1034,6 +1035,7 @@ and accepted the disposition of the four external reviews of v1.
 | D-EXTRAS-ORDER | reader and charts move last, after wrappers and the method split | [0004 D04](../adr/0004-migration.md#d04) |
 | D-M0-SLICE | first stamps at the coarsest scale (one engine, `full` mode, spend recorded), then change modes, budgets, coverage and the study and author plans close M0 | [0004 D05](../adr/0004-migration.md#d05) |
 | D-A17-FAST | version 0.1 first: contract, `status`, `check`, unit template and author instruction, so that writing resumes before the review driver | [0004 D06](../adr/0004-migration.md#d06) |
+| D-NEXT-RELEASE, D-READER-PORT | the reader is ported in five steps and enters the first release | [0004 D07](../adr/0004-migration.md#d07) |
 | D-CORE-STDLIB | stdlib-only core | [0005 D01](../adr/0005-packaging-attachment.md#d01) |
 | D-EXTRAS | charts and reader are extras | [0005 D02](../adr/0005-packaging-attachment.md#d02) |
 | D-MODES | `package` + `path` + `vendored`; `submodule`/`subtree` when a consumer needs them | [0005 D03](../adr/0005-packaging-attachment.md#d03) |
