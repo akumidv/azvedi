@@ -1785,6 +1785,9 @@ sandbox is built.
   short list, `UV_PUBLISH_TOKEN` included, does not. Test: `unit tests/review/test_rerun.py::test_only_named_variables_reach_the_code`.
 - **R47.3 — Unreadable copy.** GIVEN a cited PDF from which `sources.pdf_text` gets no text · WHEN `review` runs · THEN it stops naming the key before the code is run and before any engine
   is called. Test: `unit tests/review/test_driver.py::test_an_unreadable_pdf_stops_the_review_before_the_code`.
+- **R47.4 — One start per command.** GIVEN several executions of a unit whose commands are equal after `shlex.split` · WHEN `review` or `check --run` runs them · THEN the command starts
+  once, a failed or timed-out one included, and each execution reports the shared status and text against its own expected numbers; nothing is kept for another unit or a later run. Test:
+  `unit tests/review/test_rerun.py::test_equal_commands_start_once`, `unit tests/checks/test_executions.py::test_equal_commands_of_a_unit_start_once`.
 
 ### R48 — A plan for an article that is already written · ADDED (D-PLAN-OLD, ADR 0001 D14) · A17.5
 

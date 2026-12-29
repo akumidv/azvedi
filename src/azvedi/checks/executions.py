@@ -15,12 +15,16 @@ KEEP = 200  # characters of a failing command's last output line a finding may c
 def run_all(
     root: Path, unit: units.Unit, plan: skeleton.Skeleton, say: Callable[[str], None], counts: dict[str, int]
 ) -> Iterator[Finding]:
-    """Run every declared execution once from the project root; one finding per failed run, one per bad label."""
+    """Run every declared execution from the project root, each distinct command once.
+
+    One finding per failed execution, one per bad label.
+    """
     plan_file = unit.data.relative_to(root).as_posix()
+    done: dict[tuple[str, ...], tuple[int, str]] = {}
     for execution_id in plan.executions:
         say(f"running {unit.id} {execution_id}")
         counts["run"] += 1
-        (output,) = rerun.run([execution_id], plan, root)
+        (output,) = rerun.run([execution_id], plan, root, done)
         if output.exit_status:
             reason = _last_line(output.text)
             end = f": {reason}" if reason else ""
