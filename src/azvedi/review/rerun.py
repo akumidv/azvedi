@@ -7,7 +7,7 @@ import os
 import re
 import shlex
 import subprocess
-from collections.abc import Sequence
+from collections.abc import MutableMapping, Sequence
 from pathlib import Path
 
 from azvedi.contract import skeleton
@@ -65,23 +65,37 @@ def failure_text(failed: Sequence[Output], plan: skeleton.Skeleton) -> str:
     return "\n".join(lines)
 
 
-def run(names: Sequence[str], plan: skeleton.Skeleton, root: Path) -> list[Output]:
+def run(
+    names: Sequence[str],
+    plan: skeleton.Skeleton,
+    root: Path,
+    done: MutableMapping[tuple[str, ...], tuple[int, str]] | None = None,
+) -> list[Output]:
     """Run the named executions from the project root, with an environment cleared of everything not needed to start.
 
     They run in the project itself, not in an isolated copy: the plan does not list their inputs yet.
+    Equal commands start once and share the status and the text, a failure included (R47.4). `done` carries them
+    across calls for one unit.
     """
+    done = {} if done is None else done
     environment = {name: os.environ[name] for name in _KEPT if name in os.environ}
     outputs = []
     for name in names:
-        command = shlex.split(plan.commands[name])
-        try:
-            done = subprocess.run(
-                command, cwd=root, env=environment, capture_output=True, text=True, timeout=TIMEOUT, check=False
-            )
-            status, text = done.returncode, done.stdout + (done.stderr if done.returncode else "")
-        except subprocess.TimeoutExpired:
-            status, text = 124, f"stopped after {TIMEOUT} s"
-        except OSError as error:
-            status, text = 127, str(error)
-        outputs.append(Output(name, status, text, plan.expected[name]))
+        command = tuple(shlex.split(plan.commands[name]))
+        if command not in done:
+            done[command] = _start(command, root, environment)
+        outputs.append(Output(name, *done[command], plan.expected[name]))
     return outputs
+
+
+def _start(command: Sequence[str], root: Path, environment: dict[str, str]) -> tuple[int, str]:
+    """Start one command and return its exit status and text."""
+    try:
+        done = subprocess.run(
+            command, cwd=root, env=environment, capture_output=True, text=True, timeout=TIMEOUT, check=False
+        )
+    except subprocess.TimeoutExpired:
+        return 124, f"stopped after {TIMEOUT} s"
+    except OSError as error:
+        return 127, str(error)
+    return done.returncode, done.stdout + (done.stderr if done.returncode else "")

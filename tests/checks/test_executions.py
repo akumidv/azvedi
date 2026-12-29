@@ -2,6 +2,8 @@
 
 import sys
 
+import pytest
+
 from azvedi import cli
 from azvedi.checks import run
 from azvedi.contract import study
@@ -141,3 +143,35 @@ def test_a_value_not_filled_in_yet_is_named_with_what_was_printed(project):
         "ERROR units/bowline/README.toml: execution 'table': label 'total =' has no value yet; "
         "take it from the program's output",
     ]
+
+
+COUNTER = """import sys
+open('starts.txt', 'a').write(sys.argv[1] + ' ')
+print('total = 6.09')
+sys.exit(int(sys.argv[2]))
+"""
+
+
+@pytest.mark.parametrize("status", [0, 3])
+def test_equal_commands_of_a_unit_start_once(project, status):
+    """Each execution keeps its own findings; another unit and another check start the command again."""
+    project.write("count.py", COUNTER)
+    command = f"{sys.executable} count.py"
+    expect = 'expect = [{ label = "total =", value = 7.0 }]'
+    blocks = "".join(
+        f'\n[[plan.execution]]\nid = "{name}"\ncommand = "{command} {args}"\n{expect}\n'
+        for name, args in (("table", f"shared {status}"), ("again", f"shared  {status}"), ("other", "other 0"))
+    )
+    project.edit(PLAN, 'section = "explanation"\n', f'section = "explanation"\n{blocks}')
+    project.write("units/rope/README.md", ROPE)
+    project.write("units/rope/README.toml", ROPE_PLAN.replace("{command}", f"{command} shared {status}"))
+    found = errors(project, "units/bowline", "units/rope", do_run=True)
+    starts = (project.root / "starts.txt").read_text(encoding="utf-8").split()
+    assert sorted(starts) == ["other", "shared", "shared"]
+    bowline = [finding for finding in found if "of units/bowline" in finding]
+    assert len(bowline) == 3
+    for name in ("table", "again"):
+        ending = f"exited {status}: total = 6.09" if status else "expected 7.0 within"
+        assert any(f"'{name}'" in finding and ending in finding for finding in bowline)
+    errors(project, "units/bowline", do_run=True)
+    assert len((project.root / "starts.txt").read_text(encoding="utf-8").split()) == 5
