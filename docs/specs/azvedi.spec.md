@@ -814,18 +814,18 @@ and stamps nothing.
   `unit tests/similarity/test_capture.py::test_capture_proposes_placement_only`.
 - **R18.8 — Duplicate leaves the subject out.** GIVEN a unit id in any form other commands accept, or the path of its
   article · WHEN `similar` is asked for `duplicate` · THEN other units are ranked, never that one, and no file of the
-  project changes. Test: `unit tests/similarity/test_command.py::test_duplicate_leaves_the_unit_out`.
+  project changes. Test: `unit tests/similarity/test_similar_command.py::test_duplicate_leaves_the_unit_out`.
 - **R18.9 — Same input, same output.** GIVEN units of equal score · WHEN they are ranked · THEN they stand by unit id,
   whatever order they were read in, and scores are rounded. Test:
   `unit tests/similarity/test_port.py::test_rank_orders_equal_scores_by_unit_and_leaves_the_subject_out`.
 - **R18.10 — The author chooses.** GIVEN a draft that is no unit · WHEN `placement` is asked · THEN sections are ranked,
   each with the units that speak for it, and the tool says that a new unit or a part of one is the author's choice.
-  Test: `unit tests/similarity/test_command.py::test_placement_leaves_the_choice_to_the_author`.
+  Test: `unit tests/similarity/test_similar_command.py::test_placement_leaves_the_choice_to_the_author`.
 - **R18.11 — Declared prerequisites are not proposed.** GIVEN a unit whose `[plan]` declares a prerequisite · WHEN
   `prerequisite` is asked · THEN that unit is not listed. Test:
-  `unit tests/similarity/test_command.py::test_prerequisite_leaves_out_the_declared`.
+  `unit tests/similarity/test_similar_command.py::test_prerequisite_leaves_out_the_declared`.
 - **R18.12 — Refusal.** GIVEN a subject that does not fit the point, holds no words or cannot be read · WHEN `similar`
-  runs · THEN it prints one message and exits 2. Test: `unit tests/similarity/test_command.py::test_refusals`.
+  runs · THEN it prints one message and exits 2. Test: `unit tests/similarity/test_similar_command.py::test_refusals`.
 
 Built: R18.1, R18.8–R18.12. Not built: R18.2–R18.7 (adapter, plan, `capture` skill).
 
@@ -1445,19 +1445,19 @@ by its sha256 and a work by a key that does not depend on a path, SHALL write on
 the machine's configuration and cache, and SHALL never move, rename, change or delete a file of a place.
 
 - **R34.1 — Moved file.** GIVEN an accepted work whose file was moved to another folder · WHEN `library update --write`
-  runs · THEN only `at` changes and the key stays. Test: `unit tests/library/test_update.py::test_moved_file_keeps_key`.
+  runs · THEN only `at` changes and the key stays. Test: `unit tests/library/test_library_update.py::test_moved_file_keeps_key`.
 - **R34.2 — New file.** GIVEN a file with an unknown sha256 · WHEN `library update --write` runs · THEN a `proposed` work
-  with a unique ASCII key appears. Test: `unit tests/library/test_update.py::test_new_file_is_proposed`.
+  with a unique ASCII key appears. Test: `unit tests/library/test_library_update.py::test_new_file_is_proposed`.
 - **R34.3 — Preview.** GIVEN any change on disk · WHEN `library update` runs without `--write` · THEN it reports the
-  change and no file is written but the cache. Test: `unit tests/library/test_update.py::test_preview_writes_nothing`.
+  change and no file is written but the cache. Test: `unit tests/library/test_library_update.py::test_preview_writes_nothing`.
 - **R34.4 — Absent place.** GIVEN a place whose folder is absent, and separately one that holds no book · WHEN `library
   update --write` runs · THEN its rows are unchanged and a note names the place. Test:
-  `unit tests/library/test_update.py::test_absent_place_keeps_rows`.
+  `unit tests/library/test_library_update.py::test_absent_place_keeps_rows`.
 - **R34.5 — Replaced file.** GIVEN other bytes at a listed path · WHEN `library update --write` runs · THEN the new file
   joins the same work and the work returns to `proposed`. Test:
-  `unit tests/library/test_update.py::test_replaced_file_reopens_work`.
+  `unit tests/library/test_library_update.py::test_replaced_file_reopens_work`.
 - **R34.6 — Human fields.** GIVEN an accepted work whose metadata differs from the file's · WHEN `library update --write`
-  runs · THEN its human fields are unchanged. Test: `unit tests/library/test_update.py::test_accepted_fields_kept`.
+  runs · THEN its human fields are unchanged. Test: `unit tests/library/test_library_update.py::test_accepted_fields_kept`.
 - **R34.7 — Duplicates.** GIVEN two copies in one place, two formats with a common ISBN and similar titles, and two
   unrelated books with a common ISBN · WHEN `library duplicates` runs · THEN the first two pairs are reported with their
   signal and the third is not. Test: `unit tests/library/test_duplicates.py::test_signals`.
@@ -1489,7 +1489,7 @@ the machine's configuration and cache, and SHALL never move, rename, change or d
 - **R34.17 — Too general.** GIVEN two works that hold the word, one with `general = true` · WHEN `library find --limit 1` runs ·
   THEN the unmarked one is shown; `list --general` lists the marked one, and `update --write` keeps the mark of a moved or
   replaced file. Test: `unit tests/library/test_text.py::test_find_puts_general_last`,
-  `unit tests/library/test_commands.py::test_list_general`, `unit tests/library/test_update.py::test_general_survives_update`.
+  `unit tests/library/test_commands.py::test_list_general`, `unit tests/library/test_library_update.py::test_general_survives_update`.
 
 ### R35 — A review says which round it is · ADDED (ADR 0001 D08) · A17.5
 
